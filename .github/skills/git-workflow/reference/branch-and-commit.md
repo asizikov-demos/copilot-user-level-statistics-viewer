@@ -56,21 +56,24 @@ permission to rewrite existing commits.
 
 ### Commit messages
 
-Commit message format: `prefix: short imperative description`
+Commit message format: `type(scope)!: short imperative description`; `scope` and
+the breaking-change marker `!` are optional. Examples: `fix: handle empty input`,
+`chore(deps): update parser`, `perf: cache daily ranking`, and
+`feat(api)!: remove legacy endpoint`.
 
-Allowed prefixes: `fix:`, `feat:`, `refactor:`, `chore:`, `ci:`, `docs:`,
-`test:`
+Allowed types: `fix`, `feat`, `refactor`, `chore`, `ci`, `docs`, `test`, and
+`perf`. A scope may follow any type in parentheses. For breaking changes, put
+`!` after the type or optional scope, as in `fix!: ...` or `feat(api)!: ...`.
 
-Use `feat!:` or `fix!:` for breaking changes.
+Use the repository's established co-author trailer on every new commit:
+`Co-authored-by: Copilot App <223556219+Copilot@users.noreply.github.com>`
 
 Rules:
 
 - Keep the subject line under 72 characters.
 - Do not end the subject line with a period.
-- Always include this trailer at the end of every commit message:
-  `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
-- If an existing commit is missing the required trailer, amend it before PR
-  creation or follow-up pushes.
+- Do not amend or rewrite an existing commit just to add or change a trailer.
+  Rewrite published history only when the user explicitly authorizes it.
 - Before creating any commit, review staged changes with `git diff --cached` to
   ensure only intended changes are included.
 
