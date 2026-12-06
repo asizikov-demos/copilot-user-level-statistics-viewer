@@ -10,11 +10,16 @@ Do not treat one PR or feature as evidence that one commit is appropriate.
 2. Create a PR with `gh pr create`.
 3. Use a concise PR title based on the commit messages, fix messages, or the
    user's requested title.
-4. Make the PR body begin with a `## Why` section:
+4. If the active assessment policy requires an assessment, place its complete,
+   evidence-based block at the very top of the PR body. Do not invent scores,
+   evidence, or a revision. Put the `## Why` section immediately after that
+   block; otherwise start the body with `## Why`:
    - Write 1-2 concise sentences explaining why the change was made.
    - Base the motivation on the session context and the user's prompting.
    - Focus on reviewer context and intent, not implementation details.
 5. After `## Why`, include a summary table of all commits.
+   Read the actual outgoing commits and include one accurate row for every
+   commit. Do not omit follow-up or review-fix commits.
 
 ```markdown
 ## Why
