@@ -166,6 +166,20 @@ describe('shared IDE metadata registry', () => {
     expect(getIdeColor('obsidian')).toBe('#5925AB');
   });
 
+  it('recognizes Positron with its official icon and chart color', () => {
+    expect(formatIDEName(' POSITRON ')).toBe('Positron');
+    expect(getIDEMetadata(' POSITRON ')?.canonicalKey).toBe('positron');
+    expect(getIDEIcon(' POSITRON ')).toBe(getIDEIcon('positron'));
+    expect(getIDEIcon('positron')).not.toBe(getIDEIcon('unknown-client'));
+    expect(getIdeColor('positron')).toBe('#3A78B1');
+    const markup = renderToStaticMarkup(createElement(getIDEIcon('positron')));
+    expect(markup).toContain('<img');
+    expect(markup).toContain('data:image/svg+xml');
+    expect(markup).toContain('width="16"');
+    expect(markup).toContain('height="16"');
+    expect(markup).toContain('alt=""');
+  });
+
   it('maps TablePro telemetry and normalized aliases to the official display name and icon', () => {
     for (const key of ['tablepro:tablepro-copilot', 'tablepro', ' TABLEPRO:TABLEPRO-COPILOT ']) {
       expect(formatIDEName(key)).toBe('TablePro');
@@ -193,8 +207,8 @@ describe('shared IDE metadata registry', () => {
       const color = getIdeColor(key);
       colors.set(color, [...colors.get(color) ?? [], key]);
     }
-    expect(canonicals.size).toBe(41);
-    expect(colors.size).toBe(40);
+    expect(canonicals.size).toBe(42);
+    expect(colors.size).toBe(41);
     expect([...colors.values()].filter(keys => keys.length > 1)).toEqual([['github_app', 'copilot_app']]);
     for (const [key, metadata] of Object.entries(IDE_METADATA_BY_KEY)) {
       expect(getIdeColor(` ${key.toUpperCase()} `)).toBe(getIdeColor(metadata.canonicalKey));

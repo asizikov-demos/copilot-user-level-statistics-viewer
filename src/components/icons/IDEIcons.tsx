@@ -3,6 +3,7 @@ import Image from 'next/image';
 import { MarkGithubIcon, WorkflowIcon, CodeReviewIcon, DeviceDesktopIcon, DeviceMobileIcon, TerminalIcon, CopilotIcon as PrimerCopilotIcon } from '@primer/octicons-react';
 import { getIDEMetadata, type IDEIconKey } from '../../utils/ideMetadata';
 import tableProIcon from './tablepro.png';
+import positronIcon from './positron.svg';
 import type { BrandIcon, BrandIconProps } from './iconTypes';
 
 // VS Code — simplified ribbon logo
@@ -239,6 +240,10 @@ const TableProIcon = ({ size = 16 }: BrandIconProps) => (
   <Image src={tableProIcon} alt="" width={size} height={size} />
 );
 
+const PositronIcon = ({ size = 16 }: BrandIconProps) => (
+  <Image src={positronIcon} alt="" width={size} height={size} />
+);
+
 const DefaultIDEIcon = ({ size = 16 }: BrandIconProps) => (
   <TerminalIcon size={size} className="text-muted" aria-hidden="true" />
 );
@@ -297,6 +302,7 @@ const ideIconMap: Record<IDEIconKey, BrandIcon> = {
   clion: CLionIcon,
   rustrover: RustRoverIcon,
   rstudio: RStudioIcon,
+  positron: PositronIcon,
   emacs: EmacsIcon,
   neovim: NeovimIcon,
   vim: VimIcon,

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Link, LinkButton } from '@primer/react';
 import { MarkGithubIcon } from '@primer/octicons-react';
+import { getBasePath } from '../utils/basePath';
 import { ViewPanel } from './ui';
 
 const REPOSITORY_URL = 'https://github.com/asizikov-demos/copilot-user-level-statistics-viewer';
@@ -46,6 +47,12 @@ export default function AboutView() {
             to stay current. We strive to update this reference application as new data becomes
             available, but following the blog ensures you receive the latest updates directly from
             GitHub.
+          </p>
+          <p>
+            The Positron client icon is copyright Posit Software, PBC.{' '}
+            <Link href={`${getBasePath()}/licenses/positron.txt`} inline>
+              Positron license terms
+            </Link>
           </p>
         </div>
         <div className="mt-6">
