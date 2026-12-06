@@ -10,16 +10,19 @@ Before publishing, complete the commit-boundary gate in
 still need coherent boundaries; do not rewrite previously published commits
 without the required authorization.
 
-1. Read the current PR title and body with `gh pr view` and use the exact
-   content as the base for your update. Do not generate a fresh description
-   from scratch.
-2. Push the branch updates.
-3. Before editing the PR, reread its title and body and confirm neither has
-   changed since the initial read. If another edit is present, reconcile it
+1. Read the exact current title and body with `gh pr view --json title,body`.
+   Use these raw fields as the base for the update, not the formatted CLI view;
+   do not generate a fresh description from scratch.
+2. Push the branch updates, if any.
+3. Before editing the PR, reread the raw title and body and confirm neither
+   has changed since the initial read. If another edit is present, reconcile it
    instead of overwriting it.
-4. Refresh the PR description with `gh pr edit` so it reflects the latest state
-   of the branch.
-5. Treat the PR body as a surgical update, not a full rewrite:
+4. Apply the requested title to the title field. Update the body when requested
+   or when new commits need to be summarized. For a title-only update with no
+   new commits, omit the body; for a body-only update, omit the title. Use the
+   host's guarded PR update tool when available, and reconcile any reported
+   concurrent edit before retrying.
+5. When updating the PR body, treat it as a surgical update, not a full rewrite:
    - Preserve existing sections such as `## Why`, summary prose, and other
      reviewer context.
    - Refresh `## Why` only when the new commits materially change the motivation
@@ -33,10 +36,10 @@ without the required authorization.
      the active assessment policy requires refreshing it, put it at the very
      top, before `## Why`, and use only verified evidence and the actual PR head
      revision.
-6. If the PR body does not already contain a summary table, add one without
-   removing the rest of the description.
+6. When updating the body, if it does not already contain a summary table, add
+   one without removing the rest of the description.
 7. Do not add a routine validation or testing block when updating the PR body.
-8. Before running `gh pr edit`, verify the updated body still contains the
-   important sections from the original PR description.
+8. Before writing an updated body, verify it still contains the important
+   sections from the original PR description.
 
 Never leave the PR description stale after pushing fixes to an existing PR.
