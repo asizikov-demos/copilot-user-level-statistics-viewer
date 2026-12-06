@@ -44,6 +44,12 @@ critical variant rather than changing alert semantics or overriding package CSS.
 
 ## Client icon attribution
 
+The Positron icon is an unmodified
+[Positron source asset](https://github.com/posit-dev/positron/blob/110953085db98742797814453241df49db1c9bba/src/vs/workbench/browser/media/positron-icon.svg),
+copyright 2022-2026 Posit Software, PBC, and is distributed under the
+[Positron license](../public/licenses/positron.txt) (Elastic License 2.0 with
+the Positron Education License Rider).
+
 The Azure DevOps SVG and blue (`#0078D7`) are from
 [Simple Icons 11.0.0](https://github.com/simple-icons/simple-icons/blob/11.0.0/icons/azuredevops.svg),
 under [CC0 1.0 Universal](https://github.com/simple-icons/simple-icons/blob/11.0.0/LICENSE.md).

@@ -13,6 +13,7 @@ export type IDEIconKey =
   | 'clion'
   | 'rustrover'
   | 'rstudio'
+  | 'positron'
   | 'emacs'
   | 'neovim'
   | 'vim'
@@ -79,6 +80,7 @@ const IDE_METADATA_DEFINITIONS: readonly IDEMetadataDefinition[] = [
   { keys: ['clion'], label: 'CLion', iconKey: 'clion', color: '#64762D' },
   { keys: ['rustrover'], label: 'RustRover', iconKey: 'rustrover', color: '#9D615C' },
   { keys: ['rstudio'], label: 'RStudio', iconKey: 'rstudio', color: '#004B95' },
+  { keys: ['positron'], label: 'Positron', iconKey: 'positron', color: '#3A78B1' },
   { keys: ['emacs'], label: 'Emacs', iconKey: 'emacs', color: '#A830E8' },
   { keys: ['neovim'], label: 'Neovim', iconKey: 'neovim', color: '#167E53' },
   { keys: ['vim'], label: 'Vim', iconKey: 'vim', color: '#31572C' },

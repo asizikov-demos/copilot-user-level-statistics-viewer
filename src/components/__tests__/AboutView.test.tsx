@@ -14,4 +14,10 @@ describe('AboutView', () => {
     expect(markup).toContain('View source on GitHub');
     expect(markup).toContain('octicon-mark-github');
   });
+
+  it('links to the bundled Positron license terms', () => {
+    const markup = renderToStaticMarkup(<AboutView />);
+    expect(markup).toMatch(/href="[^"]*\/licenses\/positron\.txt"/);
+    expect(markup).toContain('Positron license terms');
+  });
 });
