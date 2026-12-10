@@ -9,6 +9,7 @@ export interface CopilotImpactReadModel {
   copilotAppImpactData: AggregatedMetrics['impact']['copilotAppImpactData'];
   cliImpactData: AggregatedMetrics['impact']['cliImpactData'];
   joinedImpactData: AggregatedMetrics['impact']['joinedImpactData'];
+  pullRequestSummary: AggregatedMetrics['impact']['pullRequestSummary'];
 }
 
 export function selectCopilotImpactReadModel(
@@ -23,5 +24,6 @@ export function selectCopilotImpactReadModel(
     copilotAppImpactData: metrics.impact.copilotAppImpactData,
     cliImpactData: metrics.impact.cliImpactData,
     joinedImpactData: metrics.impact.joinedImpactData,
+    pullRequestSummary: metrics.impact.pullRequestSummary,
   };
 }

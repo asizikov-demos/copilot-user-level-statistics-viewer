@@ -290,6 +290,9 @@ export function accumulateUserDetail(
             unknown: [...metric.usage_metrics_requirements.unknown],
           },
     } : {}),
+    ...('pull_requests' in metric ? {
+      pull_requests: metric.pull_requests == null ? metric.pull_requests : { ...metric.pull_requests },
+    } : {}),
     totals_by_client: metric.totals_by_client?.map(client => ({
       ...client,
       token_usage: { ...client.token_usage },

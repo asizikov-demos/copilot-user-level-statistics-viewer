@@ -4,6 +4,7 @@ import React from 'react';
 import ModelsUsageChart from './charts/ModelsUsageChart';
 import ModelCategoryDistributionChart from './charts/ModelCategoryDistributionChart';
 import ModelSelectionModeCharts from './charts/ModelSelectionModeCharts';
+import FusionModelSelectionCharts from './charts/FusionModelSelectionCharts';
 import ModelVendorDistributionChart from './charts/ModelVendorDistributionChart';
 import AutoModeAdoptionTrendChart from './charts/AutoModeAdoptionTrendChart';
 import LocalByokSessionsChart from './charts/LocalByokSessionsChart';
@@ -38,6 +39,7 @@ export default function ModelDetailsView({ model }: ModelDetailsViewProps) {
   } = model;
   const [
     allModelsSection,
+    fusionSection,
     modelTypesSection,
     selectionModesSection,
     modelsByCategorySection,
@@ -60,6 +62,9 @@ export default function ModelDetailsView({ model }: ModelDetailsViewProps) {
       <div className="space-y-6">
         <div id={allModelsSection.id} className="scroll-mt-28">
           <ModelsUsageChart modelEntries={allModels} dates={dates} totalInteractions={modelTotal} variant="all" />
+        </div>
+        <div id={fusionSection.id} className="scroll-mt-28">
+          <FusionModelSelectionCharts data={selectionModeRequests} />
         </div>
         <div id={modelTypesSection.id} className="scroll-mt-28">
           <ModelCategoryDistributionChart

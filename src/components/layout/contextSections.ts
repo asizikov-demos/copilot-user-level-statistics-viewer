@@ -9,6 +9,7 @@ export interface ContextSection {
 }
 
 export const COPILOT_IMPACT_SECTIONS: ContextSection[] = [
+  { id: 'impact-pull-requests', label: 'Pull Requests' },
   { id: 'impact-combined', label: 'Combined' },
   { id: 'impact-agent', label: 'Agent Mode' },
   { id: 'impact-copilot-app', label: 'Copilot App' },
@@ -65,6 +66,7 @@ export const CLIENT_VERSIONS_SECTIONS: ContextSection[] = [
 
 export const MODEL_DETAILS_SECTIONS: ContextSection[] = [
   { id: 'model-usage-all', label: 'All Models' },
+  { id: 'model-fusion-selection', label: 'Fusion Selection' },
   { id: 'model-type-distribution', label: 'Model Types' },
   { id: 'model-selection-modes', label: 'Types by Selection Mode' },
   { id: 'models-by-category', label: 'Models by Category' },

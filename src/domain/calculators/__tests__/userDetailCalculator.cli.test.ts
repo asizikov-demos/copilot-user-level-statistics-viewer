@@ -34,6 +34,14 @@ describe('userDetailCalculator CLI and Copilot App data', () => {
     expect(summary.clientActivity.dates).toHaveLength(31);
   });
 
+  it('copies pull request totals onto the day entry only when reported', () => {
+    const pullRequests = { total_created: 2, total_reviewed_by_copilot: 3 };
+    const details = userDetails([{ day: '2024-01-10', pull_requests: pullRequests }, { day: '2024-01-11' }]);
+    expect(details.days[0].pull_requests).toEqual(pullRequests);
+    expect(details.days[0].pull_requests).not.toBe(pullRequests);
+    expect('pull_requests' in details.days[1]).toBe(false);
+  });
+
   it('stores Copilot App totals on the day entry', () => {
     const totals = {
       session_count: 1,

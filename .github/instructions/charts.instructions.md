@@ -25,7 +25,7 @@ Choose chart type based on data semantics:
 - **Horizontal bars** — for per-category comparisons and rankings; use `createHorizontalBarChartOptions`
 - **Pie and doughnut** — documented exceptions to Primer's bar, line, and area guidance, used only for a single total's part-to-whole breakdown. Render standalone doughnuts with `CompositionChartCard` from `./CompositionChartCard` for the shared white card, heading, header controls, and empty state. It wraps `CompositionChart`, which draws at most five slices (the top four plus an expandable gray "Other") and lists each value and share in an HTML legend. Keep data preparation and selector state in callers; pass controls via `headerActions`, including when the selected data is empty. Use `CompositionChart` with `variant="pie"` for compact tiles. When entries overlap (for example, users counted under several clients), their sum double-counts: say so in the description and pass `showTotal={false}`
 - **Radar** — reserved for the existing user feature adoption profile; do not add new radar or polar area charts
-- Documented exceptions to Primer chart guidance: Feature Adoption radar, day Clients doughnut, the three User Summary doughnuts, the four Customization invocation doughnuts, the organization Client Distribution donut, and the three Model Type by Selection Mode doughnuts. Do not add others.
+- Documented exceptions to Primer chart guidance: Feature Adoption radar, day Clients doughnut, the three User Summary doughnuts, the four Customization invocation doughnuts, the organization Client Distribution donut, the three Model Type by Selection Mode doughnuts, and the three Fusion model selection doughnuts. Do not add others.
 
 ## Chart Options
 
