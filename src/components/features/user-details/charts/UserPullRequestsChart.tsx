@@ -8,7 +8,8 @@ import { getPullRequestCount as count } from '../../../../domain/pullRequests';
 import ChartContainer from '../../../ui/ChartContainer';
 import { chartColors } from '../../../charts/utils/chartColors';
 import { yAxisFormatters } from '../../../charts/utils/chartOptions';
-import { createDailyBarChartConfig, padDailyReportRangeData } from '../../../charts/utils/dailyBarChart';
+import { createDailyReportRangeChartConfig } from '../../../charts/utils/dailyBarChart';
+import { createBarDataset } from '../../../charts/utils/chartStyles';
 import { registerChartJS } from '../../../charts/utils/chartSetup';
 
 registerChartJS();
@@ -59,17 +60,22 @@ export default function UserPullRequestsChart({ days, reportStartDay, reportEndD
   }), emptyDay('')), [reported]);
 
   const { chartData, options } = useMemo(() => {
-    const displayData = padDailyReportRangeData(reported, reportStartDay, reportEndDay, entry => entry.date, emptyDay);
-    return createDailyBarChartConfig({
-      data: displayData,
-      getDate: entry => entry.date,
+    // Unreported days stay null so they render as gaps, not confirmed zero activity.
+    const value = (getValue: (entry: DailyPullRequests) => number) =>
+      (entry: DailyPullRequests | undefined) => entry ? getValue(entry) : null;
+    return createDailyReportRangeChartConfig({
+      data: reported,
+      reportStartDay,
+      reportEndDay,
+      type: 'bar',
       series: [
-        { color: chartColors.blue.solid, label: 'Created', getValue: entry => entry.created },
-        { color: chartColors.purple.solid, label: 'Merged', getValue: entry => entry.merged },
-        { color: chartColors.teal.solid, label: 'Merged with Copilot review', getValue: entry => entry.mergedReviewedByCopilot },
-        { color: chartColors.green.solid, label: 'Reviewed', getValue: entry => entry.reviewed },
-        { color: chartColors.orange.solid, label: 'Copilot reviews', getValue: entry => entry.reviewedByCopilot },
+        { color: chartColors.blue.solid, label: 'Created', getValue: value(entry => entry.created) },
+        { color: chartColors.purple.solid, label: 'Merged', getValue: value(entry => entry.merged) },
+        { color: chartColors.teal.solid, label: 'Merged with Copilot review', getValue: value(entry => entry.mergedReviewedByCopilot) },
+        { color: chartColors.green.solid, label: 'Reviewed', getValue: value(entry => entry.reviewed) },
+        { color: chartColors.orange.solid, label: 'Copilot reviews', getValue: value(entry => entry.reviewedByCopilot) },
       ],
+      createDataset: (series, values) => createBarDataset(series.color, series.label, values),
       options: {
         xAxisLabel: 'Date',
         yAxisLabel: 'Pull requests',
@@ -93,7 +99,7 @@ export default function UserPullRequestsChart({ days, reportStartDay, reportEndD
         { value: totals.reviewedByCopilot.toLocaleString(), label: 'Copilot Reviews' },
       ]}
     >
-      <Bar data={chartData} options={options} />
+      <Bar data={chartData} options={options} role="img" aria-label="Daily pull requests" />
     </ChartContainer>
   );
 }
