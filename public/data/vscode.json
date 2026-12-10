@@ -1,8 +1,12 @@
 {
-  "stableMinor": 77,
-  "previewMinor": 78,
-  "updatedAt": "2026-12-01T22:53:07.583Z",
+  "stableMinor": 78,
+  "previewMinor": 79,
+  "updatedAt": "2026-12-09T05:26:57.510Z",
   "stableReleases": [
+    {
+      "version": "0.78.0",
+      "releaseDate": "2026-12-09T05:26:57.510Z"
+    },
     {
       "version": "0.77.0",
       "releaseDate": "2026-12-01T22:53:07.583Z"
@@ -78,13 +82,19 @@
     {
       "version": "0.60.0",
       "releaseDate": "2026-08-04T15:58:48.547Z"
-    },
-    {
-      "version": "0.59.0",
-      "releaseDate": "2026-07-28T11:08:22.725Z"
     }
   ],
   "vscodeReleases": [
+    {
+      "editorVersion": "1.150.0",
+      "version": "0.78.0",
+      "releaseDate": "2026-12-09T05:26:57.510Z"
+    },
+    {
+      "editorVersion": "1.149.1",
+      "version": "0.77.0",
+      "releaseDate": "2026-12-04T16:45:31.231Z"
+    },
     {
       "editorVersion": "1.149.0",
       "version": "0.77.0",
@@ -234,16 +244,6 @@
       "editorVersion": "1.131.0",
       "version": "0.59.0",
       "releaseDate": "2026-07-28T11:08:22.725Z"
-    },
-    {
-      "editorVersion": "1.130.0",
-      "version": "0.58.0",
-      "releaseDate": "2026-07-22T15:26:54.146Z"
-    },
-    {
-      "editorVersion": "1.129.1",
-      "version": "0.57.0",
-      "releaseDate": "2026-07-17T15:46:01.075Z"
     }
   ]
 }
