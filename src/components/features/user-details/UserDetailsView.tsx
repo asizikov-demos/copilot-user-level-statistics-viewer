@@ -17,7 +17,6 @@ import AiCreditsChart from '../../charts/AiCreditsChart';
 import ThirdPartyAgentActivityChart from '../../charts/ThirdPartyAgentActivityChart';
 import EmptyState from '../../ui/EmptyState';
 import ModeImpactChart from '../../charts/ModeImpactChart';
-import UserPullRequestsChart from './charts/UserPullRequestsChart';
 import UserSummaryChart from './charts/UserSummaryChart';
 import UserActivityByLanguageAndFeatureChart from './charts/UserActivityByLanguageAndFeatureChart';
 import UserActivityByModelAndFeatureChart from './charts/UserActivityByModelAndFeatureChart';
@@ -28,6 +27,7 @@ import UserDetailsFeatureActivitySection from './sections/UserDetailsFeatureActi
 import UserDetailsHeader from './sections/UserDetailsHeader';
 import UserDetailsImpactBreakdownSection from './sections/UserDetailsImpactBreakdownSection';
 import UserDetailsOverviewSection from './sections/UserDetailsOverviewSection';
+import UserDetailsPullRequestsSection from './sections/UserDetailsPullRequestsSection';
 import { ViewPanel } from '../../ui';
 import { VIEW_MODES } from '../../../types/navigation';
 import { useNavigation } from '../../../state/NavigationContext';
@@ -330,13 +330,13 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
         summaries={userDetails.cliCustomizations}
       />
 
-      <div id={pullRequestsSection.id} className="scroll-mt-28">
-        <UserPullRequestsChart
-          days={userDetails.days}
-          reportStartDay={userDetails.reportStartDay}
-          reportEndDay={userDetails.reportEndDay}
-        />
-      </div>
+      <UserDetailsPullRequestsSection
+        sectionId={pullRequestsSection.id}
+        summary={userDetails.pullRequestSummary}
+        dailyPullRequests={userDetails.dailyPullRequests}
+        reportStartDay={userDetails.reportStartDay}
+        reportEndDay={userDetails.reportEndDay}
+      />
 
       <div id={combinedImpactSection.id} className="scroll-mt-28">
         {hasCombinedImpactData ? (

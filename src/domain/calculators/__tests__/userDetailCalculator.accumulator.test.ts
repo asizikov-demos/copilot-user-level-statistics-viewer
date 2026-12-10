@@ -74,4 +74,18 @@ describe('userDetailCalculator accumulator and totals', () => {
     expect(details.total_ai_credits_used).toBeCloseTo(60);
     expect(details.days.map(day => day.ai_credits_used)).toEqual([55.053015, 4.946985]);
   });
+
+  it('combines same-day PR counts and keeps reported zero days in the daily series', () => {
+    const details = userDetails([
+      { day: '2024-01-15', pull_requests: { total_created: 2, total_reviewed_by_copilot: 4 } },
+      { day: '2024-01-15', pull_requests: { total_created: 5, total_reviewed_by_copilot: 1 } },
+      { day: '2024-01-16', pull_requests: null },
+      { day: '2024-01-17', pull_requests: { total_created: 0 } },
+    ]);
+
+    expect(details.dailyPullRequests).toMatchObject([
+      { date: '2024-01-15', created: 7, reviewedByCopilot: 5 },
+      { date: '2024-01-17', created: 0, reviewedByCopilot: 0 },
+    ]);
+  });
 });

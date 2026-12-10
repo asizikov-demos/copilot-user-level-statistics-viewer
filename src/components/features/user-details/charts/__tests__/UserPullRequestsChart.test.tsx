@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ChartData } from 'chart.js';
 import UserPullRequestsChart from '../UserPullRequestsChart';
 
@@ -12,42 +12,37 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 describe('UserPullRequestsChart', () => {
-  beforeEach(() => bar.mockClear());
-
-  it('plots reported pull request counts across the report range, leaving unreported days as gaps', () => {
-    const markup = renderToStaticMarkup(
+  it('includes all reported days, including those outside the first report window, and leaves gaps for missing days', () => {
+    renderToStaticMarkup(
       <UserPullRequestsChart
-        reportStartDay="2026-12-01"
-        reportEndDay="2026-12-03"
-        days={[
-          { day: '2026-12-02' },
-          { day: '2026-12-03', pull_requests: {
-            total_created: 5, total_created_by_copilot: 1, total_merged: 4, total_reviewed: 0,
-            total_reviewed_by_copilot: 6, total_merged_reviewed_by_copilot: 3,
-          } },
+        reportStartDay="2026-12-02"
+        reportEndDay="2026-12-04"
+        data={[
+          {
+            date: '2026-12-01', created: 5, createdByCopilot: 1, merged: 4, mergedCreatedByCopilot: 1,
+            reviewed: 2, reviewedByCopilot: 6, mergedReviewedByCopilot: 3,
+          },
+          {
+            date: '2026-12-03', created: 0, createdByCopilot: 0, merged: 0, mergedCreatedByCopilot: 0,
+            reviewed: 0, reviewedByCopilot: 0, mergedReviewedByCopilot: 0,
+          },
+          {
+            date: '2026-12-05', created: 1, createdByCopilot: 0, merged: 0, mergedCreatedByCopilot: 0,
+            reviewed: 0, reviewedByCopilot: 0, mergedReviewedByCopilot: 0,
+          },
         ]}
       />,
     );
 
     const { datasets, labels } = bar.mock.lastCall![0].data;
-    expect(labels).toHaveLength(3);
+    expect(labels).toHaveLength(5);
     expect(datasets.map(dataset => [dataset.label, dataset.data])).toEqual([
-      ['Created', [null, null, 5]],
-      ['Merged', [null, null, 4]],
-      ['Merged with Copilot review', [null, null, 3]],
-      ['Reviewed', [null, null, 0]],
-      ['Copilot reviews', [null, null, 6]],
+      ['Created', [5, null, 0, null, 1]],
+      ['Merged', [4, null, 0, null, 0]],
+      ['Merged with Copilot review', [3, null, 0, null, 0]],
+      ['Reviewed', [2, null, 0, null, 0]],
+      ['Copilot reviews', [6, null, 0, null, 0]],
     ]);
-    expect(markup).toContain('1 by Copilot');
-    expect(markup).toContain('3 with Copilot review');
     expect(bar.mock.lastCall![0]).toMatchObject({ role: 'img', 'aria-label': 'Daily pull requests' });
-  });
-
-  it('shows an empty state when no day reports pull requests', () => {
-    const markup = renderToStaticMarkup(
-      <UserPullRequestsChart reportStartDay="2026-12-01" reportEndDay="2026-12-03" days={[{ day: '2026-12-02' }]} />,
-    );
-    expect(markup).toContain('No pull request data reported');
-    expect(bar).not.toHaveBeenCalled();
   });
 });

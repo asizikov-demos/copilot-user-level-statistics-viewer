@@ -1,5 +1,6 @@
 import type {
   DailyLanguageChartData,
+  DailyPullRequestCounts,
   IDEStatsData,
   LanguageFeatureImpactData,
   LocalByokUsageData,
@@ -144,6 +145,8 @@ export interface UserDetailedMetrics {
   presentationSummary: UserPresentationSummary;
   reportingQuality: UserReportingQuality;
   activityCalendar: ActivityCalendarData;
+  pullRequestSummary: PullRequestSummary;
+  dailyPullRequests: DailyPullRequestCounts[];
   clientTraffic: ClientTrafficMetrics;
   agentActivity: AgentActivity;
   thirdPartyAgentActivity?: ThirdPartyAgentActivity;

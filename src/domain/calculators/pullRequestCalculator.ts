@@ -1,18 +1,11 @@
-import type { CopilotMetrics, PullRequestSummary } from '../../types/metrics';
+import type { CopilotMetrics, DailyPullRequestCounts, PullRequestCounts, PullRequestSummary } from '../../types/metrics';
 import { getPullRequestCount } from '../pullRequests';
 
-export interface PullRequestAccumulator {
+export interface PullRequestAccumulator extends PullRequestCounts {
   reportedRecords: number;
   users: Set<number>;
   days: Set<string>;
   usersWithCopilotReviews: Set<number>;
-  created: number;
-  createdByCopilot: number;
-  merged: number;
-  mergedCreatedByCopilot: number;
-  reviewed: number;
-  reviewedByCopilot: number;
-  mergedReviewedByCopilot: number;
 }
 
 export function createPullRequestAccumulator(): PullRequestAccumulator {
@@ -31,24 +24,42 @@ export function createPullRequestAccumulator(): PullRequestAccumulator {
   };
 }
 
+function addCounts(target: PullRequestCounts, counts: PullRequestCounts): void {
+  target.created += counts.created;
+  target.createdByCopilot += counts.createdByCopilot;
+  target.merged += counts.merged;
+  target.mergedCreatedByCopilot += counts.mergedCreatedByCopilot;
+  target.reviewed += counts.reviewed;
+  target.reviewedByCopilot += counts.reviewedByCopilot;
+  target.mergedReviewedByCopilot += counts.mergedReviewedByCopilot;
+}
+
 export function accumulatePullRequests(
   accumulator: PullRequestAccumulator,
   metric: Pick<CopilotMetrics, 'day' | 'user_id' | 'pull_requests'>,
+  dailyCounts?: Map<string, DailyPullRequestCounts>,
 ): void {
   const totals = metric.pull_requests;
   if (typeof totals !== 'object' || totals === null) return;
+  const counts = {
+    created: getPullRequestCount(totals, 'total_created'),
+    createdByCopilot: getPullRequestCount(totals, 'total_created_by_copilot'),
+    merged: getPullRequestCount(totals, 'total_merged'),
+    mergedCreatedByCopilot: getPullRequestCount(totals, 'total_merged_created_by_copilot'),
+    reviewed: getPullRequestCount(totals, 'total_reviewed'),
+    reviewedByCopilot: getPullRequestCount(totals, 'total_reviewed_by_copilot'),
+    mergedReviewedByCopilot: getPullRequestCount(totals, 'total_merged_reviewed_by_copilot'),
+  };
   accumulator.reportedRecords++;
   accumulator.users.add(metric.user_id);
   accumulator.days.add(metric.day);
-  accumulator.created += getPullRequestCount(totals, 'total_created');
-  accumulator.createdByCopilot += getPullRequestCount(totals, 'total_created_by_copilot');
-  accumulator.merged += getPullRequestCount(totals, 'total_merged');
-  accumulator.mergedCreatedByCopilot += getPullRequestCount(totals, 'total_merged_created_by_copilot');
-  accumulator.reviewed += getPullRequestCount(totals, 'total_reviewed');
-  const reviewedByCopilot = getPullRequestCount(totals, 'total_reviewed_by_copilot');
-  accumulator.reviewedByCopilot += reviewedByCopilot;
-  if (reviewedByCopilot > 0) accumulator.usersWithCopilotReviews.add(metric.user_id);
-  accumulator.mergedReviewedByCopilot += getPullRequestCount(totals, 'total_merged_reviewed_by_copilot');
+  addCounts(accumulator, counts);
+  if (counts.reviewedByCopilot > 0) accumulator.usersWithCopilotReviews.add(metric.user_id);
+  if (dailyCounts) {
+    const day = dailyCounts.get(metric.day);
+    if (day) addCounts(day, counts);
+    else dailyCounts.set(metric.day, { date: metric.day, ...counts });
+  }
 }
 
 export function computePullRequestSummary(accumulator: PullRequestAccumulator): PullRequestSummary {

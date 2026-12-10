@@ -1,9 +1,14 @@
-import type { CopilotMetrics, UserDayData } from '../../types/metrics';
+import type { CopilotMetrics, DailyPullRequestCounts, UserDayData } from '../../types/metrics';
 import type { UserDetailedMetrics } from '../../types/aggregatedMetrics';
 import { computeUserPresentationSummary } from './userPresentationCalculator';
 import { computeAgentActivity } from './agentActivityCalculator';
 import { computeActivityCalendar } from './activityCalendarCalculator';
 import { computeUserReportingQuality } from './reportingQualityCalculator';
+import {
+  accumulatePullRequests,
+  computePullRequestSummary,
+  createPullRequestAccumulator,
+} from './pullRequestCalculator';
 import { accumulateClientTraffic, computeClientTraffic, createClientTrafficAccumulator } from './clientTrafficCalculator';
 import {
   accumulateThirdPartyAgentActivity,
@@ -390,6 +395,8 @@ export function computeSingleUserDetailedMetrics(
   const modelUsageAccumulator = createModelUsageAccumulator();
   const vscodeAgentUsageAccumulator = createVSCodeAgentUsageAccumulator();
   const clientTrafficAccumulator = createClientTrafficAccumulator();
+  const pullRequestAccumulator = createPullRequestAccumulator();
+  const dailyPullRequests = new Map<string, DailyPullRequestCounts>();
   const featureMap = new Map<string, FeatureAgg>();
   const ideMap = new Map<string, IDEAgg>();
   const langFeatureMap = new Map<string, LangFeatureAgg>();
@@ -420,6 +427,11 @@ export function computeSingleUserDetailedMetrics(
     }
     accumulateClientTraffic(clientTrafficAccumulator, { ...day, user_id: userId });
     accumulateVSCodeAgentUsage(vscodeAgentUsageAccumulator, { ...day, user_id: userId });
+    accumulatePullRequests(
+      pullRequestAccumulator,
+      { day: day.day, user_id: userId, pull_requests: day.pull_requests },
+      dailyPullRequests,
+    );
     ensureImpactDates(impactAccumulator, day.day);
     accumulateFeatureImpactRecord(impactAccumulator, day.day, userId, day);
 
@@ -436,6 +448,8 @@ export function computeSingleUserDetailedMetrics(
   const details = {
     activityCalendar: computeActivityCalendar(state.days),
     reportingQuality: computeUserReportingQuality(state.days),
+    pullRequestSummary: computePullRequestSummary(pullRequestAccumulator),
+    dailyPullRequests: [...dailyPullRequests.values()],
     clientTraffic: computeClientTraffic(clientTrafficAccumulator),
     totalModelRequests: state.totalModelRequests,
     agentActivity: computeAgentActivity(state.days),
