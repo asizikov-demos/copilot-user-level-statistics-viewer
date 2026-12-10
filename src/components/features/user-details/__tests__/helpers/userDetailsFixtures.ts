@@ -13,6 +13,7 @@ import type {
   CliCustomizationSummary,
 } from '../../../../../types/cliCustomizations';
 import type { UserDayData } from '../../../../../types/metrics';
+import { computePullRequestSummary, createPullRequestAccumulator } from '../../../../../domain/calculators/pullRequestCalculator';
 import { computeUserReportingQuality } from '../../../../../domain/calculators/reportingQualityCalculator';
 import { computeUserPresentationSummary } from '../../../../../domain/calculators/userPresentationCalculator';
 
@@ -64,6 +65,8 @@ export function makeUserDetails(
   const details = {
     activityCalendar: { daily: [], activeDays: 0 },
     reportingQuality: computeUserReportingQuality(overrides.days ?? []),
+    pullRequestSummary: computePullRequestSummary(createPullRequestAccumulator()),
+    dailyPullRequests: [],
     clientTraffic: {
       summary: { recordCount: 0, reportedRecords: 0, activeUsers: 0, clients: [] },
       daily: [],

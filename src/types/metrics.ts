@@ -77,10 +77,7 @@ export interface PullRequestTotals {
   total_merged_reviewed_by_copilot?: number | null;
 }
 
-export interface PullRequestSummary {
-  reportedRecords: number;
-  reportedUsers: number;
-  reportedDays: string[];
+export interface PullRequestCounts {
   created: number;
   createdByCopilot: number;
   merged: number;
@@ -88,6 +85,16 @@ export interface PullRequestSummary {
   reviewed: number;
   reviewedByCopilot: number;
   mergedReviewedByCopilot: number;
+}
+
+export interface DailyPullRequestCounts extends PullRequestCounts {
+  date: string;
+}
+
+export interface PullRequestSummary extends PullRequestCounts {
+  reportedRecords: number;
+  reportedUsers: number;
+  reportedDays: string[];
   usersWithCopilotReviews: number;
 }
 

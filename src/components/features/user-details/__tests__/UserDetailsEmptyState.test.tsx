@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { renderToStaticMarkup } from 'react-dom/server';
+import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { NavigationProvider } from '../../../../state/NavigationContext';
 import { makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
@@ -7,7 +8,7 @@ import { makeMetric } from '../../../../__tests__/factories/metrics';
 import { aggregateMetrics } from '../../../../domain/metricsAggregator';
 import { computeSingleUserDetailedMetrics } from '../../../../domain/calculators/userDetailCalculator';
 import type { UserDetailedMetrics } from '../../../../types/aggregatedMetrics';
-import type { UserSummary } from '../../../../types/metrics';
+import type { CopilotMetrics, UserSummary } from '../../../../types/metrics';
 import UserDetailsView from '../UserDetailsView';
 import { makeUserDay, makeUserDetails, makeUserDetailsViewModel } from './helpers/userDetailsFixtures';
 
@@ -42,6 +43,60 @@ function render(details: Partial<UserDetailedMetrics> = {}, summary: Partial<Use
     <NavigationProvider><UserDetailsView model={model} /></NavigationProvider>,
   );
 }
+
+describe('user profile pull request statistics', () => {
+  function renderPullRequests(metrics: Partial<CopilotMetrics>[]) {
+    const { userDetailAccumulator } = aggregateMetrics(metrics.map(makeMetric));
+    const details = computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!;
+    const container = document.createElement('div');
+    container.innerHTML = render(details);
+    const section = within(container.querySelector<HTMLElement>('#user-details-pull-requests')!);
+    const heading = section.getByRole('heading', { name: 'Pull Request Statistics' });
+    const card = heading.closest<HTMLElement>('[data-component="ChartContainer"]')!;
+    return { section, card: within(card) };
+  }
+
+  it('shows report totals and distinct reporting days for the selected user above the daily chart', () => {
+    const { section, card } = renderPullRequests([
+      { day: '2024-01-15', pull_requests: {
+        total_created: 12, total_created_by_copilot: 3, total_merged: 9, total_merged_created_by_copilot: 2,
+        total_merged_reviewed_by_copilot: 4, total_reviewed: 2, total_reviewed_by_copilot: 14,
+      } },
+      { day: '2024-01-16', pull_requests: { total_created: 2 } },
+      { day: '2024-01-16', pull_requests: {
+        total_created: 3, total_created_by_copilot: 1, total_merged: 4, total_merged_created_by_copilot: 1,
+        total_merged_reviewed_by_copilot: 2, total_reviewed: 1, total_reviewed_by_copilot: 7,
+      } },
+      { day: '2024-01-17' },
+      { day: '2024-01-18', user_id: 2, pull_requests: { total_created: 100 } },
+    ]);
+
+    expect(section.getAllByRole('heading').map(heading => heading.textContent)).toEqual([
+      'Pull Request Statistics', 'Daily Pull Requests',
+    ]);
+    expect(card.getByText('Reported days:').parentElement?.textContent).toBe('Reported days: 2');
+    expect(card.getByText('Created').parentElement?.textContent).toBe('17Created4 by Copilot');
+    expect(card.getByText('Merged').parentElement?.textContent).toBe('13Merged3 created by Copilot');
+    expect(card.getByText('Merged with Copilot review').parentElement?.textContent).toBe('6Merged with Copilot review');
+    expect(card.getByText('Reviewed by user').parentElement?.textContent).toBe('3Reviewed by user');
+    expect(card.getByText('Copilot reviews').parentElement?.textContent).toBe('21Copilot reviews');
+  });
+
+  it('shows zero counts when pull requests are reported with no activity', () => {
+    const { section, card } = renderPullRequests([{ pull_requests: { total_created: 0 } }]);
+
+    expect(card.getByText('Created').parentElement?.textContent).toBe('0Created0 by Copilot');
+    expect(section.getByRole('heading', { name: 'Daily Pull Requests' })).toBeTruthy();
+  });
+
+  it('shows an empty state instead of zero counts when pull requests are not reported', () => {
+    const { section, card } = renderPullRequests([{}, { day: '2024-01-16', pull_requests: null }]);
+
+    expect(card.getByRole('heading', { name: 'No pull request data reported' })).toBeTruthy();
+    expect(card.queryByText('Created')).toBeNull();
+    expect(section.queryByRole('heading', { name: 'Daily Pull Requests' })).toBeNull();
+  });
+});
 
 describe('user profile empty state', () => {
   it('keeps ordinary plugin-version reporting without showing historical upgrade inference', () => {
