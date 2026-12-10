@@ -5,6 +5,7 @@ export const USER_DETAILS_SECTIONS: ContextSection[] = [
   { id: 'user-details-summary', label: 'Usage Summary' },
   { id: 'user-details-ai-credits', label: 'AI Credits' },
   { id: 'user-details-cli-customizations', label: 'Customizations' },
+  { id: 'user-details-pull-requests', label: 'Pull Requests' },
   { id: 'user-details-combined-impact', label: 'Combined Impact' },
   { id: 'user-details-impact-breakdown', label: 'Impact Breakdown' },
   { id: 'user-details-agent-activity', label: 'Agent-native activity' },

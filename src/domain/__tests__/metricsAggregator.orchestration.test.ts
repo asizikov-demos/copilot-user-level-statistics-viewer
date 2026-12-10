@@ -279,6 +279,7 @@ describe('metrics aggregation contract', () => {
       copilotAppImpactData: [...defaults.impact.copilotAppImpactData],
       cliImpactData: [...defaults.impact.cliImpactData],
       joinedImpactData: [...defaults.impact.joinedImpactData],
+      pullRequestSummary: defaults.impact.pullRequestSummary,
     };
     const languageAggregation = {
       languageStats: [...defaults.languages.languageStats],

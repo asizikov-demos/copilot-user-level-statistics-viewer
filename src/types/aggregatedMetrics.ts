@@ -7,6 +7,7 @@ import type {
   ModelBreakdownData,
   ModelSelectionRequests,
   PluginVersionAnalysisData,
+  PullRequestSummary,
   UserDayData,
   UserSummary,
 } from './metrics';
@@ -77,6 +78,7 @@ export interface ImpactMetricsSlice {
   copilotAppImpactData: ModeImpactData[];
   cliImpactData: ModeImpactData[];
   joinedImpactData: ModeImpactData[];
+  pullRequestSummary: PullRequestSummary;
 }
 
 export interface LanguagesMetricsSlice {

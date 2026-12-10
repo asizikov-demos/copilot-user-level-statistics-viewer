@@ -15,6 +15,7 @@ import MetricsTable, { type TableColumn } from '../../../ui/MetricsTable';
 import EmptyState from '../../../ui/EmptyState';
 import FeaturesUsed, { type FeaturePill } from '../FeaturesUsed';
 import DayImpactCard from './DayImpactCard';
+import DayPullRequestsCard from './DayPullRequestsCard';
 import DayFeatureBreakdown from './DayFeatureBreakdown';
 import UserDetailsCustomizationsSection from '../sections/UserDetailsCustomizationsSection';
 import DayClientDistributionChart from '../charts/DayClientDistributionChart';
@@ -395,6 +396,8 @@ export default function DayDetailsModal({ isOpen, onClose, date, dayMetrics, rep
               locDeleted={dayMetrics.loc_deleted_sum}
             />
           </div>
+
+          {dayMetrics.pull_requests && <DayPullRequestsCard pullRequests={dayMetrics.pull_requests} />}
 
           <UserDetailsCustomizationsSection
             key={`${userLogin}-${date}`}

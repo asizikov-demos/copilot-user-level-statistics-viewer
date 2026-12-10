@@ -118,6 +118,21 @@ describe('DayDetailsModal', () => {
     vi.restoreAllMocks();
   });
 
+  it('shows the day pull request card only when pull requests are reported', () => {
+    renderDay(makeUserDay({ pull_requests: {
+      total_created: 5, total_created_by_copilot: 0, total_merged: 4, total_merged_created_by_copilot: 0,
+      total_reviewed: 2, total_reviewed_by_copilot: 6, total_merged_reviewed_by_copilot: 3,
+    } }));
+    const card = within(screen.getByTestId('day-pull-requests'));
+    for (const [label, value] of [['Created', '5'], ['Merged', '4'], ['Merged with Copilot review', '3'], ['Reviewed', '2'], ['Copilot reviews', '6']]) {
+      expect(card.getByText(label).nextElementSibling?.textContent).toBe(value);
+    }
+    expect(card.getByText('0 by Copilot')).toBeTruthy();
+    cleanup();
+    renderDay(makeUserDay());
+    expect(screen.queryByTestId('day-pull-requests')).toBeNull();
+  });
+
   describe('day-local reporting quality', () => {
     it('reports missing telemetry independently of met/unmet/unknown requirements, preserving component identities', () => {
       renderDay(makeUserDay({

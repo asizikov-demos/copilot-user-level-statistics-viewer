@@ -98,7 +98,10 @@ describe('client traffic aggregation', () => {
     );
     expect({ ...aggregated.models, selectionModeRequests: legacy.models.selectionModeRequests }).toEqual(legacy.models);
     expect(aggregated.models.selectionModeRequests).toMatchObject({
-      recordCount: 1, reportedRecords: 1, excludedRequestCount: 2,
+      recordCount: 1, reportedRecords: 1, excludedRequestCount: 0,
+    });
+    expect(aggregated.models.selectionModeRequests.fusionTiers[1]).toEqual({
+      tier: 'fusion_high', models: [{ model: 'unknown', requestCount: 2 }],
     });
     expect(aggregated.cli).toEqual(legacy.cli);
     expect(aggregated.impact).toEqual(legacy.impact);

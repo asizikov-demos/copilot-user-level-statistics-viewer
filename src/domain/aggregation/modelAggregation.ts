@@ -48,6 +48,8 @@ export function createModelAggregationAccumulator(): ModelAggregationAccumulator
         categories: [...MODEL_CATEGORY_ORDER, 'Code Review Model' as const]
           .map(category => ({ category, requestCount: 0 })),
       })),
+      fusionTiers: (['fusion_standard', 'fusion_high', 'fusion_max'] as const)
+        .map(tier => ({ tier, models: [] })),
     },
   };
 }
@@ -64,6 +66,13 @@ export function accumulateModelAggregation(
     selectionRequests.reportedRecords++;
     for (const client of metric.totals_by_client) {
       for (const row of client.totals_by_model) {
+        const fusionTier = selectionRequests.fusionTiers.find(entry => entry.tier === row.model_selection_mode);
+        if (fusionTier) {
+          const model = fusionTier.models.find(entry => entry.model === row.model);
+          if (model) model.requestCount += row.request_count;
+          else fusionTier.models.push({ model: row.model, requestCount: row.request_count });
+          continue;
+        }
         const mode = selectionRequests.modes.find(entry => entry.mode === row.model_selection_mode);
         if (!mode) {
           selectionRequests.excludedRequestCount += row.request_count;
@@ -105,6 +114,9 @@ export function accumulateModelAggregation(
 export function finalizeModelAggregation(
   accumulator: ModelAggregationAccumulator
 ): ModelAggregationResult {
+  for (const { models } of accumulator.selectionModeRequests.fusionTiers) {
+    models.sort((a, b) => b.requestCount - a.requestCount || a.model.localeCompare(b.model));
+  }
   return {
     modelUsageData: computeDailyModelUsageData(accumulator.usage),
     modelBreakdownData: computeModelBreakdownData(accumulator.breakdown),

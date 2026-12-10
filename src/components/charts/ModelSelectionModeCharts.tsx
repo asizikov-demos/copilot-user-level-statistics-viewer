@@ -19,7 +19,8 @@ export default function ModelSelectionModeCharts({ data }: { data: ModelSelectio
         Model types by selection mode, using successful model requests across all clients.
         Requests are model calls, not prompts or user interactions. Client traffic reported for{' '}
         {data.reportedRecords.toLocaleString()} of {data.recordCount.toLocaleString()} uploaded user-day records.
-        {' '}{data.excludedRequestCount.toLocaleString()} requests with other, unknown, or unrecognized selection modes are excluded.
+        {' '}{data.excludedRequestCount.toLocaleString()} requests with other, unknown, or unrecognized selection modes are excluded;
+        Fusion requests appear under Fusion Selection.
       </p>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {data.modes.map(({ mode, categories }) => {

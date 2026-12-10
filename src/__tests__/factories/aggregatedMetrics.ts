@@ -25,6 +25,7 @@ export const AGGREGATED_METRICS_SLICE_KEYS = {
     'copilotAppImpactData',
     'cliImpactData',
     'joinedImpactData',
+    'pullRequestSummary',
   ],
   languages: [
     'languageStats',

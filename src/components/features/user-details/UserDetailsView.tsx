@@ -17,6 +17,7 @@ import AiCreditsChart from '../../charts/AiCreditsChart';
 import ThirdPartyAgentActivityChart from '../../charts/ThirdPartyAgentActivityChart';
 import EmptyState from '../../ui/EmptyState';
 import ModeImpactChart from '../../charts/ModeImpactChart';
+import UserPullRequestsChart from './charts/UserPullRequestsChart';
 import UserSummaryChart from './charts/UserSummaryChart';
 import UserActivityByLanguageAndFeatureChart from './charts/UserActivityByLanguageAndFeatureChart';
 import UserActivityByModelAndFeatureChart from './charts/UserActivityByModelAndFeatureChart';
@@ -251,6 +252,7 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
     summarySection,
     aiCreditsSection,
     customizationsSection,
+    pullRequestsSection,
     combinedImpactSection,
     impactBreakdownSection,
     agentActivitySection,
@@ -327,6 +329,14 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
         sectionId={customizationsSection.id}
         summaries={userDetails.cliCustomizations}
       />
+
+      <div id={pullRequestsSection.id} className="scroll-mt-28">
+        <UserPullRequestsChart
+          days={userDetails.days}
+          reportStartDay={userDetails.reportStartDay}
+          reportEndDay={userDetails.reportEndDay}
+        />
+      </div>
 
       <div id={combinedImpactSection.id} className="scroll-mt-28">
         {hasCombinedImpactData ? (

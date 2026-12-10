@@ -17,6 +17,8 @@ export interface ClientModelUsageTotals {
   model: string;
   // Preserve future selection modes, including product-specific modes.
   model_selection_mode: string;
+  // Absent in older reports.
+  is_custom_enterprise_model?: boolean | null;
   request_count: number;
   token_usage: ClientTokenUsage;
 }
@@ -31,13 +33,21 @@ export interface ClientUsageTotals {
 
 export type ModelSelectionMode = 'user_selected' | 'auto' | 'product_selected';
 
+export type FusionTier = 'fusion_standard' | 'fusion_high' | 'fusion_max';
+
 export interface ModelSelectionRequests {
   recordCount: number;
   reportedRecords: number;
+  // Requests whose selection mode is neither a tracked mode nor a Fusion tier.
   excludedRequestCount: number;
   modes: Array<{
     mode: ModelSelectionMode;
     categories: Array<{ category: ModelUsageCategory | 'Code Review Model'; requestCount: number }>;
+  }>;
+  fusionTiers: Array<{
+    tier: FusionTier;
+    // Sorted by request count, descending.
+    models: Array<{ model: string; requestCount: number }>;
   }>;
 }
 
@@ -55,6 +65,30 @@ export interface CopilotClientUsageTotals {
 export interface LocalByokUsageTotals extends CopilotClientUsageTotals {
   byok_kind: string;
   surface: string;
+}
+
+export interface PullRequestTotals {
+  total_created?: number | null;
+  total_created_by_copilot?: number | null;
+  total_merged?: number | null;
+  total_merged_created_by_copilot?: number | null;
+  total_reviewed?: number | null;
+  total_reviewed_by_copilot?: number | null;
+  total_merged_reviewed_by_copilot?: number | null;
+}
+
+export interface PullRequestSummary {
+  reportedRecords: number;
+  reportedUsers: number;
+  reportedDays: string[];
+  created: number;
+  createdByCopilot: number;
+  merged: number;
+  mergedCreatedByCopilot: number;
+  reviewed: number;
+  reviewedByCopilot: number;
+  mergedReviewedByCopilot: number;
+  usersWithCopilotReviews: number;
 }
 
 export interface CopilotMetrics extends CliCustomizationFields {
@@ -81,6 +115,7 @@ export interface CopilotMetrics extends CliCustomizationFields {
   // Server-counted model traffic, independent of editor interactions and LOC.
   totals_by_client?: ClientUsageTotals[] | null;
   totals_by_plugin?: Array<{ plugin: string; interaction_count?: number | null }> | null;
+  pull_requests?: PullRequestTotals | null;
   report_start_day: string;
   report_end_day: string;
   day: string;
@@ -362,7 +397,7 @@ export interface ModelBreakdownData {
 // Per-user detailed aggregated types
 // ==========================================
 
-export interface UserDayData extends Pick<CopilotMetrics, 'client_telemetry_present' | 'usage_metrics_requirements'> {
+export interface UserDayData extends Pick<CopilotMetrics, 'client_telemetry_present' | 'usage_metrics_requirements' | 'pull_requests'> {
   totals_by_client?: ClientUsageTotals[] | null;
   day: string;
   cliCustomizations?: CliCustomizationDaySummary[];

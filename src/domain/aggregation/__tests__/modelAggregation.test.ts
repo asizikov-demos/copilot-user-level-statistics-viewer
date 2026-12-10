@@ -174,9 +174,43 @@ describe('model aggregation', () => {
           { category: 'Code Review Model', requestCount: 0 },
         ] },
       ],
+      fusionTiers: [
+        { tier: 'fusion_standard', models: [] },
+        { tier: 'fusion_high', models: [] },
+        { tier: 'fusion_max', models: [] },
+      ],
     });
     expect(result.modelBreakdownData.modelTotal).toBe(0);
     expect(result.modelUsageData).toEqual([]);
+  });
+
+  it('sums Fusion tier requests per model across clients and days without counting them as excluded', () => {
+    const token_usage = { prompt_tokens_sum: 0, output_tokens_sum: 0, avg_tokens_per_request: 0 };
+    const client = (name: string, rows: Array<[string, string, number]>): ClientUsageTotals => ({
+      client: name, request_count: 0, session_count: 0, token_usage,
+      totals_by_model: rows.map(([model, model_selection_mode, request_count]) => ({
+        model, model_selection_mode, request_count, token_usage,
+      })),
+    });
+    const { result } = aggregateModels([
+      { totals_by_client: [
+        client('github_app', [['gpt-6-luna', 'fusion_standard', 5], ['gpt-6.1-terra', 'fusion_standard', 8]]),
+        client('github_web', [['gpt-6-luna', 'fusion_standard', 4], ['gpt-6.2-sol', 'fusion_high', 2]]),
+      ] },
+      { totals_by_client: [
+        client('github_app', [['gpt-6.2-sol', 'fusion_max', 3], ['gpt-6-luna', 'fusion_unknown_tier', 6]]),
+      ] },
+    ]);
+
+    expect(result.selectionModeRequests.fusionTiers).toEqual([
+      { tier: 'fusion_standard', models: [
+        { model: 'gpt-6-luna', requestCount: 9 },
+        { model: 'gpt-6.1-terra', requestCount: 8 },
+      ] },
+      { tier: 'fusion_high', models: [{ model: 'gpt-6.2-sol', requestCount: 2 }] },
+      { tier: 'fusion_max', models: [{ model: 'gpt-6.2-sol', requestCount: 3 }] },
+    ]);
+    expect(result.selectionModeRequests.excludedRequestCount).toBe(6);
   });
 
   it('labels unknown code review models without reclassifying other clients or known models', () => {
