@@ -90,6 +90,7 @@ export const KNOWN_MODELS: Model[] = [
   new Model('gpt-6.1-terra', 'GPT-6.1 Terra', 'Versatile', 'OpenAI'),
   new Model('gpt-6.2-astra', 'GPT-6.2 Astra', 'Powerful', 'OpenAI'),
   new Model('gpt-6.2-sol', 'GPT-6.2 Sol', 'Powerful', 'OpenAI'),
+  new Model('gpt-6.3-astra', 'GPT-6.3 Astra', 'Powerful', 'OpenAI'),
   new Model('gpt-image-2.5-flare', 'GPT Image 2.5 Flare', 'Image Generation', 'OpenAI'),
   new Model('grok-code-fast-1', 'Grok Code Fast 1', 'Lightweight', 'xAI'),
   new Model('grok-4', 'Grok 4', 'Versatile', 'xAI'),
