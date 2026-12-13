@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserDayData } from '../../../../../types/metrics';
 import DayDetailsModal from '../DayDetailsModal';
+import { makeCliTotals, makeFeatureTotal } from '../../../../../__tests__/factories/metricTotals';
 import { chooseOption, expectSelected, getSelect } from '../../../../../__tests__/helpers/simpleSelect';
 import { computeUserReportingQuality } from '../../../../../domain/calculators/reportingQualityCalculator';
 import {
@@ -572,6 +573,24 @@ describe('DayDetailsModal', () => {
       expect(markup).toContain('<span>Copilot CLI</span>');
       expect(markup).not.toContain('Client distribution');
       expect(markup).not.toContain('Features used:');
+    });
+
+    it('does not infer the App pill or usage card from LOC alone without a normalized usage flag', () => {
+      renderDay(makeUserDay({
+        totals_by_copilot_app: makeCliTotals(),
+        totals_by_feature: [makeFeatureTotal('copilot_app', 0, { loc_added_sum: 3 })],
+        totals_by_ide: [makeIdeTotal('copilot_app', { loc_added_sum: 3 })],
+      }));
+      expect(screen.queryByText('Copilot App')).toBeNull();
+      expect(screen.queryByText('Copilot App Usage')).toBeNull();
+    });
+
+    it('shows the App pill for assumed IDE interactions without inventing dedicated totals', () => {
+      renderDay(makeUserDay({
+        totals_by_ide: [makeIdeTotal('copilot_app', { assumed_user_initiated_interaction_count: 2 })],
+      }));
+      expect(screen.getByText('Copilot App')).toBeTruthy();
+      expect(screen.queryByText('Copilot App Usage')).toBeNull();
     });
 
     const copilotAppDay = makeUserDay({

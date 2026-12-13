@@ -8,6 +8,7 @@ import type { UserDayData } from '../../../../types/metrics';
 import type { DayReportingQuality } from '../../../../types/reportingQuality';
 import DayReportingQualitySection from './DayReportingQualitySection';
 import { computeCliDayTotals } from '../../../../domain/cliDayTotals';
+import { hasCopilotAppDayActivity } from '../../../../domain/clientActivityEvidence';
 import { createCliClientActivityRow, mapIdeClientActivityRows } from '../../../../domain/clientActivityRows';
 import { formatIDEName, getIDEIcon } from '../../../icons/IDEIcons';
 import { getModelIcon } from '../../../icons/ModelIcons';
@@ -20,7 +21,7 @@ import DayFeatureBreakdown from './DayFeatureBreakdown';
 import UserDetailsCustomizationsSection from '../sections/UserDetailsCustomizationsSection';
 import DayClientDistributionChart from '../charts/DayClientDistributionChart';
 import type { VoidCallback } from '../../../../types/events';
-import { isAgentFeature, isCliFeature, isCodeCompletionFeature, isCopilotAppFeature } from '../../../../domain/featureCategories';
+import { isAgentFeature, isCliFeature, isCodeCompletionFeature } from '../../../../domain/featureCategories';
 import { formatAiCreditCost, formatModelDisplayName } from '../../../../utils/formatters';
 import { getTotalUserInitiatedInteractionCount } from '../../../../domain/assumedInteractions';
 
@@ -79,29 +80,7 @@ const cellRight = 'px-4 py-3 text-sm text-default text-right';
 const headerLeft = 'px-4 py-3 text-left';
 const headerRight = 'px-4 py-3 text-right';
 
-function hasCopilotAppActivity(dayMetrics: UserDayData): boolean {
-  const appTotals = dayMetrics.totals_by_copilot_app;
-  return Boolean(dayMetrics.used_copilot_app)
-    || Boolean(appTotals && (
-      appTotals.session_count > 0
-      || appTotals.request_count > 0
-      || appTotals.prompt_count > 0
-      || appTotals.token_usage.prompt_tokens_sum > 0
-      || appTotals.token_usage.output_tokens_sum > 0
-    ))
-    || dayMetrics.totals_by_feature.some(
-      (f) => isCopilotAppFeature(f.feature) && (
-        f.user_initiated_interaction_count > 0
-        || f.code_generation_activity_count > 0
-        || f.code_acceptance_activity_count > 0
-      )
-    )
-    || dayMetrics.totals_by_ide.some(
-      (ide) => ide.ide === 'copilot_app' && getTotalUserInitiatedInteractionCount(ide) > 0
-    );
-}
-
-function buildFeaturePills(dayMetrics: UserDayData, hasCliActivity: boolean): FeaturePill[] {
+function buildFeaturePills(dayMetrics: UserDayData, hasCliActivity: boolean, hasAppActivity: boolean): FeaturePill[] {
   const features = dayMetrics.totals_by_feature ?? [];
   const usedCompletions = features.some(
     (f) => isCodeCompletionFeature(f.feature) && f.code_generation_activity_count > 0
@@ -136,7 +115,7 @@ function buildFeaturePills(dayMetrics: UserDayData, hasCliActivity: boolean): Fe
   if (hasCliActivity) {
     pills.push({ label: 'CLI', feature: 'cli' });
   }
-  if (hasCopilotAppActivity(dayMetrics)) {
+  if (hasAppActivity) {
     pills.push({ label: 'Copilot App', feature: 'copilotApp' });
   }
   if (usedCompletions) {
@@ -267,7 +246,8 @@ export default function DayDetailsModal({ isOpen, onClose, date, dayMetrics, rep
     || dayMetrics?.totals_by_vscode_agent?.session_count != null
     || dayMetrics?.totals_by_vscode_agent?.total_user_messages != null;
 
-  const featurePills = hasData ? buildFeaturePills(dayMetrics!, hasCliActivity) : [];
+  const hasAppActivity = dayMetrics != null && hasCopilotAppDayActivity(dayMetrics);
+  const featurePills = dayMetrics ? buildFeaturePills(dayMetrics, hasCliActivity, hasAppActivity) : [];
   const clientRows = React.useMemo<ClientRow[]>(() => {
     if (!dayMetrics) return [];
     const cliClientRow = createCliClientActivityRow(cliDayTotals,
@@ -309,9 +289,7 @@ export default function DayDetailsModal({ isOpen, onClose, date, dayMetrics, rep
     ];
   }, [dayMetrics, cliDayTotals]);
   if (!isOpen) return null;
-  const copilotAppUsage = hasData && hasCopilotAppActivity(dayMetrics!)
-    ? dayMetrics!.totals_by_copilot_app
-    : undefined;
+  const copilotAppUsage = hasAppActivity ? dayMetrics.totals_by_copilot_app : undefined;
 
   const formatCount = (value: number) => value.toLocaleString();
   const formatAverageTokens = (value: number) => value.toLocaleString(undefined, {

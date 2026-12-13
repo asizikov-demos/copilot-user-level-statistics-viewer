@@ -2,6 +2,13 @@ import type { UsersMetricsSlice } from '../../types/aggregatedMetrics';
 import type { CopilotMetrics, UserSummary } from '../../types/metrics';
 import { isActiveAutoModeFeature } from '../autoMode';
 import { getCanonicalUserInitiatedInteractionCount } from '../assumedInteractions';
+import {
+  hasNonZeroClientTotals,
+  hasNonZeroEditorActivity,
+  hasPositiveClientTraffic,
+  hasReportedAppActivity,
+} from '../clientActivityEvidence';
+import { isCopilotAppFeature } from '../featureCategories';
 import { isCustomProviderModel } from '../modelConfig';
 
 export interface UserSummaryAggregationAccumulator {
@@ -103,63 +110,6 @@ function initializeUser(
   return userSummary;
 }
 
-type EditorActivityTotals = Pick<
-  CopilotMetrics['totals_by_ide'][number],
-  | 'user_initiated_interaction_count'
-  | 'code_generation_activity_count'
-  | 'code_acceptance_activity_count'
-  | 'loc_added_sum'
-  | 'loc_deleted_sum'
-  | 'loc_suggested_to_add_sum'
-  | 'loc_suggested_to_delete_sum'
->;
-
-function hasEditorActivity(ideTotal: EditorActivityTotals): boolean {
-  return [
-    ideTotal.user_initiated_interaction_count,
-    ideTotal.code_generation_activity_count,
-    ideTotal.code_acceptance_activity_count,
-    ideTotal.loc_added_sum,
-    ideTotal.loc_deleted_sum,
-    ideTotal.loc_suggested_to_add_sum,
-    ideTotal.loc_suggested_to_delete_sum,
-  ].some(value => value !== 0);
-}
-
-function hasCLIActivity(metric: CopilotMetrics): boolean {
-  const cliTotals = metric.totals_by_cli;
-  return metric.used_cli
-    || Boolean(
-      cliTotals
-      && [
-        cliTotals.session_count,
-        cliTotals.request_count,
-        cliTotals.prompt_count,
-        cliTotals.token_usage.output_tokens_sum,
-        cliTotals.token_usage.prompt_tokens_sum,
-      ].some(value => value !== 0)
-    );
-}
-
-function hasCopilotAppActivity(metric: CopilotMetrics): boolean {
-  if (metric.workingPatternSources?.appUsage ?? metric.used_copilot_app) return true;
-
-  const appTotals = metric.totals_by_copilot_app;
-  if (appTotals && [
-    appTotals.session_count,
-    appTotals.request_count,
-    appTotals.prompt_count,
-    appTotals.token_usage.prompt_tokens_sum,
-    appTotals.token_usage.output_tokens_sum,
-  ].some(value => value > 0)) return true;
-
-  return metric.totals_by_feature.some(feature =>
-    feature.feature === 'copilot_app' && hasEditorActivity(feature)
-  ) || metric.totals_by_ide.some(ide =>
-    ide.ide === 'copilot_app' && hasEditorActivity(ide)
-  );
-}
-
 export function accumulateUserSummaryAggregation(
   accumulator: UserSummaryAggregationAccumulator,
   metric: CopilotMetrics,
@@ -234,18 +184,13 @@ export function accumulateUserSummaryAggregation(
       clientTotal.request_count
     );
     const client = clientTotal.client.trim();
-    if (client && [
-      clientTotal.request_count,
-      clientTotal.session_count,
-      clientTotal.token_usage.prompt_tokens_sum,
-      clientTotal.token_usage.output_tokens_sum,
-    ].some(value => value > 0)) {
+    if (client && hasPositiveClientTraffic(clientTotal)) {
       userClientsUsed.add(client);
     }
   }
   for (const ideTotal of metric.totals_by_ide) {
     const normalizedClient = ideTotal.ide.trim();
-    if (normalizedClient && hasEditorActivity(ideTotal)) {
+    if (normalizedClient && hasNonZeroEditorActivity(ideTotal)) {
       userClientsUsed.add(normalizedClient);
     }
     addClientCount(
@@ -254,11 +199,13 @@ export function accumulateUserSummaryAggregation(
       ideTotal.user_initiated_interaction_count || 0
     );
   }
-  if (hasCopilotAppActivity(metric)) {
+  if (hasReportedAppActivity(metric) || metric.totals_by_feature.some(feature =>
+    isCopilotAppFeature(feature.feature) && hasNonZeroEditorActivity(feature)
+  )) {
     userClientsUsed.add('copilot_app');
   }
   if (metric.totals_by_cli || metric.used_cli) {
-    if (hasCLIActivity(metric)) {
+    if (metric.used_cli || hasNonZeroClientTotals(metric.totals_by_cli)) {
       userClientsUsed.add('copilot_cli');
     }
     addClientCount(

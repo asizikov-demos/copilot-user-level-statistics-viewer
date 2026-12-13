@@ -103,10 +103,10 @@ export interface CopilotMetrics extends CliCustomizationFields {
   workingPatternSources?: {
     cloudAgent: boolean;
     codeReview: boolean;
-    app: boolean;
+    appFlag: boolean | null;
+    appIdeActivity: boolean;
     vscodeAgents: boolean;
     clientTraffic: boolean;
-    appUsage: boolean;
   };
   client_telemetry_present?: boolean | null;
   usage_metrics_requirements?: {

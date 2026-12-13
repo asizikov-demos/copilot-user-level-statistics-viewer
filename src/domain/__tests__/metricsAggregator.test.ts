@@ -8,6 +8,7 @@ import {
 } from '../../__tests__/factories/metricTotals';
 import { splitNdjsonLines } from '../../utils/ndjsonParser';
 import { computeSingleUserDetailedMetrics } from '../calculators/userDetailCalculator';
+import { hasCopilotAppDayActivity } from '../clientActivityEvidence';
 import { aggregateMetrics } from '../metricsAggregator';
 import { parseMetricsLines } from '../metricsParser';
 
@@ -102,35 +103,60 @@ describe('metricsAggregator cross-family consistency', () => {
       .toEqual(result.overview.clientReachData);
   });
 
-  it('excludes parser-inferred App presence without positive activity from client reach', () => {
-    const parsed = parseMetricsLines([
-      makeMetric({
-        user_id: 1,
-        used_copilot_app: undefined,
-        totals_by_copilot_app: makeCliTotals(),
-      }),
-      makeMetric({
-        user_id: 2,
-        used_copilot_app: undefined,
-        totals_by_feature: [makeFeatureTotal('copilot_app', 0)],
-      }),
-      makeMetric({ user_id: 3, used_copilot_app: true }),
-      makeMetric({
-        user_id: 4,
-        used_copilot_app: undefined,
-        totals_by_copilot_app: makeCliTotals({ session_count: 1 }),
-      }),
-      makeMetric({
-        user_id: 5,
-        used_copilot_app: undefined,
-        totals_by_feature: [makeFeatureTotal('copilot_app', 1)],
-      }),
-    ].map(metric => ({ line: JSON.stringify(metric) })));
+  it.each([
+    { source: 'missing', fields: {}, coverage: 0, adoption: 0, reach: 0 },
+    { source: 'null', fields: { used_copilot_app: null, totals_by_copilot_app: null }, coverage: 0, adoption: 0, reach: 0 },
+    { source: 'explicit false', fields: { used_copilot_app: false }, coverage: 1, adoption: 0, reach: 0 },
+    { source: 'explicit true', fields: { used_copilot_app: true }, coverage: 1, adoption: 1, reach: 1 },
+    { source: 'zero totals', fields: { totals_by_copilot_app: makeCliTotals() }, coverage: 1, adoption: 1, reach: 0 },
+    { source: 'zero feature', fields: { totals_by_feature: [makeFeatureTotal('copilot_app')] }, coverage: 0, adoption: 1, reach: 0 },
+    { source: 'zero IDE', fields: { totals_by_ide: [makeIdeTotal('copilot_app')] }, coverage: 0, adoption: 0, reach: 0 },
+    { source: 'feature', fields: { totals_by_feature: [makeFeatureTotal('copilot_app', 1)] }, coverage: 0, adoption: 1, reach: 1 },
+    {
+      source: 'dedicated tokens', fields: { totals_by_copilot_app: makeCliTotals({ token_usage: { output_tokens_sum: 1 } }) },
+      coverage: 1, adoption: 1, reach: 1,
+    },
+    {
+      source: 'traffic only', fields: { totals_by_client: [{ ...traffic('github_app', 0), session_count: 1 }] },
+      coverage: 0, adoption: 0, reach: 1,
+    },
+  ])('separates App coverage, adoption, reach and display for $source', ({ fields, coverage, adoption, reach }) => {
+    const parsed = parseMetricsLines([{
+      line: JSON.stringify({ ...makeMetric({ used_copilot_app: undefined }), ...fields }),
+    }]);
+    const { aggregated, userDetailAccumulator } = aggregateMetrics(parsed);
+    const day = computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!.days[0];
+    expect(parsed[0].used_copilot_app).toBe(Boolean(adoption));
+    expect(aggregated.overview.workingPatterns.coverage.appReportedRecords).toBe(coverage);
+    expect(aggregated.copilotApp.dailyAppSessionData[0].uniqueUsers).toBe(adoption);
+    expect(hasCopilotAppDayActivity(day)).toBe(Boolean(adoption));
+    expect(aggregated.overview.clientReachData).toEqual(reach ? [{ client: 'copilot_app', users: 1 }] : []);
+    expect(aggregated.overview.workingPatterns.localAgentUsers).toBe(reach);
+  });
 
-    expect(parsed.slice(0, 2).map(metric => metric.used_copilot_app)).toEqual([true, true]);
-    expect(aggregateMetrics(parsed).aggregated.overview.clientReachData).toEqual([
-      { client: 'copilot_app', users: 3 },
-    ]);
+  it('keeps traffic identities for reach while grouping case-insensitive App traffic as one working surface', () => {
+    const { aggregated } = aggregateMetrics([makeMetric({
+      totals_by_client: [traffic(' GITHUB_APP ', 1), traffic('COPILOT_APP', 1)],
+    })]);
+    expect(aggregated.users.userSummaries[0].clients_used).toEqual(['COPILOT_APP', 'GITHUB_APP']);
+    expect(aggregated.overview.clientReachData).toHaveLength(2);
+    expect(aggregated.overview.workingPatterns).toMatchObject({ localAgentUsers: 1, multipleLocalSurfaceUsers: 0 });
+  });
+
+  it('retains original IDE activity when zero App feature totals replace the reported counters', () => {
+    const parsed = parseMetricsLines([{
+      line: JSON.stringify(makeMetric({
+        used_copilot_app: false,
+        totals_by_ide: [makeIdeTotal('copilot_app', 3)],
+        totals_by_feature: [makeFeatureTotal('copilot_app')],
+      })),
+    }]);
+    expect(parsed[0].totals_by_ide).toEqual([makeIdeTotal('copilot_app')]);
+    const { aggregated } = aggregateMetrics(parsed);
+    expect(aggregated.users.userSummaries[0]).toMatchObject({
+      used_copilot_app: true, clients_used: ['copilot_app'], top_client: null,
+    });
+    expect(aggregated.overview.workingPatterns.localAgentUsers).toBe(1);
   });
 
   it('deduplicates reporting issues within each period, day, component and affected-user measure', () => {

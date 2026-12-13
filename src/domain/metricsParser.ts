@@ -1,7 +1,9 @@
 import type { ClientUsageTotals, CopilotMetrics } from '../types/metrics';
 import { StringPool, internMetricStrings } from '../utils/stringPool';
 import type { NdjsonLine } from '../utils/ndjsonParser';
+import { captureWorkingPatternSources, hasCopilotAppPresence } from './clientActivityEvidence';
 import { resolveCopilotCloudAgentUsage } from './copilotCloudAgentUsage';
+import { isCopilotAppFeature } from './featureCategories';
 import { normalizeLanguage } from './languageNormalizer';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -69,35 +71,14 @@ function normalizeMetricLanguages(metric: CopilotMetrics): void {
   }
 }
 
-function hasCopilotAppClientActivity(metric: CopilotMetrics): boolean {
-  return metric.totals_by_ide.some((entry) =>
-    entry.ide === 'copilot_app'
-    && (
-      entry.user_initiated_interaction_count > 0
-      || entry.code_generation_activity_count > 0
-      || entry.code_acceptance_activity_count > 0
-      || entry.loc_added_sum > 0
-      || entry.loc_deleted_sum > 0
-      || entry.loc_suggested_to_add_sum > 0
-      || entry.loc_suggested_to_delete_sum > 0
-    )
-  );
-}
-
 function addCopilotAppClientTotal(metric: CopilotMetrics): void {
+  if (!metric.used_copilot_app) return;
   const appFeatures = metric.totals_by_feature.filter(
-    (entry) => entry.feature === 'copilot_app'
+    (entry) => isCopilotAppFeature(entry.feature)
   );
   const existingAppClient = metric.totals_by_ide.find(
     (entry) => entry.ide === 'copilot_app'
   );
-  if (
-    !metric.used_copilot_app
-    && !metric.totals_by_copilot_app
-    && appFeatures.length === 0
-  ) {
-    return;
-  }
 
   const appFeatureTotal = appFeatures.reduce(
     (total, feature) => ({
@@ -215,21 +196,9 @@ export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetric
       console.warn('Skipping line with invalid ai_credits_used:', line.substring(0, 200));
       return null;
     }
-    metric.workingPatternSources = {
-      cloudAgent: metric.used_copilot_cloud_agent != null,
-      codeReview: metric.used_copilot_code_review_active != null || metric.used_copilot_code_review_passive != null,
-      app: metric.used_copilot_app != null || metric.totals_by_copilot_app != null,
-      vscodeAgents: metric.used_vscode_agent != null || metric.totals_by_vscode_agent != null,
-      clientTraffic: metric.totals_by_client != null,
-      appUsage: metric.used_copilot_app === true || hasCopilotAppClientActivity(metric),
-    };
+    metric.workingPatternSources = captureWorkingPatternSources(metric);
     metric.used_cli = metric.used_cli ?? false;
-    metric.used_copilot_app = Boolean(
-      metric.used_copilot_app
-      || metric.totals_by_copilot_app
-      || metric.totals_by_feature.some((entry) => entry.feature === 'copilot_app')
-      || hasCopilotAppClientActivity(metric)
-    );
+    metric.used_copilot_app = hasCopilotAppPresence(metric);
     metric.used_copilot_code_review_active = metric.used_copilot_code_review_active ?? false;
     metric.used_copilot_code_review_passive = metric.used_copilot_code_review_passive ?? false;
     const usedCopilotCloudAgent = resolveCopilotCloudAgentUsage(metric);
