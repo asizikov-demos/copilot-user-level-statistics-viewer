@@ -17,6 +17,7 @@ const ViewRouter: React.FC = () => {
   const { currentView, selectedUser, selectUser, navigateTo } = useNavigation();
   const { handleFileUpload, handleSampleLoad, uploadProgress } = useFileUpload();
   const resetAppState = useResetAppState();
+  const profileUnavailable = currentView === VIEW_MODES.USER_DETAILS && status === 'detailsLost';
 
   const handleUserClick = (userLogin: string, userId: number) => {
     selectUser({ login: userLogin, id: userId });
@@ -43,14 +44,14 @@ const ViewRouter: React.FC = () => {
             title="User details are unavailable"
             description="The metrics worker stopped. Summary views still work. Upload your files or load the sample again to restore user details."
             primaryAction={<Banner.PrimaryAction onClick={resetAppState}>Return to upload</Banner.PrimaryAction>}
-            secondaryAction={currentView === VIEW_MODES.USER_DETAILS
+            secondaryAction={profileUnavailable
               ? <Banner.SecondaryAction onClick={() => navigateTo(VIEW_MODES.USERS)}>Back to Users</Banner.SecondaryAction>
               : undefined}
           />
         </div>
       )}
       <ViewErrorBoundary
-        resetKeys={[currentView, selectedUser?.id, selectedUser?.login, aggregatedMetrics]}
+        resetKeys={[currentView, selectedUser?.id, selectedUser?.login, aggregatedMetrics, profileUnavailable]}
         onGoToOverview={() => navigateTo(VIEW_MODES.OVERVIEW)}
       >
         {status === 'ready' && <UserDetailsRoute />}

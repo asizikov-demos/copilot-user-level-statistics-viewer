@@ -255,6 +255,21 @@ describe('ViewRouter', () => {
     }
   );
 
+  it('removes a failed profile fallback when worker loss disables the route', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mocks.userDetailsRoute.mockImplementation(() => {
+      throw new Error('User details render failed');
+    });
+    const { rerender } = render(<ContextRevision.Provider value={0}><ViewRouter /></ContextRevision.Provider>);
+    expect(screen.getByText('Unable to display this view')).toBeTruthy();
+
+    mocks.status = 'detailsLost';
+    rerender(<ContextRevision.Provider value={1}><ViewRouter /></ContextRevision.Provider>);
+
+    expect(screen.queryByText('Unable to display this view')).toBeNull();
+    expect(screen.getByText('User details are unavailable')).toBeTruthy();
+  });
+
   it('retries the failed view without discarding the dataset', () => {
     throwInStandardView();
     const dataset = mocks.aggregatedMetrics;
