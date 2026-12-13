@@ -36,7 +36,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         }, (progress) => {
           postResponse({ type: 'parseProgress', id: msg.id, progress });
         });
-        if (parseResult.errors.length > 0 && parseResult.recordCount === 0) {
+        if (parseResult.errors.length > 0 && parseResult.recordCount === 0 && parseResult.diagnostics.rejectedCount === 0) {
           postResponse({
             type: 'error',
             id: msg.id,
@@ -46,7 +46,7 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         }
         const { aggregated, userDetailAccumulator, enterpriseName, recordCount } =
           finalizeMetricsAggregation(accumulator);
-        storedUserDetailAccumulator = userDetailAccumulator;
+        if (recordCount > 0) storedUserDetailAccumulator = userDetailAccumulator;
         postResponse({
           type: 'parseAndAggregateResult',
           id: msg.id,
@@ -54,12 +54,13 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           enterpriseName,
           recordCount,
           errors: parseResult.errors,
+          diagnostics: parseResult.diagnostics,
         });
-      } catch (err) {
+      } catch {
         postResponse({
           type: 'error',
           id: msg.id,
-          error: err instanceof Error ? err.message : 'Parse and aggregate failed',
+          error: 'Could not aggregate the metrics. Check that the files are user-level Copilot exports.',
         });
       }
       break;

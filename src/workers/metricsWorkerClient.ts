@@ -1,15 +1,12 @@
 import type { AggregatedMetrics, UserDetailedMetrics } from '../types/aggregatedMetrics';
-import type { MultiFileProgress, MultiFileResult } from '../infra/metricsFileParser';
-import type { WorkerRequest, WorkerResponse } from './types';
+import type { MultiFileProgress } from '../infra/metricsFileParser';
+import type { WorkerParseAndAggregateResult, WorkerRequest, WorkerResponse } from './types';
 import { getBasePath } from '../utils/basePath';
 
 export type { MultiFileProgress };
 
-export interface ParseAndAggregateResult {
+export interface ParseAndAggregateResult extends WorkerParseAndAggregateResult {
   result: AggregatedMetrics;
-  enterpriseName: string | null;
-  recordCount: number;
-  errors: MultiFileResult['errors'];
 }
 
 interface PendingParseAndAggregateRequest {
@@ -41,7 +38,7 @@ function createBrowserWorker(): MetricsWorkerPort {
     throw new Error('Metrics worker is only available in the browser');
   }
 
-  return new Worker(`${getBasePath()}/workers/metricsWorker.js`);
+  return new Worker(`${getBasePath()}/workers/metricsWorker.js?protocol=2`);
 }
 
 export class MetricsWorkerClient {
@@ -133,6 +130,7 @@ export class MetricsWorkerClient {
             enterpriseName: message.enterpriseName,
             recordCount: message.recordCount,
             errors: message.errors,
+            diagnostics: message.diagnostics,
           });
         } else {
           pending.reject(this.unexpectedResponseError(message.type, pending.kind));

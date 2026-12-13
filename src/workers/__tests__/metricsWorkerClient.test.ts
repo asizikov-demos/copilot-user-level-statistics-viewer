@@ -45,6 +45,10 @@ function parseResult(id: string): Extract<WorkerResponse, { type: 'parseAndAggre
     result: aggregateMetrics([makeMetric()]).aggregated,
     enterpriseName: 'acme',
     recordCount: 1,
+    diagnostics: {
+      acceptedCount: 1, rejectedCount: 1,
+      examples: [{ fileIndex: 1, fileName: 'metrics.ndjson', lineNumber: 3, code: 'invalid_json' }],
+    },
     errors: [],
   };
 }
@@ -86,6 +90,10 @@ describe('MetricsWorkerClient', () => {
       result: expect.objectContaining({ overview: expect.any(Object) }),
       enterpriseName: 'acme',
       recordCount: 1,
+      diagnostics: {
+        acceptedCount: 1, rejectedCount: 1,
+        examples: [{ fileIndex: 1, fileName: 'metrics.ndjson', lineNumber: 3, code: 'invalid_json' }],
+      },
       errors: [],
     });
   });

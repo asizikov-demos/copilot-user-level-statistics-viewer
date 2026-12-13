@@ -7,7 +7,7 @@ import {
   makeLanguageFeatureTotal,
   makeLanguageModelTotal,
 } from '../../__tests__/factories/metricTotals';
-import { parseMetricsLine, parseMetricsLines, appendParsedMetricsFromLines } from '../metricsParser';
+import { parseMetricsLine, parseMetricsLineResult, parseMetricsLines, appendParsedMetricsFromLines } from '../metricsParser';
 import { StringPool } from '../../utils/stringPool';
 import { splitNdjsonLines } from '../../utils/ndjsonParser';
 
@@ -118,18 +118,11 @@ describe('metricsParser', () => {
       expect(result?.used_chat).toBe(true);
     });
 
-    it.each([0, 1, 'false', 'true', [], {}])('rejects malformed client telemetry with a warning: %j', (telemetry) => {
-      const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const result = parseMetricsLine(JSON.stringify({
-          ...makeParserMetric(),
-          client_telemetry_present: telemetry,
-        }));
-        expect(result).toBeNull();
-        expect(warning).toHaveBeenCalledWith('Skipping line with invalid client_telemetry_present');
-      } finally {
-        warning.mockRestore();
-      }
+    it.each([0, 1, 'false', 'true', [], {}])('identifies malformed client telemetry: %j', (telemetry) => {
+      expect(parseMetricsLineResult(JSON.stringify({
+        ...makeParserMetric(),
+        client_telemetry_present: telemetry,
+      }))).toEqual({ code: 'invalid_client_telemetry_present' });
     });
 
     it.each([
@@ -146,18 +139,11 @@ describe('metricsParser', () => {
           ({ met: [], unmet: [], unknown: [], [key]: value })
         )
       ),
-    ])('rejects malformed requirements with a warning: %j', (requirements) => {
-      const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      try {
-        const result = parseMetricsLine(JSON.stringify({
-          ...makeParserMetric(),
-          usage_metrics_requirements: requirements,
-        }));
-        expect(result).toBeNull();
-        expect(warning).toHaveBeenCalledWith('Skipping line with invalid usage_metrics_requirements');
-      } finally {
-        warning.mockRestore();
-      }
+    ])('identifies malformed requirements: %j', (requirements) => {
+      expect(parseMetricsLineResult(JSON.stringify({
+        ...makeParserMetric(),
+        usage_metrics_requirements: requirements,
+      }))).toEqual({ code: 'invalid_usage_metrics_requirements' });
     });
 
     it('preserves client traffic without inferring legacy activity or adding IDE rows', () => {
@@ -224,12 +210,25 @@ describe('metricsParser', () => {
       [{ ...makeClientTotal(), totals_by_model: [null] }],
       [{ ...makeClientTotal(), totals_by_model: [{ ...makeClientTotal().totals_by_model[0], model_selection_mode: 1 }] }],
       [{ ...makeClientTotal(), totals_by_model: [{ ...makeClientTotal().totals_by_model[0], request_count: -1 }] }],
-    ])('rejects malformed client traffic with a warning: %j', (clients) => {
+    ])('identifies malformed client traffic: %j', (clients) => {
+      const result = parseMetricsLineResult(JSON.stringify({ ...makeParserMetric(), totals_by_client: clients }));
+      expect(result).toEqual({ code: 'invalid_totals_by_client' });
+    });
+
+    it('reports only safe codes for syntax, schema and normalization failures without logging input', () => {
       const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const metric = makeParserMetric({ user_login: 'private-login' });
       try {
-        const result = parseMetricsLine(JSON.stringify({ ...makeParserMetric(), totals_by_client: clients }));
-        expect(result).toBeNull();
-        expect(warning).toHaveBeenCalledWith('Skipping line with invalid totals_by_client');
+        expect(parseMetricsLineResult('private-login {')).toEqual({ code: 'invalid_json' });
+        expect(parseMetricsLineResult('["private-login"]')).toEqual({ code: 'not_an_object' });
+        expect(parseMetricsLineResult('{}')).toEqual({ code: 'missing_loc_fields' });
+        expect(parseMetricsLineResult(JSON.stringify({ ...metric, accepted_loc_sum: 1 })))
+          .toEqual({ code: 'deprecated_loc_fields' });
+        expect(parseMetricsLineResult(JSON.stringify({ ...metric, ai_credits_used: 'private-value' })))
+          .toEqual({ code: 'invalid_ai_credits_used' });
+        expect(parseMetricsLineResult(JSON.stringify({ ...metric, totals_by_ide: [null] }), new StringPool()))
+          .toEqual({ code: 'invalid_record_shape' });
+        expect(warning).not.toHaveBeenCalled();
       } finally {
         warning.mockRestore();
       }

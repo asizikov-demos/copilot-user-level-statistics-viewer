@@ -1,12 +1,35 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ImportDiagnostics, MetricRejectionCode } from '../types/importDiagnostics';
 import type { MultiFileProgress } from '../workers/metricsWorkerClient';
 import { useMetricsWorker } from '../state/MetricsWorkerContext';
 import { useMetrics } from '../components/MetricsContext';
 import { getBasePath } from '../utils/basePath';
 
 const MAX_ERROR_DETAILS_TO_DISPLAY = 3;
+
+const rejectionReasons: Record<MetricRejectionCode, string> = {
+  invalid_json: 'Expected valid JSON on one line',
+  not_an_object: 'Expected one JSON object per line',
+  invalid_client_telemetry_present: 'client_telemetry_present must be true, false or null',
+  invalid_usage_metrics_requirements: 'usage_metrics_requirements must contain met, unmet and unknown string arrays',
+  invalid_totals_by_client: 'Check client and model entries, counts and token totals in totals_by_client',
+  deprecated_loc_fields: 'Replace deprecated LOC fields with the current user-level export format',
+  missing_loc_fields: 'Missing required LOC fields; use the current user-level export',
+  invalid_ai_credits_used: 'ai_credits_used must be a finite number or null',
+  invalid_record_shape: 'Check nested fields against the user-level export format',
+};
+
+function formatRejectedRecords({ acceptedCount, rejectedCount, examples }: ImportDiagnostics): string {
+  const details = examples.map(({ fileIndex, fileName, lineNumber, code }) => {
+    const location = lineNumber === undefined ? fileName : `${fileName} line ${lineNumber}`;
+    return `File ${fileIndex}, ${location}: ${rejectionReasons[code]}`;
+  });
+  const more = rejectedCount - examples.length;
+  const suffix = more > 0 ? ` (+${more} more)` : '';
+  return `Records accepted: ${acceptedCount}. Invalid records skipped: ${rejectedCount}. ${details.join(' • ')}${suffix}.`;
+}
 
 interface UseFileUploadReturn {
   handleFileUpload: (event: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
@@ -39,10 +62,11 @@ export function useFileUpload(): UseFileUploadReturn {
         setUploadProgress(progress);
       }
     });
-    const { result, enterpriseName, recordCount, errors = [] } = response;
+    const { result, enterpriseName, recordCount, errors, diagnostics } = response;
     if (requestIdRef.current !== requestId) return;
-    if (recordCount === 0) {
-      throw new Error('No metrics found in the uploaded files');
+    const warnings: string[] = [];
+    if (diagnostics.rejectedCount > 0) {
+      warnings.push(formatRejectedRecords(diagnostics));
     }
     if (errors.length > 0) {
       const details = errors
@@ -53,10 +77,14 @@ export function useFileUpload(): UseFileUploadReturn {
         errors.length > MAX_ERROR_DETAILS_TO_DISPLAY
           ? ` (+${errors.length - MAX_ERROR_DETAILS_TO_DISPLAY} more)`
           : '';
-      setWarning(`Some files failed to parse (${errors.length}): ${details}${suffix}`);
-    } else {
-      setWarning(null);
+      warnings.push(`Some files failed to parse (${errors.length}): ${details}${suffix}`);
     }
+    if (recordCount === 0) {
+      throw new Error(warnings.length
+        ? `No valid metrics found. ${warnings.join(' ')} Check the files and upload again.`
+        : 'No metrics found in the uploaded files');
+    }
+    setWarning(warnings.join(' ') || null);
     setError(null);
     setEnterpriseName(enterpriseName);
     setFilename(files.length === 1 ? files[0].name : `${files.length} files`);
