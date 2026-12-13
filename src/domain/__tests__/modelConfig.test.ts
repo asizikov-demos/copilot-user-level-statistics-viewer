@@ -25,7 +25,7 @@ describe('modelConfig', () => {
   });
 
   describe('known model catalog', () => {
-    // Pricing-table snapshot checked on 2026-11-19; context tiers share model identities.
+    // Pricing-table snapshot checked on 2026-12-12; context tiers share model identities.
     // https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
     it.each([
       ['GPT-5.3-Codex', 'Powerful', 'OpenAI'],
@@ -39,6 +39,7 @@ describe('modelConfig', () => {
       ['GPT-6.1 Terra', 'Versatile', 'OpenAI'],
       ['GPT-6.2 Astra', 'Powerful', 'OpenAI'],
       ['GPT-6.2 Sol', 'Powerful', 'OpenAI'],
+      ['GPT-6.3 Astra', 'Powerful', 'OpenAI'],
       ['Claude Haiku 4.5', 'Versatile', 'Anthropic'],
       ['Claude Haiku 5.5', 'Lightweight', 'Anthropic'],
       ['Claude Sonnet 4', 'Versatile', 'Anthropic'],
@@ -138,6 +139,7 @@ describe('modelConfig', () => {
       ['  GPT_6.1_TERRA  ', 'gpt-6.1-terra', 'Versatile', 'OpenAI'],
       ['  GPT_6.2_ASTRA  ', 'gpt-6.2-astra', 'Powerful', 'OpenAI'],
       ['  GPT_6.2_SOL  ', 'gpt-6.2-sol', 'Powerful', 'OpenAI'],
+      ['  GPT_6.3_ASTRA  ', 'gpt-6.3-astra', 'Powerful', 'OpenAI'],
       ['Claude Sonnet 5.5', 'claude-sonnet-5.5', 'Versatile', 'Anthropic'],
       ['Claude Fable 5.1', 'claude-fable-5.1', 'Powerful', 'Anthropic'],
       ['claude-fable-5-1', 'claude-fable-5-1', 'Powerful', 'Anthropic'],
