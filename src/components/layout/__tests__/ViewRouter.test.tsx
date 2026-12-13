@@ -24,7 +24,7 @@ const ContextRevision = createContext(0);
 const mocks = vi.hoisted(() => ({
   currentView: 'userDetails' as ViewMode,
   selectedUser: { login: 'octocat', id: 42 } as SelectedUser | null,
-  hasData: true,
+  status: 'ready',
   enterpriseName: 'test-enterprise' as string | null,
   aggregatedMetrics: null as AggregatedMetrics | null,
   isLoading: false,
@@ -47,7 +47,7 @@ vi.mock('../../MetricsContext', () => ({
   useMetrics: function useMetrics() {
     useContext(ContextRevision);
     return {
-      hasData: mocks.hasData,
+      status: mocks.status,
       enterpriseName: mocks.enterpriseName,
       aggregatedMetrics: mocks.aggregatedMetrics,
       isLoading: mocks.isLoading,
@@ -112,7 +112,7 @@ describe('ViewRouter', () => {
     mocks.userDetailsRoute.mockReset();
     mocks.currentView = VIEW_MODES.USER_DETAILS;
     mocks.selectedUser = { login: 'octocat', id: 42 };
-    mocks.hasData = true;
+    mocks.status = 'ready';
     mocks.enterpriseName = 'test-enterprise';
     mocks.aggregatedMetrics = aggregateMetrics([makeMetric()]).aggregated;
     mocks.isLoading = false;
@@ -125,19 +125,32 @@ describe('ViewRouter', () => {
     vi.restoreAllMocks();
   });
 
-  it('keeps metrics-wide fatal errors ahead of route delegation', () => {
-    mocks.error = 'Invalid report';
+  it('offers upload recovery instead of retrying profiles after worker loss', () => {
+    mocks.status = 'detailsLost';
 
-    const markup = renderToStaticMarkup(<ViewRouter />);
+    render(<ViewRouter />);
 
-    expect(markup).toContain('Failed to process metrics');
-    expect(markup).toContain('Invalid report');
+    // Primer renders separate action groups for wide and narrow screens.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Users' })[0]);
+    expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Return to upload' })[0]);
+    expect(mocks.resetAppState).toHaveBeenCalledOnce();
     expect(mocks.userDetailsRoute).not.toHaveBeenCalled();
     expect(mocks.standardRouteOutlet).not.toHaveBeenCalled();
   });
 
+  it('keeps summary routes available after idle worker loss', () => {
+    mocks.status = 'detailsLost';
+    mocks.currentView = VIEW_MODES.OVERVIEW;
+    render(<ViewRouter />);
+    expect(screen.getAllByRole('button', { name: 'Return to upload' }).length).toBeGreaterThan(0);
+    expect(mocks.standardRouteOutlet.mock.calls[0][0].aggregatedMetrics).toBe(mocks.aggregatedMetrics);
+    expect(mocks.userDetailsRoute).not.toHaveBeenCalled();
+  });
+
   it('keeps the no-data upload state ahead of route delegation', () => {
-    mocks.hasData = false;
+    mocks.status = 'failed';
+    mocks.aggregatedMetrics = null;
     mocks.error = 'Choose another file';
 
     renderToStaticMarkup(<ViewRouter />);
@@ -154,12 +167,14 @@ describe('ViewRouter', () => {
     expect(mocks.standardRouteOutlet).not.toHaveBeenCalled();
   });
 
-  it('keeps metrics-wide processing ahead of route delegation', () => {
+  it('keeps processing on the upload screen', () => {
+    mocks.status = 'loading';
+    mocks.aggregatedMetrics = null;
     mocks.isLoading = true;
 
-    const markup = renderToStaticMarkup(<ViewRouter />);
+    renderToStaticMarkup(<ViewRouter />);
 
-    expect(markup).toContain('Processing metrics...');
+    expect(mocks.fileUploadArea).toHaveBeenCalledWith(expect.objectContaining({ isLoading: true }));
     expect(mocks.userDetailsRoute).not.toHaveBeenCalled();
     expect(mocks.standardRouteOutlet).not.toHaveBeenCalled();
   });

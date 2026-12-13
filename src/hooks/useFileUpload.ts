@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import type { ImportDiagnostics, MetricRejectionCode } from '../types/importDiagnostics';
-import type { MultiFileProgress } from '../workers/metricsWorkerClient';
+import type { MultiFileProgress, ParseAndAggregateResult } from '../workers/metricsWorkerClient';
 import { useMetricsWorker } from '../state/MetricsWorkerContext';
 import { useMetrics } from '../components/MetricsContext';
 import { getBasePath } from '../utils/basePath';
@@ -39,75 +39,42 @@ interface UseFileUploadReturn {
   uploadProgress: MultiFileProgress | null;
 }
 
+async function fetchSample(): Promise<File[]> {
+  const response = await fetch(`${getBasePath()}/data/sample-report.ndjson`);
+  if (!response.ok) throw new Error('Failed to load sample report');
+  const blob = await response.blob();
+  return [new File([blob], 'sample-report.ndjson', { type: 'application/x-ndjson' })];
+}
+
 export function useFileUpload(): UseFileUploadReturn {
-  const [uploadProgress, setUploadProgress] = useState<MultiFileProgress | null>(null);
-  const requestIdRef = useRef(0);
   const metricsWorker = useMetricsWorker();
-  const {
-    isLoading,
-    error,
-    setAggregatedMetrics,
-    setEnterpriseName,
-    setFilename,
-    setRecordCount,
-    setIsLoading,
-    setError,
-    setWarning,
-    resetMetrics,
-  } = useMetrics();
+  const { isLoading, error, uploadProgress, beginUpload } = useMetrics();
 
-  const processFiles = useCallback(async (files: File[], requestId: number) => {
-    const response = await metricsWorker.parseAndAggregate(files, (progress) => {
-      if (requestIdRef.current === requestId) {
-        setUploadProgress(progress);
+  const load = useCallback(async (source: File[] | 'sample') => {
+    const upload = beginUpload();
+    try {
+      const files = source === 'sample' ? await fetchSample() : source;
+      if (!upload.isCurrent()) return;
+      const unsupported = files.find(file => !/\.(ndjson|json)$/i.test(file.name));
+      if (unsupported) {
+        upload.fail(`Unsupported file type: ${unsupported.name}. Please upload .ndjson or .json files.`);
+        return;
       }
-    });
-    const { result, enterpriseName, recordCount, errors, diagnostics, integrity } = response;
-    if (requestIdRef.current !== requestId) return;
-    const warnings: string[] = [];
-    if (diagnostics.rejectedCount > 0) {
-      warnings.push(formatRejectedRecords(diagnostics));
-    }
-    if (errors.length > 0) {
-      const details = errors
-        .slice(0, MAX_ERROR_DETAILS_TO_DISPLAY)
-        .map(e => `${e.fileName}: ${e.error}`)
-        .join(' • ');
-      const suffix =
-        errors.length > MAX_ERROR_DETAILS_TO_DISPLAY
-          ? ` (+${errors.length - MAX_ERROR_DETAILS_TO_DISPLAY} more)`
-          : '';
-      warnings.push(`Some files failed to parse (${errors.length}): ${details}${suffix}`);
-    }
-    if (recordCount === 0) {
-      throw new Error(warnings.length
-        ? `No valid metrics found. ${warnings.join(' ')} Check the files and upload again.`
-        : 'No metrics found in the uploaded files');
-    }
-    if (integrity.duplicateRecords) {
-      const count = integrity.duplicateRecords;
-      warnings.push(`Ignored ${count} duplicate record${count === 1 ? '' : 's'}.`);
-    }
-    if (integrity.conflictingUserDays) {
-      const { conflictingRecords, conflictingUserDays } = integrity;
-      warnings.push(`Excluded ${conflictingRecords} records for ${conflictingUserDays} conflicting user-day${conflictingUserDays === 1 ? '' : 's'}.`);
-    }
-    if (diagnostics.acceptedCount !== recordCount) {
-      warnings.push(`User-days included: ${recordCount}.`);
-    }
-    setWarning(warnings.join(' ') || null);
-    setError(null);
-    setEnterpriseName(enterpriseName);
-    setFilename(files.length === 1 ? files[0].name : `${files.length} files`);
-    setRecordCount(recordCount);
-    setAggregatedMetrics(result);
-  }, [metricsWorker, setAggregatedMetrics, setEnterpriseName, setFilename, setRecordCount, setUploadProgress, setError, setWarning]);
 
-  useEffect(() => {
-    return () => {
-      requestIdRef.current++;
-    };
-  }, []);
+      const response = await metricsWorker.parseAndAggregate(files, upload.progress);
+      if (!upload.isCurrent()) return;
+      upload.succeed({
+        aggregatedMetrics: response.result,
+        enterpriseName: response.enterpriseName,
+        filename: files.length === 1 ? files[0].name : `${files.length} files`,
+        recordCount: response.recordCount,
+        warning: reportWarning(response),
+      });
+    } catch (err) {
+      const prefix = source === 'sample' ? 'Failed to load sample report' : 'Failed to parse files';
+      upload.fail(`${prefix}: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    }
+  }, [metricsWorker, beginUpload]);
 
   const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;
@@ -115,76 +82,45 @@ export function useFileUpload(): UseFileUploadReturn {
 
     const files = Array.from(fileList);
     event.target.value = '';
-    
-    for (const file of files) {
-      const lowerName = file.name.toLowerCase();
-      if (!lowerName.endsWith('.ndjson') && !lowerName.endsWith('.json')) {
-        requestIdRef.current++;
-        metricsWorker.reset();
-        setIsLoading(false);
-        setUploadProgress(null);
-        setWarning(null);
-        setError(`Unsupported file type: ${file.name}. Please upload .ndjson or .json files.`);
-        return;
-      }
-    }
+    return load(files);
+  }, [load]);
 
-    const requestId = ++requestIdRef.current;
-    metricsWorker.reset();
-    resetMetrics();
-    setIsLoading(true);
-    setUploadProgress(null);
+  const handleSampleLoad = useCallback(() => load('sample'), [load]);
 
-    try {
-      await processFiles(files, requestId);
-    } catch (err) {
-      if (requestIdRef.current === requestId) {
-        setError(`Failed to parse files: ${err instanceof Error ? err.message : 'Unknown error'}`);
-      }
-    } finally {
-      if (requestIdRef.current === requestId) {
-        setIsLoading(false);
-        setUploadProgress(null);
-      }
-    }
-  }, [metricsWorker, processFiles, resetMetrics, setIsLoading, setError, setWarning, setUploadProgress]);
+  return { handleFileUpload, handleSampleLoad, isLoading, error, uploadProgress };
+}
 
-  const handleSampleLoad = useCallback(async () => {
-    const requestId = ++requestIdRef.current;
-    metricsWorker.reset();
-    resetMetrics();
-    setIsLoading(true);
-    setUploadProgress(null);
-
-    try {
-      const response = await fetch(`${getBasePath()}/data/sample-report.ndjson`);
-      if (!response.ok) {
-        throw new Error('Failed to load sample report');
-      }
-      
-      const blob = await response.blob();
-      if (requestIdRef.current !== requestId) return;
-
-      const file = new File([blob], 'sample-report.ndjson', { type: 'application/x-ndjson' });
-      
-      await processFiles([file], requestId);
-    } catch (err) {
-      if (requestIdRef.current === requestId) {
-        setError(`Failed to load sample report: ${err instanceof Error ? err.message : 'Unknown error'}`);
-      }
-    } finally {
-      if (requestIdRef.current === requestId) {
-        setIsLoading(false);
-        setUploadProgress(null);
-      }
-    }
-  }, [metricsWorker, processFiles, resetMetrics, setIsLoading, setError, setWarning, setUploadProgress]);
-
-  return {
-    handleFileUpload,
-    handleSampleLoad,
-    isLoading,
-    error,
-    uploadProgress,
-  };
+function reportWarning({ recordCount, errors, diagnostics, integrity }: ParseAndAggregateResult) {
+  const warnings: string[] = [];
+  if (diagnostics.rejectedCount > 0) {
+    warnings.push(formatRejectedRecords(diagnostics));
+  }
+  if (errors.length > 0) {
+    const details = errors
+      .slice(0, MAX_ERROR_DETAILS_TO_DISPLAY)
+      .map(e => `${e.fileName}: ${e.error}`)
+      .join(' • ');
+    const suffix =
+      errors.length > MAX_ERROR_DETAILS_TO_DISPLAY
+        ? ` (+${errors.length - MAX_ERROR_DETAILS_TO_DISPLAY} more)`
+        : '';
+    warnings.push(`Some files failed to parse (${errors.length}): ${details}${suffix}`);
+  }
+  if (recordCount === 0) {
+    throw new Error(warnings.length
+      ? `No valid metrics found. ${warnings.join(' ')} Check the files and upload again.`
+      : 'No metrics found in the uploaded files');
+  }
+  if (integrity.duplicateRecords) {
+    const count = integrity.duplicateRecords;
+    warnings.push(`Ignored ${count} duplicate record${count === 1 ? '' : 's'}.`);
+  }
+  if (integrity.conflictingUserDays) {
+    const { conflictingRecords, conflictingUserDays } = integrity;
+    warnings.push(`Excluded ${conflictingRecords} records for ${conflictingUserDays} conflicting user-day${conflictingUserDays === 1 ? '' : 's'}.`);
+  }
+  if (diagnostics.acceptedCount !== recordCount) {
+    warnings.push(`User-days included: ${recordCount}.`);
+  }
+  return warnings.join(' ') || null;
 }

@@ -1,117 +1,106 @@
-"use client";
+'use client';
 
-import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMetricsWorker } from '../state/MetricsWorkerContext';
 import type { AggregatedMetrics } from '../types/aggregatedMetrics';
+import type { MultiFileProgress } from '../workers/metricsWorkerClient';
 
-interface MetricsState {
-  hasData: boolean;
-  aggregatedMetrics: AggregatedMetrics | null;
+interface Report {
+  aggregatedMetrics: AggregatedMetrics;
   enterpriseName: string | null;
-  filename: string | null;
-  recordCount: number | null;
-  isLoading: boolean;
-  error: string | null;
+  filename: string;
+  recordCount: number;
   warning: string | null;
-  isWarningDismissed: boolean;
 }
 
-interface MetricsActions {
-  setAggregatedMetrics: (metrics: AggregatedMetrics) => void;
-  setHasData: (hasData: boolean) => void;
-  setEnterpriseName: (name: string | null) => void;
-  setFilename: (filename: string | null) => void;
-  setRecordCount: (count: number | null) => void;
-  setIsLoading: (loading: boolean) => void;
-  setError: (error: string | null) => void;
-  setWarning: (warning: string | null) => void;
-  dismissWarning: () => void;
-  resetMetrics: () => void;
-}
+type Dataset =
+  | { status: 'empty' }
+  | { status: 'loading'; progress: MultiFileProgress | null }
+  | { status: 'failed'; error: string }
+  | { status: 'ready' | 'detailsLost'; report: Report; isWarningDismissed: boolean };
 
-interface MetricsContextValue extends MetricsState, MetricsActions {}
+function useDataset() {
+  const worker = useMetricsWorker();
+  const generation = useRef(0);
+  const [state, setState] = useState<Dataset>({ status: 'empty' });
 
-const MetricsContext = createContext<MetricsContextValue | undefined>(undefined);
-
-const initialMetricsState: MetricsState = {
-  hasData: false,
-  aggregatedMetrics: null,
-  enterpriseName: null,
-  filename: null,
-  recordCount: null,
-  isLoading: false,
-  error: null,
-  warning: null,
-  isWarningDismissed: false,
-};
-
-export const MetricsContextProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<MetricsState>(initialMetricsState);
-
-  const setAggregatedMetrics = useCallback((metrics: AggregatedMetrics) => {
-    setState((prev) => ({ ...prev, aggregatedMetrics: metrics, hasData: true }));
-  }, []);
-
-  const setHasData = useCallback((hasData: boolean) => {
-    setState((prev) => ({ ...prev, hasData }));
-  }, []);
-
-  const setEnterpriseName = useCallback((name: string | null) => {
-    setState((prev) => ({ ...prev, enterpriseName: name }));
-  }, []);
-
-  const setFilename = useCallback((filename: string | null) => {
-    setState((prev) => ({ ...prev, filename }));
-  }, []);
-
-  const setRecordCount = useCallback((count: number | null) => {
-    setState((prev) => ({ ...prev, recordCount: count }));
-  }, []);
-
-  const setIsLoading = useCallback((loading: boolean) => {
-    setState((prev) => ({ ...prev, isLoading: loading }));
-  }, []);
-
-  const setError = useCallback((error: string | null) => {
-    setState((prev) => ({ ...prev, error: error }));
-  }, []);
-
-  const setWarning = useCallback((warning: string | null) => {
-    setState((prev) => ({ ...prev, warning, isWarningDismissed: false }));
-  }, []);
-
-  const dismissWarning = useCallback(() => {
-    setState((prev) => ({ ...prev, isWarningDismissed: true }));
-  }, []);
+  useEffect(() => {
+    const unsubscribe = worker.onCrash(() => {
+      generation.current++;
+      setState(previous => {
+        if (previous.status === 'ready') return { ...previous, status: 'detailsLost' };
+        if (previous.status === 'loading') {
+          return { status: 'failed', error: 'Metrics processing stopped unexpectedly. Upload the files or load the sample again.' };
+        }
+        return previous;
+      });
+    });
+    return () => {
+      generation.current++;
+      unsubscribe();
+    };
+  }, [worker]);
 
   const resetMetrics = useCallback(() => {
-    setState(initialMetricsState);
+    generation.current++;
+    worker.reset();
+    setState({ status: 'empty' });
+  }, [worker]);
+
+  const beginUpload = useCallback(() => {
+    const id = ++generation.current;
+    worker.reset();
+    setState({ status: 'loading', progress: null });
+
+    const isCurrent = () => generation.current === id;
+    const transition = (next: Dataset) => {
+      if (!isCurrent()) return;
+      if (next.status !== 'loading') generation.current++;
+      setState(next);
+    };
+    return {
+      isCurrent,
+      progress: (progress: MultiFileProgress) => transition({ status: 'loading', progress }),
+      succeed: (report: Report) => transition({ status: 'ready', report, isWarningDismissed: false }),
+      fail: (error: string) => transition({ status: 'failed', error }),
+    };
+  }, [worker]);
+
+  const dismissWarning = useCallback(() => {
+    setState(previous => 'report' in previous && previous.report.warning
+      ? { ...previous, isWarningDismissed: true }
+      : previous);
   }, []);
 
-  const value = useMemo<MetricsContextValue>(
-    () => ({
-      ...state,
-      setAggregatedMetrics,
-      setHasData,
-      setEnterpriseName,
-      setFilename,
-      setRecordCount,
-      setIsLoading,
-      setError,
-      setWarning,
-      dismissWarning,
+  return useMemo(() => {
+    const report = 'report' in state ? state.report : null;
+    return {
+      status: state.status,
+      hasData: report !== null,
+      aggregatedMetrics: report?.aggregatedMetrics ?? null,
+      enterpriseName: report?.enterpriseName ?? null,
+      filename: report?.filename ?? null,
+      recordCount: report?.recordCount ?? null,
+      warning: report?.warning ?? null,
+      isWarningDismissed: 'report' in state && state.isWarningDismissed,
+      isLoading: state.status === 'loading',
+      uploadProgress: state.status === 'loading' ? state.progress : null,
+      error: state.status === 'failed' ? state.error : null,
+      beginUpload,
       resetMetrics,
-    }),
-    [state, setAggregatedMetrics, setHasData, setEnterpriseName, setFilename, setRecordCount, setIsLoading, setError, setWarning, dismissWarning, resetMetrics]
-  );
+      dismissWarning,
+    };
+  }, [state, beginUpload, resetMetrics, dismissWarning]);
+}
 
-  return (
-    <MetricsContext.Provider value={value}>
-      {children}
-    </MetricsContext.Provider>
-  );
-};
+const MetricsContext = createContext<ReturnType<typeof useDataset> | undefined>(undefined);
 
-export function useMetrics(): MetricsContextValue {
+export function MetricsContextProvider({ children }: { children: ReactNode }) {
+  const value = useDataset();
+  return <MetricsContext.Provider value={value}>{children}</MetricsContext.Provider>;
+}
+
+export function useMetrics() {
   const ctx = useContext(MetricsContext);
   if (!ctx) {
     throw new Error('useMetrics must be used within a MetricsContextProvider');

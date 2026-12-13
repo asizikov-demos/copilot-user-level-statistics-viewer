@@ -14,6 +14,7 @@ import AppHeader from '../layout/AppHeader';
 const worker = vi.hoisted(() => ({
   parseAndAggregate: vi.fn(),
   reset: vi.fn(),
+  onCrash: vi.fn<(listener: () => void) => () => void>(() => vi.fn()),
 }));
 
 vi.mock('../../state/MetricsWorkerContext', () => ({
@@ -92,6 +93,83 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await act(async () => renderer.unmount());
+  vi.unstubAllGlobals();
+});
+
+describe('dataset transitions', () => {
+  it('invalidates a pending sample fetch on reset before it can replace worker data', async () => {
+    const response = Promise.withResolvers<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => response.promise));
+    let pending!: Promise<void>;
+    await act(async () => { pending = upload.handleSampleLoad(); });
+    expect(metrics.status).toBe('loading');
+    await act(async () => {
+      metrics.resetMetrics();
+      response.resolve(new Response('sample'));
+      await pending;
+    });
+    expect(worker.parseAndAggregate).toHaveBeenCalledOnce();
+    expect(metrics.status).toBe('empty');
+    expect(metrics.error).toBeNull();
+  });
+
+  it('ignores late progress and failure after a sample replaces a file', async () => {
+    const parse = Promise.withResolvers<ParseAndAggregateResult>();
+    worker.parseAndAggregate.mockReturnValueOnce(parse.promise);
+    let pending!: Promise<void>;
+    await act(async () => { pending = uploadFiles(); });
+    const progress = worker.parseAndAggregate.mock.calls[1][1];
+    const update = { currentFile: 1, totalFiles: 1, fileName: 'report.ndjson', recordsProcessed: 7 };
+    await act(async () => progress(update));
+    expect(upload.uploadProgress).toEqual(update);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('sample')));
+    await act(upload.handleSampleLoad);
+    await act(async () => {
+      progress(update);
+      parse.reject(new Error('late failure'));
+      await pending;
+    });
+    expect(metrics).toMatchObject({ status: 'ready', filename: 'sample-report.ndjson', error: null, uploadProgress: null });
+  });
+
+  it('clears the previous report even when a replacement has an unsupported extension', async () => {
+    const input = document.createElement('input');
+    Object.defineProperty(input, 'files', { value: [new File([''], 'report.csv')] });
+    await act(() => upload.handleFileUpload({ target: input } as ChangeEvent<HTMLInputElement>));
+    expect(metrics).toMatchObject({
+      status: 'failed', aggregatedMetrics: null, filename: null, enterpriseName: null,
+      recordCount: null, warning: null, error: expect.stringContaining('Unsupported file type'),
+    });
+    expect(worker.parseAndAggregate).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the same report and warning lifetime on idle loss until re-upload', async () => {
+    await dismissBanner();
+    const warning = metrics.warning;
+    await act(async () => worker.onCrash.mock.calls[0][0]());
+    expect(metrics.status).toBe('detailsLost');
+    expect(metrics.aggregatedMetrics).toBe(result);
+    expect(metrics.isWarningDismissed).toBe(true);
+    expect(reportLimitation()).toContain(warning);
+    await act(uploadFiles);
+    expect(metrics.status).toBe('ready');
+    expect(bannerCount()).toBe(1);
+  });
+
+  it('fails a crashed import without surfacing worker exception text or accepting a late success', async () => {
+    const parse = Promise.withResolvers<ParseAndAggregateResult>();
+    worker.parseAndAggregate.mockReturnValueOnce(parse.promise);
+    let pending!: Promise<void>;
+    await act(async () => { pending = uploadFiles(); });
+    await act(async () => {
+      worker.onCrash.mock.calls[0][0]();
+      parse.resolve(partialUpload);
+      await pending;
+    });
+    expect(metrics.status).toBe('failed');
+    expect(metrics.error).toContain('Upload the files');
+    expect(metrics.aggregatedMetrics).toBeNull();
+  });
 });
 
 describe('upload warning lifetime', () => {
