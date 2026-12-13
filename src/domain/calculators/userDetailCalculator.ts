@@ -1,5 +1,6 @@
 import type { CopilotMetrics, DailyPullRequestCounts, ReportWindow, UserDayData } from '../../types/metrics';
 import type { UserDetailedMetrics } from '../../types/aggregatedMetrics';
+import type { CliCustomizationFields } from '../../types/cliCustomizations';
 import { computeUserPresentationSummary } from './userPresentationCalculator';
 import { computeAgentActivity } from './agentActivityCalculator';
 import { computeActivityCalendar } from './activityCalendarCalculator';
@@ -21,7 +22,7 @@ import {
   computeCliCustomizations,
   computeDailyCliCustomizations,
   createCliCustomizationAccumulator,
-  type CliCustomizationAccumulator,
+  snapshotCliCustomizations,
 } from './cliCustomizationCalculator';
 import {
   accumulateVSCodeAgentUsage,
@@ -112,12 +113,11 @@ interface CliVersionEntry {
 
 interface UserAccState {
   thirdPartyAgents: ThirdPartyAgentActivityAccumulator;
-  cliCustomizations: CliCustomizationAccumulator;
   totalModelRequests: number;
   totalAiCreditsUsed: number;
   pluginVersionMap: Map<string, PluginVersionEntry>;
   cliVersionMap: Map<string, CliVersionEntry>;
-  days: UserDayData[];
+  days: (Omit<UserDayData, 'cliCustomizations'> & { cliCustomizations: CliCustomizationFields })[];
 }
 
 export interface UserDetailAccumulator extends ReportWindow {
@@ -137,7 +137,6 @@ function getOrCreateUserState(accumulator: UserDetailAccumulator, userId: number
   if (!state) {
     state = {
       thirdPartyAgents: createThirdPartyAgentActivityAccumulator(),
-      cliCustomizations: createCliCustomizationAccumulator(),
       totalModelRequests: 0,
       totalAiCreditsUsed: 0,
       pluginVersionMap: new Map(),
@@ -237,7 +236,6 @@ export function accumulateUserDetail(
   const userId = metric.user_id;
   const state = getOrCreateUserState(accumulator, userId);
   accumulateThirdPartyAgentActivity(state.thirdPartyAgents, metric);
-  accumulateCliCustomizations(state.cliCustomizations, metric);
   const featureTotals = metric.totals_by_feature.map(withAssumedUserInitiatedInteractionCount);
   const modelFeatureTotals = metric.totals_by_model_feature.map(withAssumedUserInitiatedInteractionCount);
   const ideTotals = coalesceTableProDayRows(metric.totals_by_ide.map(ide => ({
@@ -305,7 +303,7 @@ export function accumulateUserDetail(
       })),
     })) ?? metric.totals_by_client,
     day: metric.day,
-    cliCustomizations: computeDailyCliCustomizations(metric),
+    cliCustomizations: snapshotCliCustomizations(metric),
     used_vscode_agent: metric.used_vscode_agent,
     totals_by_vscode_agent: metric.totals_by_vscode_agent == null
       ? metric.totals_by_vscode_agent
@@ -400,7 +398,14 @@ export function computeSingleUserDetailedMetrics(
   const langFeatureMap = new Map<string, LangFeatureAgg>();
   const modelFeatureMap = new Map<string, ModelFeatureAgg>();
 
-  for (const day of state.days) {
+  const cliCustomizations = createCliCustomizationAccumulator();
+  const days = state.days.map(day => {
+    const observations = { day: day.day, ...day.cliCustomizations };
+    accumulateCliCustomizations(cliCustomizations, observations);
+    return { ...day, cliCustomizations: computeDailyCliCustomizations(observations) };
+  });
+
+  for (const day of days) {
     for (const feature of day.totals_by_feature) {
       upsertAggMapEntry(featureMap, feature.feature, withAssumedUserInitiatedInteractionCount(feature), accumulateInteractionAggMetricTotals);
     }
@@ -444,15 +449,15 @@ export function computeSingleUserDetailedMetrics(
   }
 
   const details = {
-    activityCalendar: computeActivityCalendar(state.days),
-    reportingQuality: computeUserReportingQuality(state.days),
+    activityCalendar: computeActivityCalendar(days),
+    reportingQuality: computeUserReportingQuality(days),
     pullRequestSummary: computePullRequestSummary(pullRequestAccumulator),
     dailyPullRequests: [...dailyPullRequests.values()],
     clientTraffic: computeClientTraffic(clientTrafficAccumulator),
     totalModelRequests: state.totalModelRequests,
-    agentActivity: computeAgentActivity(state.days),
+    agentActivity: computeAgentActivity(days),
     thirdPartyAgentActivity: computeThirdPartyAgentActivity(state.thirdPartyAgents),
-    cliCustomizations: computeCliCustomizations(state.cliCustomizations),
+    cliCustomizations: computeCliCustomizations(cliCustomizations),
     vscodeAgentUsage: computeVSCodeAgentUsage(vscodeAgentUsageAccumulator),
     total_ai_credits_used: state.totalAiCreditsUsed,
     featureAggregates: Array.from(featureMap.values()),
@@ -468,7 +473,7 @@ export function computeSingleUserDetailedMetrics(
     dailyCompletionImpact: computeCodeCompletionImpactData(impactAccumulator),
     dailyCopilotAppImpact: computeCopilotAppImpactData(impactAccumulator),
     dailyCliImpact: computeCliImpactData(impactAccumulator),
-    days: state.days,
+    days,
     reportStartDay: accumulator.reportStartDay,
     reportEndDay: accumulator.reportEndDay,
   };

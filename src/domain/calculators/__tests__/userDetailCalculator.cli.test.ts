@@ -128,6 +128,52 @@ describe('userDetailCalculator CLI and Copilot App data', () => {
     });
   });
 
+  it('rebuilds detached daily and period customizations in input order on each profile request', () => {
+    const skill = { skill: 'build', user_initiated_interaction_count: 2 };
+    const acc = accumulateUserDays([
+      { day: '2024-01-12', totals_by_skill: [skill, { skill: 'build', interaction_count: 3 }] },
+      {
+        day: '2024-01-10',
+        totals_by_skill: [{ skill: 'build', interaction_count: 0, user_initiated_interaction_count: -1 }],
+        totals_by_mcp: [{ mcp: 'docs' }],
+        totals_by_custom_agent: [],
+        distinct_slash_cmd_use_count: 0,
+      },
+    ]);
+    skill.user_initiated_interaction_count = 100;
+    const first = computeSingleUserDetailedMetrics(acc, 1)!;
+    first.days[0].cliCustomizations![0].items.length = 0;
+    const details = computeSingleUserDetailedMetrics(acc, 1)!;
+    expect(details.days.map(day => day.day)).toEqual(['2024-01-12', '2024-01-10']);
+    expect(details.days[0].cliCustomizations?.[0].items).toMatchObject([{ name: 'build', interactionCount: 5 }]);
+    expect(details.days[1].cliCustomizations).toMatchObject([
+      { category: 'skill', observedInteractions: 0 },
+      { category: 'custom_agent', observedInteractions: 0 },
+      { category: 'mcp', observedInteractions: null, items: [{ name: 'docs', interactionCount: null }] },
+      { category: 'slash_cmd', distinctItems: 0, observedInteractions: null },
+    ]);
+    expect(details.cliCustomizations[0]).toMatchObject({
+      observedInteractions: 5, legacyEntryCount: 1, items: [{ name: 'build', daysInvoked: 1 }],
+    });
+  });
+
+  it('still rejects invalid customization counts during upload, before requesting a profile', () => {
+    expect(() => accumulateUserDays([{ distinct_mcp_use_count: -1 }])).toThrow('Invalid CLI customization count');
+    expect(() => accumulateUserDays([{ totals_by_skill: [{ skill: 'build', interaction_count: -1 }] }]))
+      .toThrow('Invalid CLI customization count');
+  });
+
+  it('keeps malformed customization tie-sort failures at upload time', () => {
+    const malformed = JSON.parse('[{"skill":"build","interaction_count":1},{"interaction_count":1}]');
+    expect(() => accumulateUserDays([{ totals_by_skill: malformed }])).toThrow();
+    expect(userDetails([{ totals_by_skill: [malformed[1]] }]).cliCustomizations[0].observedInteractions).toBe(1);
+  });
+
+  it('preserves reported empty iterable customization fields', () => {
+    const details = userDetails([JSON.parse('{"totals_by_skill":""}')]);
+    expect(details.cliCustomizations[0]).toMatchObject({ entriesReportedRecords: 1, observedInteractions: 0 });
+  });
+
   it('retains customization summaries independently of CLI flags, sessions, and other users', () => {
     const acc = accumulateUserDays([
       {
