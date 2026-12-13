@@ -6,6 +6,7 @@ import { makeMetric } from '../../__tests__/factories/metrics';
 import { aggregateMetrics } from '../../domain/metricsAggregator';
 import { useFileUpload } from '../../hooks/useFileUpload';
 import { selectExecutiveSummaryReadModel } from '../../read-models/overview';
+import type { ParseAndAggregateResult } from '../../workers/metricsWorkerClient';
 import ExecutiveSummaryView from '../ExecutiveSummaryView';
 import { MetricsContextProvider, useMetrics } from '../MetricsContext';
 import AppHeader from '../layout/AppHeader';
@@ -20,11 +21,19 @@ vi.mock('../../state/MetricsWorkerContext', () => ({
 }));
 
 const result = aggregateMetrics([makeMetric()]).aggregated;
-const partialUpload = {
+const partialUpload: ParseAndAggregateResult = {
   result,
   enterpriseName: 'Acme',
   recordCount: 1,
-  errors: [{ fileName: 'invalid.ndjson', error: 'Invalid JSON' }],
+  errors: [{ fileIndex: 2, fileName: 'broken.ndjson', error: 'read failed' }],
+  diagnostics: {
+    acceptedCount: 1, rejectedCount: 5,
+    examples: [
+      { fileIndex: 1, fileName: 'report.ndjson', lineNumber: 2, code: 'invalid_client_telemetry_present' },
+      { fileIndex: 1, fileName: 'report.ndjson', lineNumber: 4, code: 'invalid_json' },
+      { fileIndex: 1, fileName: 'report.ndjson', lineNumber: 5, code: 'missing_loc_fields' },
+    ],
+  },
 };
 
 let renderer: ReactTestRenderer;
@@ -85,6 +94,51 @@ afterEach(async () => {
 });
 
 describe('upload warning lifetime', () => {
+  it('shows record and file issues together in the banner and printable limitation', () => {
+    expect(metrics.recordCount).toBe(1);
+    expect(metrics.error).toBeNull();
+    const warning = metrics.warning;
+    expect(warning).toContain('Records accepted: 1. Invalid records skipped: 5.');
+    expect(warning).toContain('report.ndjson line 2: client_telemetry_present must be true, false or null');
+    expect(warning).toContain('(+2 more)');
+    expect(warning).toContain('broken.ndjson: read failed');
+    expect(renderer.root.findByProps({ 'data-upload-warning': true }).findAllByProps({ description: warning }).length)
+      .toBeGreaterThan(0);
+    expect(reportLimitation()).toContain(warning);
+  });
+
+  it('makes a record-only rejection visible and excludes raw parser details', async () => {
+    worker.parseAndAggregate.mockResolvedValue({
+      ...partialUpload, errors: [],
+      diagnostics: {
+        acceptedCount: 1, rejectedCount: 1,
+        examples: [{
+          fileIndex: 1, fileName: 'report.ndjson', lineNumber: 7, code: 'invalid_json',
+          error: 'Unexpected token private-value', line: 'private-login',
+        }],
+      },
+    });
+    await act(uploadFiles);
+    expect(bannerCount()).toBe(1);
+    expect(reportLimitation()).toContain('report.ndjson line 7: Expected valid JSON on one line');
+    expect(metrics.warning).not.toContain('private-');
+  });
+
+  it('shows actionable all-invalid feedback instead of opening an empty report', async () => {
+    worker.parseAndAggregate.mockResolvedValue({
+      ...partialUpload, recordCount: 0, errors: [],
+      diagnostics: { ...partialUpload.diagnostics, acceptedCount: 0 },
+    });
+    await act(uploadFiles);
+    expect(metrics.error).toContain('No valid metrics found');
+    expect(metrics.error).toContain('Records accepted: 0. Invalid records skipped: 5.');
+    expect(metrics.error).toContain('report.ndjson line 2: client_telemetry_present');
+    expect(metrics.error).toContain('upload again');
+    expect(metrics.warning).toBeNull();
+    expect(metrics.aggregatedMetrics).toBeNull();
+    expect(metrics.isLoading).toBe(false);
+  });
+
   it('dismisses the banner without removing the printable report limitation', async () => {
     const warning = metrics.warning;
     expect(bannerCount()).toBe(1);
@@ -125,7 +179,9 @@ describe('upload warning lifetime', () => {
     expect(renderer.root.findAllByType('article')).toHaveLength(0);
 
     await act(async () => {
-      finishUpload({ ...partialUpload, errors: [] });
+      finishUpload({
+        ...partialUpload, errors: [], diagnostics: { acceptedCount: 1, rejectedCount: 0, examples: [] },
+      });
       await pending;
     });
 

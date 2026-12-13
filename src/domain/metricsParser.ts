@@ -1,4 +1,5 @@
 import type { ClientUsageTotals, CopilotMetrics } from '../types/metrics';
+import type { MetricRejectionCode } from '../types/importDiagnostics';
 import { StringPool, internMetricStrings } from '../utils/stringPool';
 import type { NdjsonLine } from '../utils/ndjsonParser';
 import { captureWorkingPatternSources, hasCopilotAppPresence } from './clientActivityEvidence';
@@ -133,31 +134,34 @@ function addCopilotAppClientTotal(metric: CopilotMetrics): void {
     });
 }
 
-export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetrics | null {
+type MetricsLineResult = { metric: CopilotMetrics } | { code: MetricRejectionCode };
+
+export function parseMetricsLineResult(line: string, pool?: StringPool): MetricsLineResult {
+  let parsedRaw: unknown;
   try {
-    const parsedUnknown = JSON.parse(line) as unknown;
-    if (typeof parsedUnknown !== 'object' || parsedUnknown === null) {
-      console.warn('Skipping non-object JSON line');
-      return null;
+    parsedRaw = JSON.parse(line);
+  } catch {
+    return { code: 'invalid_json' };
+  }
+
+  try {
+    if (!isRecord(parsedRaw)) {
+      return { code: 'not_an_object' };
     }
-    const parsedRaw = parsedUnknown as Record<string, unknown>;
     const clientTelemetryPresent = parsedRaw.client_telemetry_present;
     if (clientTelemetryPresent != null && typeof clientTelemetryPresent !== 'boolean') {
-      console.warn('Skipping line with invalid client_telemetry_present');
-      return null;
+      return { code: 'invalid_client_telemetry_present' };
     }
     const usageMetricsRequirements = parsedRaw.usage_metrics_requirements;
     if (usageMetricsRequirements != null && !isUsageMetricsRequirements(usageMetricsRequirements)) {
-      console.warn('Skipping line with invalid usage_metrics_requirements');
-      return null;
+      return { code: 'invalid_usage_metrics_requirements' };
     }
     const clientTotals = parsedRaw.totals_by_client;
     if (
       clientTotals != null
       && (!Array.isArray(clientTotals) || !clientTotals.every(isClientUsageTotals))
     ) {
-      console.warn('Skipping line with invalid totals_by_client');
-      return null;
+      return { code: 'invalid_totals_by_client' };
     }
 
     // Validation: reject old schema lines containing deprecated fields
@@ -168,8 +172,7 @@ export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetric
       hasDeprecatedNested = tf.some(item => typeof item === 'object' && item !== null && ('generated_loc_sum' in (item as Record<string, unknown>) || 'accepted_loc_sum' in (item as Record<string, unknown>)));
     }
     if (hasDeprecatedRoot || hasDeprecatedNested) {
-      console.warn('Skipping line with deprecated LOC fields (old schema not supported):', line.substring(0, 200));
-      return null;
+      return { code: 'deprecated_loc_fields' };
     }
 
     // Basic presence validation for new required fields
@@ -179,10 +182,8 @@ export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetric
       'loc_suggested_to_add_sum',
       'loc_suggested_to_delete_sum'
     ];
-    const missing = requiredRootFields.filter(f => !(f in parsedRaw));
-    if (missing.length > 0) {
-      console.warn('Skipping line missing new LOC fields:', missing.join(','));
-      return null;
+    if (requiredRootFields.some(field => !(field in parsedRaw))) {
+      return { code: 'missing_loc_fields' };
     }
 
     // We rely on upstream schema conformity; at runtime we only soft-validated key fields
@@ -193,8 +194,7 @@ export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetric
     } else if (typeof aiCreditsUsed === 'number' && Number.isFinite(aiCreditsUsed)) {
       metric.ai_credits_used = aiCreditsUsed;
     } else {
-      console.warn('Skipping line with invalid ai_credits_used:', line.substring(0, 200));
-      return null;
+      return { code: 'invalid_ai_credits_used' };
     }
     metric.workingPatternSources = captureWorkingPatternSources(metric);
     metric.used_cli = metric.used_cli ?? false;
@@ -214,11 +214,16 @@ export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetric
       internMetricStrings(metric, pool);
     }
 
-    return metric;
-  } catch (error) {
-    console.warn('Failed to parse line:', line, error);
-    return null;
+    return { metric };
+  } catch {
+    // Normalization can fail on malformed nested fields. Never forward input or exception text.
+    return { code: 'invalid_record_shape' };
   }
+}
+
+export function parseMetricsLine(line: string, pool?: StringPool): CopilotMetrics | null {
+  const result = parseMetricsLineResult(line, pool);
+  return 'metric' in result ? result.metric : null;
 }
 
 export function appendParsedMetricsFromLines(
@@ -230,17 +235,20 @@ export function appendParsedMetricsFromLines(
 }
 
 export function consumeParsedMetricsFromLines(
-  lines: Iterable<Pick<NdjsonLine, 'line'>>,
+  lines: Iterable<{ line: string; lineNumber?: number }>,
   onMetric: (metric: CopilotMetrics) => void,
-  pool: StringPool
+  pool: StringPool,
+  onRejected?: (code: MetricRejectionCode, lineNumber?: number) => void
 ): number {
   let appendedCount = 0;
 
-  for (const { line } of lines) {
-    const metric = parseMetricsLine(line, pool);
-    if (metric) {
-      onMetric(metric);
+  for (const { line, lineNumber } of lines) {
+    const result = parseMetricsLineResult(line, pool);
+    if ('metric' in result) {
+      onMetric(result.metric);
       appendedCount++;
+    } else {
+      onRejected?.(result.code, lineNumber);
     }
   }
 

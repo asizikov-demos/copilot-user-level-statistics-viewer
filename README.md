@@ -96,6 +96,8 @@ for its proxy-aware `web-fetch` tool. Account policies can still restrict model 
 
 The application expects GitHub Copilot user-level metrics NDJSON files as provided by the GitHub Copilot Metrics Dashboard Export. See [`src/types/metrics.ts`](src/types/metrics.ts) for the full `CopilotMetrics` interface.
 
+If some records are invalid, the viewer keeps the valid records and shows counts and up to three examples in the upload warning and Leadership Brief. Use the file name, line number and reason to correct the export and upload it again. Blank lines count toward line numbers but are not records.
+
 AI Adoption Phases groups each user's activity under their latest reported `ai_adoption_phase`. Reports spanning the [v1 to v2 transition](https://blog.github.com/changelog/2026-12-11-two-fixes-to-copilot-usage-reporting-ga/#coming-in-january) show separate cohorts by version. GitHub changed the criteria for phases 2 and 3, so a shift in counts does not necessarily mean usage changed.
 
 ### Demo sample

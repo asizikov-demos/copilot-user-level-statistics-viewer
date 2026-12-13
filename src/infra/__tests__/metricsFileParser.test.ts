@@ -34,7 +34,9 @@ describe('parseMultipleMetricsStreams', () => {
     const streamed = finalizeMetricsAggregation(accumulator);
     const batch = aggregateMetrics(parseMetricsLines(splitNdjsonLines(records.map(record => JSON.stringify(record)).join('\n'))));
 
-    expect(result).toEqual({ recordCount: 2, errors: [] });
+    expect(result).toEqual({
+      recordCount: 2, errors: [], diagnostics: { acceptedCount: 2, rejectedCount: 0, examples: [] },
+    });
     expect(streamed).toMatchObject({ recordCount: 2, enterpriseName: 'acme' });
     expect(streamed.aggregated).toEqual(batch.aggregated);
     expect(computeSingleUserDetailedMetrics(streamed.userDetailAccumulator, 1))
@@ -49,7 +51,7 @@ describe('parseMultipleMetricsStreams', () => {
       value: () => new ReadableStream<Uint8Array>({
         pull(controller) {
           if (reads++ === 0) {
-            controller.enqueue(new TextEncoder().encode(`${JSON.stringify(first)}\n`));
+            controller.enqueue(new TextEncoder().encode(`${JSON.stringify(first)}\nbad json\n`));
           } else {
             controller.error(new Error('read failed'));
           }
@@ -69,8 +71,32 @@ describe('parseMultipleMetricsStreams', () => {
     expect(result).toEqual({
       recordCount: 2,
       errors: [{ fileIndex: 1, fileName: 'partial.ndjson', error: 'read failed' }],
+      diagnostics: {
+        acceptedCount: 2, rejectedCount: 1,
+        examples: [{ fileIndex: 1, fileName: 'partial.ndjson', lineNumber: 2, code: 'invalid_json' }],
+      },
     });
     expect(progress.map(update => update.recordsProcessed)).toEqual([1, 1, 2]);
+  });
+
+  it('counts all rejected rows but keeps only the first three physical locations across files', async () => {
+    const valid = JSON.stringify(makeMetric());
+    const result = await parseMultipleMetricsStreams([
+      createChunkedFile([`${valid}\r`, '\n  \r', '\npriv', 'ate\n\n{', '}'], 'first.ndjson'),
+      createChunkedFile(['\nnu', 'll\n', 'private\n'.repeat(1000), valid], 'second.ndjson'),
+    ]);
+
+    expect(result.metrics).toHaveLength(2);
+    expect(result.errors).toEqual([]);
+    expect(result.diagnostics).toEqual({
+      acceptedCount: 2,
+      rejectedCount: 1003,
+      examples: [
+        { fileIndex: 1, fileName: 'first.ndjson', lineNumber: 3, code: 'invalid_json' },
+        { fileIndex: 1, fileName: 'first.ndjson', lineNumber: 5, code: 'missing_loc_fields' },
+        { fileIndex: 2, fileName: 'second.ndjson', lineNumber: 2, code: 'not_an_object' },
+      ],
+    });
   });
 
   it('propagates consumer failures instead of treating them as per-file errors', async () => {

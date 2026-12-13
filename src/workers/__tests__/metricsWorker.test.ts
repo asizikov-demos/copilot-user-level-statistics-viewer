@@ -327,6 +327,60 @@ describe('metricsWorker protocol', () => {
       expect(result.result).not.toHaveProperty('rawMetrics');
     });
 
+    it('aggregates only valid rows and reports skipped telemetry without sending the input', async () => {
+      const { send, find, responses } = await loadWorker();
+      const bad = { ...makeMetric(), user_login: 'private-login', client_telemetry_present: 'private-value' };
+      await send({
+        type: 'parseAndAggregate', id: 'mixed',
+        files: [createChunkedFile([`${JSON.stringify(makeMetric())}\n${JSON.stringify(bad)}`])],
+      });
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 1,
+        errors: [],
+        diagnostics: {
+          acceptedCount: 1, rejectedCount: 1,
+          examples: [{
+            fileIndex: 1, fileName: 'metrics.ndjson', lineNumber: 2, code: 'invalid_client_telemetry_present',
+          }],
+        },
+      });
+      expect(JSON.stringify(responses)).not.toContain('private-');
+    });
+
+    it('retains all-invalid diagnostics even alongside a failed read, without keeping profile data', async () => {
+      const { send, find, responses } = await loadWorker();
+      await send({
+        type: 'parseAndAggregate', id: 'invalid',
+        files: [
+          createFailingFile('broken.ndjson', new Error('read failed')),
+          createChunkedFile(['\nprivate-syntax-error']),
+        ],
+      });
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 0,
+        errors: [{ fileIndex: 1, fileName: 'broken.ndjson', error: 'read failed' }],
+        diagnostics: {
+          acceptedCount: 0, rejectedCount: 1,
+          examples: [{ fileIndex: 2, fileName: 'metrics.ndjson', lineNumber: 2, code: 'invalid_json' }],
+        },
+      });
+      expect(JSON.stringify(responses)).not.toContain('private-syntax-error');
+      await send({ type: 'computeUserDetails', id: 'no-data', userId: 1 });
+      expect(responses.at(-1)).toMatchObject({ type: 'error', id: 'no-data' });
+    });
+
+    it('keeps aggregation exceptions fatal without exposing their input', async () => {
+      const { send, find } = await loadWorker();
+      const aggregator = await import('../../domain/metricsAggregator');
+      vi.spyOn(aggregator, 'accumulateMetrics').mockImplementation(() => {
+        throw new Error('private-input');
+      });
+      await send({ type: 'parseAndAggregate', id: 'fatal', files: [metricFile('good.ndjson', {})] });
+      expect(find('parseAndAggregateResult')).toBeUndefined();
+      expect(find('error')?.error).toContain('Could not aggregate');
+      expect(find('error')?.error).not.toContain('private-input');
+    });
+
     it('returns per-file errors alongside the result when some files fail', async () => {
       const { send, find } = await loadWorker();
 

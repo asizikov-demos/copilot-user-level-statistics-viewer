@@ -9,6 +9,7 @@ export type WorkerParseAndAggregateResult = {
   enterpriseName: string | null;
   recordCount: number;
   errors: MultiFileResult['errors'];
+  diagnostics: MultiFileResult['diagnostics'];
 };
 
 export type WorkerResponse =
