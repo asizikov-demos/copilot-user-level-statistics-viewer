@@ -2,6 +2,7 @@
  * Centralized formatting utilities for consistent display across the application.
  */
 import type { AIAdoptionPhase } from '../types/metrics';
+import { phaseDefinition } from '../domain/aiAdoptionPhases';
 import { getModelDisplayName } from '../domain/modelConfig';
 
 const ISO_DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -190,23 +191,15 @@ export function formatModelDisplayName(modelName: string): string {
   return modelName.charAt(0).toUpperCase() + modelName.slice(1).replace(/-/g, ' ');
 }
 
-const AI_ADOPTION_PHASE_NAMES_BY_NUMBER: Partial<Record<number, string>> = {
-  0: 'Chat-first users',
-  1: 'Code first',
-  2: 'Agent first',
-  3: 'Multi-agent',
-};
-
 export function formatAiAdoptionPhaseName(aiAdoptionPhase?: AIAdoptionPhase): string {
   if (!aiAdoptionPhase) return 'N/A';
-  return AI_ADOPTION_PHASE_NAMES_BY_NUMBER[aiAdoptionPhase.phase_number]
-    ?? aiAdoptionPhase.phase
-    ?? `Phase ${aiAdoptionPhase.phase_number}`;
+  return phaseDefinition(aiAdoptionPhase)?.name
+    ?? (aiAdoptionPhase.phase || `Phase ${aiAdoptionPhase.phase_number}`);
 }
 
 export function formatAiAdoptionPhase(aiAdoptionPhase?: AIAdoptionPhase): string {
   if (!aiAdoptionPhase) return 'N/A';
-  const phaseName = AI_ADOPTION_PHASE_NAMES_BY_NUMBER[aiAdoptionPhase.phase_number];
+  const phaseName = phaseDefinition(aiAdoptionPhase)?.name;
   return phaseName
     ? `Phase ${aiAdoptionPhase.phase_number} — ${phaseName}`
     : aiAdoptionPhase.phase || `Phase ${aiAdoptionPhase.phase_number}`;

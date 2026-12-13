@@ -1,14 +1,17 @@
 import MetricsTable from '../../../ui/MetricsTable';
+import { phaseKey } from '../../../../domain/aiAdoptionPhases';
 import type { AiAdoptionPhaseReadModel } from '../../../../read-models/aiAdoptionPhases';
 import { createAiAdoptionPhaseColumns } from '../aiAdoptionPhaseColumns';
 
 interface PhaseComparisonSectionProps {
   sectionId: string;
+  showVersion?: boolean;
   aiAdoptionPhaseData: AiAdoptionPhaseReadModel['aiAdoptionPhaseData'];
 }
 
 export function PhaseComparisonSection({
   sectionId,
+  showVersion,
   aiAdoptionPhaseData,
 }: PhaseComparisonSectionProps) {
   return (
@@ -19,12 +22,12 @@ export function PhaseComparisonSection({
       </div>
       <MetricsTable
         data={aiAdoptionPhaseData}
-        columns={createAiAdoptionPhaseColumns()}
+        columns={createAiAdoptionPhaseColumns(showVersion)}
         tableClassName="w-full divide-y divide-default"
         tableContainerClassName="overflow-x-auto"
         theadClassName="bg-muted"
         rowClassName={(_, index) => `${index % 2 === 0 ? 'bg-default' : 'bg-muted'} hover:bg-muted`}
-        getRowKey={(phase) => phase.phase.phase_number}
+        getRowKey={({ phase }) => phaseKey(phase)}
         emptyState={(
           <div className="px-6 py-8 text-center text-sm text-muted">
             No AI adoption phase data is available in this metrics upload.

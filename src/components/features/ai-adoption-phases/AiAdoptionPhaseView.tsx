@@ -13,7 +13,7 @@ interface AiAdoptionPhaseViewProps {
 }
 
 export default function AiAdoptionPhaseView({ model }: AiAdoptionPhaseViewProps) {
-  const { aiAdoptionPhaseData } = model;
+  const { aiAdoptionPhaseData, aiAdoptionPhaseVersions } = model;
   const [comparisonSection, assignmentSection] = AI_ADOPTION_PHASE_SECTIONS;
 
   return (
@@ -21,14 +21,15 @@ export default function AiAdoptionPhaseView({ model }: AiAdoptionPhaseViewProps)
       headerProps={{
         title: 'AI Adoption Phases',
       }}
-      afterHeader={<PhaseDepthHeader aiAdoptionPhaseData={aiAdoptionPhaseData} />}
+      afterHeader={<PhaseDepthHeader aiAdoptionPhaseData={aiAdoptionPhaseData} versions={aiAdoptionPhaseVersions} />}
       contentClassName="space-y-8"
     >
       <PhaseComparisonSection
         sectionId={comparisonSection.id}
         aiAdoptionPhaseData={aiAdoptionPhaseData}
+        showVersion={aiAdoptionPhaseVersions.length > 1}
       />
-      <PhaseAssignmentSection sectionId={assignmentSection.id} />
+      <PhaseAssignmentSection sectionId={assignmentSection.id} versions={aiAdoptionPhaseVersions} />
     </ViewPanel>
   );
 }

@@ -11,7 +11,7 @@ import {
   formatNumber,
 } from '../../../../utils/formatters';
 import { formatIDEName } from '../../../../utils/ideNames';
-import { CHAT_FIRST_DESCRIPTION } from '../../ai-adoption-phases/aiAdoptionPhaseMetadata';
+import { phaseDefinition } from '../../../../domain/aiAdoptionPhases';
 
 interface UserDetailsHeaderProps {
   userLogin: string;
@@ -60,6 +60,7 @@ export default function UserDetailsHeader({
   onCopyUserLogin,
 }: UserDetailsHeaderProps) {
   const { rank, totalUsers } = summary.interactionRank;
+  const phaseNote = aiAdoptionPhase?.phase_number === 0 ? phaseDefinition(aiAdoptionPhase)?.description : undefined;
   return (
     <div>
       <nav aria-label="Breadcrumb">
@@ -99,8 +100,8 @@ export default function UserDetailsHeader({
         <span aria-hidden="true" className="text-disabled">•</span>
         <span>{formatLastActive(summary.daysSinceLastActive)}</span>
       </p>
-      {aiAdoptionPhase?.phase_number === 0 && (
-        <p className="mt-1 text-xs text-muted">{CHAT_FIRST_DESCRIPTION}</p>
+      {phaseNote && (
+        <p className="mt-1 text-xs text-muted">{phaseNote}</p>
       )}
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 rounded-lg border border-default bg-default px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
         <HeaderStat

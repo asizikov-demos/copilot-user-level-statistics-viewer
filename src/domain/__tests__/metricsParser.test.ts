@@ -252,13 +252,13 @@ describe('metricsParser', () => {
       expect(pool.size).toBe(size);
     });
 
-    it('should parse valid new schema with required LOC fields', () => {
+    it.each(['v1', 'v2'])('parses required LOC fields and preserves %s adoption phases', (version) => {
       const validLine = makeParserMetricLine({
         ai_credits_used: 55.053015,
         ai_adoption_phase: {
           phase_number: 2,
           phase: 'Phase 2',
-          version: 'v1',
+          version,
         },
       });
 
@@ -275,7 +275,7 @@ describe('metricsParser', () => {
       expect(result?.ai_adoption_phase).toEqual({
         phase_number: 2,
         phase: 'Phase 2',
-        version: 'v1',
+        version,
       });
     });
 

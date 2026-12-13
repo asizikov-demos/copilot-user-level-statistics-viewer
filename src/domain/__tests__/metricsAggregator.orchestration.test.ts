@@ -170,6 +170,7 @@ const emptyAggregateContract: Array<{
     slice: 'ai',
     expected: {
       aiAdoptionPhaseData: [],
+      aiAdoptionPhaseVersions: [],
       dailyAiCreditsData: [],
       usageDistributionData: ['power', 'heavy', 'typical', 'light'].map(id => ({
         id,
@@ -318,6 +319,7 @@ describe('metrics aggregation contract', () => {
     const aiAggregation = {
       creditsSummary: defaults.ai.creditsSummary,
       aiAdoptionPhaseData: [...defaults.ai.aiAdoptionPhaseData],
+      aiAdoptionPhaseVersions: [...defaults.ai.aiAdoptionPhaseVersions],
       usageDistributionData: [...defaults.ai.usageDistributionData],
       dailyAiCreditsData: [...defaults.ai.dailyAiCreditsData],
     };

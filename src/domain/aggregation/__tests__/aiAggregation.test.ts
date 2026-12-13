@@ -7,6 +7,7 @@ import {
   makeModelFeatureTotal,
 } from '../../../__tests__/factories/metricTotals';
 import type { CopilotMetrics } from '../../../types/metrics';
+import { parseMetricsLine } from '../../metricsParser';
 import {
   accumulateAiAggregation,
   createAiAggregationAccumulator,
@@ -40,6 +41,33 @@ const completion = (language: string, generations: number, acceptances: number) 
   });
 
 describe('AI aggregation', () => {
+  it('groups numeric versions from JSON with their string equivalents across phases', () => {
+    const numeric = [phase1, phase2].map(phase => {
+      const record = makeMetric({ user_id: phase.phase_number });
+      return parseMetricsLine(JSON.stringify({ ...record, ai_adoption_phase: { ...phase, version: 2 } }));
+    });
+    const result = finalizeAi([
+      ...numeric.filter((record): record is CopilotMetrics => record !== null),
+      { user_id: 3, ai_adoption_phase: { ...phase2, version: 'v2' } },
+    ]);
+    expect(result.aiAdoptionPhaseVersions).toEqual(['v2']);
+    expect(result.aiAdoptionPhaseData.map(entry => entry.userCount)).toEqual([1, 2]);
+  });
+
+  it('separates the same phase number by version without splitting a transitioning user', () => {
+    const result = finalizeAi([
+      { user_id: 1, day: '2027-01-12', ai_adoption_phase: { ...phase2, version: 'v2' }, ai_credits_used: 8 },
+      { user_id: 1, day: '2026-12-31', ai_adoption_phase: phase2, ai_credits_used: 4 },
+      { user_id: 2, day: '2026-12-31', ai_adoption_phase: phase2, ai_credits_used: 3 },
+      { user_id: 3, day: '2027-01-12', ai_credits_used: 1 },
+    ]);
+    expect(result.aiAdoptionPhaseData).toMatchObject([
+      { phase: phase2, userCount: 1, avgAiCreditsUsed: 3 },
+      { phase: { ...phase2, version: 'v2' }, userCount: 1, avgAiCreditsUsed: 12 },
+      { phase: { phase_number: -1 }, userCount: 1, avgAiCreditsUsed: 1 },
+    ]);
+  });
+
   it('preserves latest-day phases, usage-distribution order, and daily credit totals', () => {
     const accumulator = createAiAggregationAccumulator();
     accumulateAiAggregation(accumulator, makeMetric({
@@ -69,6 +97,7 @@ describe('AI aggregation', () => {
     }));
 
     const result = finalizeAiAggregation(accumulator, []);
+    expect(result.aiAdoptionPhaseVersions).toEqual(['v1', 'v2']);
 
     expect(result.aiAdoptionPhaseData.map(data => ({
       phase: data.phase.phase_number,

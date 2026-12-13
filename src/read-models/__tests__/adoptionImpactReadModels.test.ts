@@ -64,6 +64,7 @@ function makeFeatureMetrics(): AggregatedMetrics {
       joinedImpactData: [{ ...IMPACT_POINT, locAdded: 20, netChange: 17 }],
     },
     ai: {
+      aiAdoptionPhaseVersions: ['v1'],
       aiAdoptionPhaseData: [{
         phase: {
           phase_number: 2,
@@ -134,7 +135,10 @@ describe('selectAiAdoptionPhaseReadModel', () => {
   it('selects only AI adoption phases', () => {
     const metrics = makeFeatureMetrics();
 
-    expect(selectAiAdoptionPhaseReadModel(metrics)).toEqual({ aiAdoptionPhaseData: metrics.ai.aiAdoptionPhaseData });
+    expect(selectAiAdoptionPhaseReadModel(metrics)).toEqual({
+      aiAdoptionPhaseData: metrics.ai.aiAdoptionPhaseData,
+      aiAdoptionPhaseVersions: ['v1'],
+    });
   });
 });
 

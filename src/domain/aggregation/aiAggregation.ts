@@ -47,6 +47,7 @@ export function finalizeAiAggregation(
   return {
     creditsSummary: computeAiCreditsSummary(userSummaries, dailyAiCreditsData),
     aiAdoptionPhaseData: computeAiAdoptionPhaseData(accumulator.adoptionPhase),
+    aiAdoptionPhaseVersions: [...accumulator.adoptionPhase.versions].sort(),
     usageDistributionData: computeUsageDistributionData(accumulator.adoptionPhase),
     dailyAiCreditsData,
   };
