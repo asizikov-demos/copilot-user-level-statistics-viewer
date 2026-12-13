@@ -100,99 +100,82 @@ interface FinalizedAggregationResults {
   surfaceProductivityAggregation: SurfaceProductivityAggregationResult;
 }
 
-export function assembleAggregatedMetrics({
-  coreStatsAggregation,
-  userSummaryAggregation,
-  engagementAdoptionAggregation,
-  impactAggregation,
-  languageAggregation,
-  clientAggregation,
-  modelAggregation,
-  cliAggregation,
-  copilotAppAggregation,
-  customizationsAggregation,
-  aiAggregation,
-  surfaceProductivityAggregation,
-}: FinalizedAggregationResults): AggregatedMetrics {
+export function assembleAggregatedMetrics(results: FinalizedAggregationResults): AggregatedMetrics {
+  const { userSummaryAggregation: users, engagementAdoptionAggregation: engagement } = results;
   return {
     overview: {
-      stats: coreStatsAggregation.stats,
-      engagementData: engagementAdoptionAggregation.engagementData,
-      chatUsersData: engagementAdoptionAggregation.chatUsersData,
-      chatRequestsData: engagementAdoptionAggregation.chatRequestsData,
-      executiveSummary: computeExecutiveSummary(
-        userSummaryAggregation.userSummaries,
-        engagementAdoptionAggregation.engagementData
-      ),
-      clientReachData: computeClientReach(userSummaryAggregation.userSummaries),
-      workingPatterns: engagementAdoptionAggregation.workingPatterns,
+      stats: results.coreStatsAggregation.stats,
+      engagementData: engagement.engagementData,
+      chatUsersData: engagement.chatUsersData,
+      chatRequestsData: engagement.chatRequestsData,
+      executiveSummary: computeExecutiveSummary(users.userSummaries, engagement.engagementData),
+      clientReachData: computeClientReach(users.userSummaries),
+      workingPatterns: engagement.workingPatterns,
     },
-    users: userSummaryAggregation,
+    users,
     adoption: {
-      vscodeAgentUsage: engagementAdoptionAggregation.vscodeAgentUsage,
-      featureAdoptionData: engagementAdoptionAggregation.featureAdoptionData,
-      dailyAdoptionTrend: engagementAdoptionAggregation.dailyAdoptionTrend,
-      dailyCloudAgentAdoptionData:
-        engagementAdoptionAggregation.dailyCloudAgentAdoptionData,
-      dailyCodeReviewAdoptionData:
-        engagementAdoptionAggregation.dailyCodeReviewAdoptionData,
+      vscodeAgentUsage: engagement.vscodeAgentUsage,
+      featureAdoptionData: engagement.featureAdoptionData,
+      dailyAdoptionTrend: engagement.dailyAdoptionTrend,
+      dailyCloudAgentAdoptionData: engagement.dailyCloudAgentAdoptionData,
+      dailyCodeReviewAdoptionData: engagement.dailyCodeReviewAdoptionData,
     },
-    impact: impactAggregation,
-    languages: languageAggregation,
-    clients: clientAggregation,
-    models: {
-      modelUsageData: modelAggregation.modelUsageData,
-      modelBreakdownData: modelAggregation.modelBreakdownData,
-      localByokUsage: modelAggregation.localByokUsage,
-      selectionModeRequests: modelAggregation.selectionModeRequests,
-    },
-    cli: cliAggregation,
-    copilotApp: copilotAppAggregation,
-    customizations: customizationsAggregation,
-    ai: aiAggregation,
-    productivity: surfaceProductivityAggregation,
+    impact: results.impactAggregation,
+    languages: results.languageAggregation,
+    clients: results.clientAggregation,
+    models: results.modelAggregation,
+    cli: results.cliAggregation,
+    copilotApp: results.copilotAppAggregation,
+    customizations: results.customizationsAggregation,
+    ai: results.aiAggregation,
+    productivity: results.surfaceProductivityAggregation,
+  };
+}
+
+function bindIndependentFamily<State, Result>(
+  state: State,
+  accumulate: (state: State, metric: CopilotMetrics) => void,
+  finalize: (state: State) => Result
+) {
+  return {
+    accumulate: (metric: CopilotMetrics) => accumulate(state, metric),
+    finalize: () => finalize(state),
   };
 }
 
 export function createMetricsAggregationAccumulator() {
-  const coreStatsAggregationAccumulator =
-    createCoreStatsAggregationAccumulator();
-  const statsAccumulator = getStatsAccumulatorForDimensions(
-    coreStatsAggregationAccumulator
-  );
-  const userSummaryAggregationAccumulator =
-    createUserSummaryAggregationAccumulator();
-  const engagementAdoptionAggregationAccumulator =
-    createEngagementAdoptionAggregationAccumulator();
-  const clientAggregationAccumulator = createClientAggregationAccumulator();
-  const cliAggregationAccumulator = createCliAggregationAccumulator();
-  const copilotAppAccumulator = createCopilotAppAggregationAccumulator();
-  const customizationsAggregationAccumulator =
-    createCustomizationsAggregationAccumulator();
-  const languageAggregationAccumulator = createLanguageAggregationAccumulator();
-  const modelAggregationAccumulator = createModelAggregationAccumulator();
-  const impactAggregationAccumulator = createImpactAggregationAccumulator();
-  const aiAggregationAccumulator = createAiAggregationAccumulator();
-  const surfaceProductivityAggregationAccumulator =
-    createSurfaceProductivityAggregationAccumulator();
-  const userDetailAggregationAccumulator =
-    createUserDetailAggregationAccumulator();
-
+  const coreStats = createCoreStatsAggregationAccumulator();
   return {
-    coreStatsAggregationAccumulator,
-    statsAccumulator,
-    userSummaryAggregationAccumulator,
-    engagementAdoptionAggregationAccumulator,
-    clientAggregationAccumulator,
-    cliAggregationAccumulator,
-    copilotAppAccumulator,
-    customizationsAggregationAccumulator,
-    languageAggregationAccumulator,
-    modelAggregationAccumulator,
-    impactAggregationAccumulator,
-    aiAggregationAccumulator,
-    surfaceProductivityAggregationAccumulator,
-    userDetailAggregationAccumulator,
+    coreStats,
+    dimensionStats: getStatsAccumulatorForDimensions(coreStats),
+    users: createUserSummaryAggregationAccumulator(),
+    engagement: createEngagementAdoptionAggregationAccumulator(),
+    clients: createClientAggregationAccumulator(),
+    cli: createCliAggregationAccumulator(),
+    copilotApp: bindIndependentFamily(
+      createCopilotAppAggregationAccumulator(),
+      accumulateCopilotAppAggregation,
+      finalizeCopilotAppAggregation
+    ),
+    customizations: bindIndependentFamily(
+      createCustomizationsAggregationAccumulator(),
+      accumulateCustomizationsAggregation,
+      finalizeCustomizationsAggregation
+    ),
+    languages: createLanguageAggregationAccumulator(),
+    models: createModelAggregationAccumulator(),
+    impact: bindIndependentFamily(
+      createImpactAggregationAccumulator(),
+      accumulateImpactAggregation,
+      finalizeImpactAggregation
+    ),
+    ai: createAiAggregationAccumulator(),
+    productivity: bindIndependentFamily(
+      createSurfaceProductivityAggregationAccumulator(),
+      accumulateSurfaceProductivityAggregation,
+      finalizeSurfaceProductivityAggregation
+    ),
+    userDetails: createUserDetailAggregationAccumulator(),
     recordCount: 0,
     enterpriseName: null as string | null,
   };
@@ -204,22 +187,6 @@ export function accumulateMetrics(
   accumulator: MetricsAggregationAccumulator,
   rawMetric: CopilotMetrics
 ): void {
-  const {
-    coreStatsAggregationAccumulator,
-    statsAccumulator,
-    userSummaryAggregationAccumulator,
-    engagementAdoptionAggregationAccumulator,
-    clientAggregationAccumulator,
-    cliAggregationAccumulator,
-    copilotAppAccumulator,
-    customizationsAggregationAccumulator,
-    languageAggregationAccumulator,
-    modelAggregationAccumulator,
-    impactAggregationAccumulator,
-    aiAggregationAccumulator,
-    surfaceProductivityAggregationAccumulator,
-    userDetailAggregationAccumulator,
-  } = accumulator;
   accumulator.recordCount++;
   accumulator.enterpriseName ??= extractEnterpriseNameFromLogin(rawMetric.user_login);
   // Normalize the new TablePro aliases before every family consumes them,
@@ -240,54 +207,19 @@ export function accumulateMetrics(
     : rawMetric;
   const usedCopilotCloudAgent = resolveCopilotCloudAgentUsage(metric);
 
-  accumulateCoreStatsAggregation(
-    coreStatsAggregationAccumulator,
-    metric,
-    usedCopilotCloudAgent
-  );
-  accumulateUserSummaryAggregation(
-    userSummaryAggregationAccumulator,
-    metric,
-    usedCopilotCloudAgent
-  );
-  accumulateUserDetailAggregation(
-    userDetailAggregationAccumulator,
-    metric,
-    usedCopilotCloudAgent
-  );
-  accumulateAiAggregation(aiAggregationAccumulator, metric);
-  accumulateSurfaceProductivityAggregation(
-    surfaceProductivityAggregationAccumulator,
-    metric
-  );
-  accumulateEngagementAdoptionAggregation(
-    engagementAdoptionAggregationAccumulator,
-    metric,
-    usedCopilotCloudAgent
-  );
-  accumulateImpactAggregation(impactAggregationAccumulator, metric);
-  accumulateClientAggregation(
-    clientAggregationAccumulator,
-    statsAccumulator,
-    metric
-  );
-  accumulateCliAggregation(cliAggregationAccumulator, metric);
-  accumulateCopilotAppAggregation(copilotAppAccumulator, metric);
-  accumulateCustomizationsAggregation(
-    customizationsAggregationAccumulator,
-    metric
-  );
-
-  accumulateLanguageAggregation(
-    languageAggregationAccumulator,
-    statsAccumulator,
-    metric
-  );
-  accumulateModelAggregation(
-    modelAggregationAccumulator,
-    statsAccumulator,
-    metric
-  );
+  accumulateCoreStatsAggregation(accumulator.coreStats, metric, usedCopilotCloudAgent);
+  accumulateUserSummaryAggregation(accumulator.users, metric, usedCopilotCloudAgent);
+  accumulateUserDetailAggregation(accumulator.userDetails, metric, usedCopilotCloudAgent);
+  accumulateAiAggregation(accumulator.ai, metric);
+  accumulator.productivity.accumulate(metric);
+  accumulateEngagementAdoptionAggregation(accumulator.engagement, metric, usedCopilotCloudAgent);
+  accumulator.impact.accumulate(metric);
+  accumulateClientAggregation(accumulator.clients, accumulator.dimensionStats, metric);
+  accumulateCliAggregation(accumulator.cli, metric);
+  accumulator.copilotApp.accumulate(metric);
+  accumulator.customizations.accumulate(metric);
+  accumulateLanguageAggregation(accumulator.languages, accumulator.dimensionStats, metric);
+  accumulateModelAggregation(accumulator.models, accumulator.dimensionStats, metric);
 }
 
 export function finalizeMetricsAggregation(
@@ -298,78 +230,29 @@ export function finalizeMetricsAggregation(
   recordCount: number;
   enterpriseName: string | null;
 } {
-  const {
-    coreStatsAggregationAccumulator,
-    userSummaryAggregationAccumulator,
-    engagementAdoptionAggregationAccumulator,
-    clientAggregationAccumulator,
-    cliAggregationAccumulator,
-    copilotAppAccumulator,
-    customizationsAggregationAccumulator,
-    languageAggregationAccumulator,
-    modelAggregationAccumulator,
-    impactAggregationAccumulator,
-    aiAggregationAccumulator,
-    surfaceProductivityAggregationAccumulator,
-    userDetailAggregationAccumulator,
-  } = accumulator;
-  const coreStatsAggregation = finalizeCoreStatsAggregation(
-    coreStatsAggregationAccumulator
-  );
-  const userSummaryAggregation = finalizeUserSummaryAggregation(
-    userSummaryAggregationAccumulator
-  );
-  const userDetailAccumulator = finalizeUserDetailAggregation(
-    userDetailAggregationAccumulator,
-    coreStatsAggregation.stats
-  );
-  const languageAggregation = finalizeLanguageAggregation(
-    languageAggregationAccumulator
-  );
-  const modelAggregation = finalizeModelAggregation(modelAggregationAccumulator);
-  const clientAggregation = finalizeClientAggregation(
-    clientAggregationAccumulator,
-    coreStatsAggregation.stats
-  );
-  const cliAggregation = finalizeCliAggregation(cliAggregationAccumulator);
-  const customizationsAggregation = finalizeCustomizationsAggregation(
-    customizationsAggregationAccumulator
-  );
-  const cliUsage = getCliUsageForDownstreamCalculations(
-    cliAggregationAccumulator
-  );
-  const engagementAdoptionAggregation =
-    finalizeEngagementAdoptionAggregation(
-      engagementAdoptionAggregationAccumulator,
-      cliUsage,
-      coreStatsAggregation.stats
-    );
-  const impactAggregation = finalizeImpactAggregation(
-    impactAggregationAccumulator
-  );
-  const aiAggregation = finalizeAiAggregation(
-    aiAggregationAccumulator,
-    userSummaryAggregation.userSummaries,
-  );
-  const surfaceProductivityAggregation =
-    finalizeSurfaceProductivityAggregation(
-      surfaceProductivityAggregationAccumulator
-    );
+  const coreStatsAggregation = finalizeCoreStatsAggregation(accumulator.coreStats);
+  const { stats } = coreStatsAggregation;
+  const userSummaryAggregation = finalizeUserSummaryAggregation(accumulator.users);
+  const userDetailAccumulator = finalizeUserDetailAggregation(accumulator.userDetails, stats);
 
   return {
     aggregated: assembleAggregatedMetrics({
       coreStatsAggregation,
       userSummaryAggregation,
-      engagementAdoptionAggregation,
-      impactAggregation,
-      languageAggregation,
-      clientAggregation,
-      modelAggregation,
-      cliAggregation,
-      copilotAppAggregation: finalizeCopilotAppAggregation(copilotAppAccumulator),
-      customizationsAggregation,
-      aiAggregation,
-      surfaceProductivityAggregation,
+      languageAggregation: finalizeLanguageAggregation(accumulator.languages),
+      modelAggregation: finalizeModelAggregation(accumulator.models),
+      clientAggregation: finalizeClientAggregation(accumulator.clients, stats),
+      cliAggregation: finalizeCliAggregation(accumulator.cli),
+      customizationsAggregation: accumulator.customizations.finalize(),
+      engagementAdoptionAggregation: finalizeEngagementAdoptionAggregation(
+        accumulator.engagement,
+        getCliUsageForDownstreamCalculations(accumulator.cli),
+        stats
+      ),
+      impactAggregation: accumulator.impact.finalize(),
+      aiAggregation: finalizeAiAggregation(accumulator.ai, userSummaryAggregation.userSummaries),
+      surfaceProductivityAggregation: accumulator.productivity.finalize(),
+      copilotAppAggregation: accumulator.copilotApp.finalize(),
     }),
     userDetailAccumulator,
     recordCount: accumulator.recordCount,
