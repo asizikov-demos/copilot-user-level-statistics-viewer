@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createChunkedFile, createFailingFile } from '../../__tests__/factories/files';
 import { makeMetric } from '../../__tests__/factories/metrics';
+import { selectOverviewReadModel } from '../../read-models/overview';
+import { selectUserDetailsHeaderReadModel } from '../../read-models/userDetails';
 import type { WorkerRequest, WorkerResponse } from '../types';
 
 type WorkerHost = typeof globalThis & {
@@ -54,6 +56,33 @@ describe('metricsWorker protocol', () => {
   });
 
   describe('parseAndAggregate', () => {
+    it.each([
+      ['2026-06-01', '2026-06-02'],
+      ['2026-06-02', '2026-06-01'],
+    ])('uses both one-day reports for the profile and overview when %s comes before %s', async (first, second) => {
+      const { send, find } = await loadWorker();
+      const files = [first, second].map(day => metricFile(`${day}.ndjson`, {
+        day, report_start_day: day, report_end_day: day,
+        user_id: 7, user_initiated_interaction_count: 1,
+      }));
+      await send({ type: 'parseAndAggregate', id: 'reports', files });
+      await send({ type: 'computeUserDetails', id: 'profile', userId: 7 });
+      const metrics = find('parseAndAggregateResult')!.result;
+      const userDetails = find('userDetailsResult')!.result!;
+      const userSummary = metrics.users.userSummaries[0];
+      const header = selectUserDetailsHeaderReadModel({
+        userDetails, userSummary, userId: 7, userLogin: userSummary.user_login,
+        interactionRank: { rank: 1, totalUsers: 1 },
+      });
+      expect(header).toMatchObject({ daysActive: 2, reportDays: 2, activeDaysPercent: 100 });
+      const dates = ['2026-06-01', '2026-06-02'];
+      expect(selectOverviewReadModel(metrics).header.days.map(day => day.date)).toEqual(dates);
+      expect(userDetails).toMatchObject({ reportStartDay: dates[0], reportEndDay: dates[1] });
+      expect(userDetails.activityCalendar.daily.map(day => day.day)).toEqual(dates);
+      expect(userDetails.presentationSummary.clientActivity.dates).toEqual(dates);
+      expect(userDetails.presentationSummary.modelActivity.dates).toEqual(dates);
+    });
+
     it('returns reporting quality through worker parsing without exposing new profile projections', async () => {
       const { send, find } = await loadWorker();
       await send({

@@ -9,6 +9,7 @@ import type {
   ModelSelectionRequests,
   PluginVersionAnalysisData,
   PullRequestSummary,
+  ReportWindow,
   UserDayData,
   UserSummary,
 } from './metrics';
@@ -142,7 +143,7 @@ export interface AggregatedMetrics {
   productivity: SurfaceProductivityMetrics;
 }
 
-export interface UserDetailedMetrics {
+export interface UserDetailedMetrics extends ReportWindow {
   presentationSummary: UserPresentationSummary;
   reportingQuality: UserReportingQuality;
   activityCalendar: ActivityCalendarData;
@@ -216,6 +217,4 @@ export interface UserDetailedMetrics {
   dailyCopilotAppImpact: ModeImpactData[];
   dailyCliImpact: ModeImpactData[];
   days: UserDayData[];
-  reportStartDay: string;
-  reportEndDay: string;
 }

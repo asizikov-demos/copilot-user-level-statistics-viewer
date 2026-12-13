@@ -42,9 +42,11 @@ describe('computeExecutiveSummary', () => {
     const { aggregated } = aggregateMetrics([
       makeMetric({ day: '2026-09-07', report_start_day: '2026-09-07', report_end_day: '2026-09-07' }),
       makeMetric({ day: '2026-09-01', report_start_day: '2026-09-01', report_end_day: '2026-09-30' }),
-      makeMetric({ day: '2026-09-01' }),
+      makeMetric({ day: '2026-09-01', report_start_day: '2026-09-01', report_end_day: '2026-09-01' }),
     ]);
-    expect(aggregated.overview.stats.reportStartDay).toBe('2026-09-07');
+    expect(aggregated.overview.stats).toMatchObject({
+      reportStartDay: '2026-09-01', reportEndDay: '2026-09-30',
+    });
     const summary = aggregated.overview.executiveSummary;
     expect(summary).toMatchObject({
       observedStartDay: '2026-09-01', observedEndDay: '2026-09-07',

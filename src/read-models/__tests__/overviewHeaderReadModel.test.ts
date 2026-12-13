@@ -81,8 +81,8 @@ describe('buildOverviewHeaderModel', () => {
     ]);
   });
 
-  it('extends the window to observed dates outside the report metadata', () => {
-    const extended = buildOverviewHeaderModel({
+  it('uses the worker window rather than deriving bounds from individual series', () => {
+    const header = buildOverviewHeaderModel({
       uniqueUsers: 3,
       enterpriseId: null,
       reportStartDay: '2026-09-02',
@@ -92,10 +92,7 @@ describe('buildOverviewHeaderModel', () => {
       dailyLocData: [],
     });
 
-    expect(extended.reportStartDay).toBe('2026-09-01');
-    expect(extended.reportEndDay).toBe('2026-09-04');
-    expect(extended.days).toHaveLength(4);
-    expect(extended.billingMonths[0].aiCreditsUsed).toBe(10);
+    expect(header.days.map(day => day.date)).toEqual(['2026-09-02', '2026-09-03']);
   });
 
   it('handles an empty report', () => {

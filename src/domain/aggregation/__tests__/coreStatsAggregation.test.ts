@@ -24,18 +24,20 @@ function statsFor(
 }
 
 describe('core stats aggregation', () => {
-  it('owns first-record metadata, enterprise id, and shared dimension stats', () => {
+  it('combines report windows while preserving the enterprise id and shared dimension stats', () => {
     const accumulator = createCoreStatsAggregationAccumulator();
     const sharedStats = getStatsAccumulatorForDimensions(accumulator);
 
     accumulateCoreStatsAggregation(accumulator, makeMetric({
       user_id: 1,
+      day: '2024-02-10',
       enterprise_id: ' ',
       report_start_day: '2024-02-01',
       report_end_day: '2024-02-29',
     }), false);
     accumulateCoreStatsAggregation(accumulator, makeMetric({
       user_id: 2,
+      day: '2024-03-10',
       enterprise_id: ' 48213 ',
       report_start_day: '2024-03-01',
       report_end_day: '2024-03-31',
@@ -47,7 +49,7 @@ describe('core stats aggregation', () => {
 
     expect(finalizeCoreStatsAggregation(accumulator).stats).toMatchObject({
       reportStartDay: '2024-02-01',
-      reportEndDay: '2024-02-29',
+      reportEndDay: '2024-03-31',
       enterpriseId: '48213',
       topLanguage: { name: 'typescript', engagements: 8 },
       topModel: { name: 'gpt-4o', engagements: 5 },

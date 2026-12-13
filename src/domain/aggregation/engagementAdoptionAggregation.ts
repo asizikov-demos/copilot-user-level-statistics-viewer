@@ -2,7 +2,7 @@ import type {
   AdoptionMetricsSlice,
   OverviewMetricsSlice,
 } from '../../types/aggregatedMetrics';
-import type { CopilotMetrics } from '../../types/metrics';
+import type { CopilotMetrics, ReportWindow } from '../../types/metrics';
 import {
   accumulateWorkingPatterns,
   computeWorkingPatterns,
@@ -154,11 +154,12 @@ export function accumulateEngagementAdoptionAggregation(
 
 export function finalizeEngagementAdoptionAggregation(
   accumulator: EngagementAdoptionAggregationAccumulator,
-  cliUsage: CliUsageForDownstreamCalculations
+  cliUsage: CliUsageForDownstreamCalculations,
+  reportWindow: ReportWindow
 ): EngagementAdoptionAggregationResult {
   return {
     vscodeAgentUsage: computeVSCodeAgentUsage(accumulator.vscodeAgentUsage),
-    workingPatterns: computeWorkingPatterns(accumulator.workingPatterns),
+    workingPatterns: computeWorkingPatterns(accumulator.workingPatterns, reportWindow),
     engagementData: computeEngagementData(accumulator.engagement, cliUsage),
     chatUsersData: computeChatUsersData(accumulator.chat, cliUsage),
     chatRequestsData: computeChatRequestsData(accumulator.chat, cliUsage),
