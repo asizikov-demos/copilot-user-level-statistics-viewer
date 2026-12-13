@@ -34,6 +34,7 @@ const partialUpload: ParseAndAggregateResult = {
       { fileIndex: 1, fileName: 'report.ndjson', lineNumber: 5, code: 'missing_loc_fields' },
     ],
   },
+  integrity: { duplicateRecords: 0, conflictingRecords: 0, conflictingUserDays: 0 },
 };
 
 let renderer: ReactTestRenderer;
@@ -98,7 +99,7 @@ describe('upload warning lifetime', () => {
     expect(metrics.recordCount).toBe(1);
     expect(metrics.error).toBeNull();
     const warning = metrics.warning;
-    expect(warning).toContain('Records accepted: 1. Invalid records skipped: 5.');
+    expect(warning).toContain('Records parsed successfully: 1. Invalid records skipped: 5.');
     expect(warning).toContain('report.ndjson line 2: client_telemetry_present must be true, false or null');
     expect(warning).toContain('(+2 more)');
     expect(warning).toContain('broken.ndjson: read failed');
@@ -131,12 +132,38 @@ describe('upload warning lifetime', () => {
     });
     await act(uploadFiles);
     expect(metrics.error).toContain('No valid metrics found');
-    expect(metrics.error).toContain('Records accepted: 0. Invalid records skipped: 5.');
+    expect(metrics.error).toContain('Records parsed successfully: 0. Invalid records skipped: 5.');
     expect(metrics.error).toContain('report.ndjson line 2: client_telemetry_present');
     expect(metrics.error).toContain('upload again');
     expect(metrics.warning).toBeNull();
     expect(metrics.aggregatedMetrics).toBeNull();
     expect(metrics.isLoading).toBe(false);
+  });
+
+  it('combines integrity counts with file errors and clears the dataset on a fatal retry', async () => {
+    worker.parseAndAggregate.mockResolvedValueOnce({
+      ...partialUpload,
+      diagnostics: { ...partialUpload.diagnostics, acceptedCount: 7 },
+      integrity: { duplicateRecords: 1, conflictingRecords: 5, conflictingUserDays: 2 },
+    });
+    await act(uploadFiles);
+    expect(metrics.warning).toContain('broken.ndjson');
+    expect(metrics.warning).toContain('Records parsed successfully: 7. Invalid records skipped: 5.');
+    expect(metrics.warning).toContain('User-days included: 1.');
+    expect(metrics.warning).toContain('Ignored 1 duplicate record.');
+    expect(metrics.warning).toContain('Excluded 5 records for 2 conflicting user-days.');
+    expect(reportLimitation()).toContain(metrics.warning);
+    worker.parseAndAggregate.mockRejectedValueOnce(new Error('Missing enterprise_id'));
+    const input = document.createElement('input');
+    input.type = 'file';
+    Object.defineProperty(input, 'files', { value: [new File(['{}'], 'report.ndjson')] });
+    const clear = vi.spyOn(input, 'value', 'set');
+    await act(() => upload.handleFileUpload({ target: input } as ChangeEvent<HTMLInputElement>));
+    expect(clear).toHaveBeenCalledWith('');
+    expect(metrics.error).toContain('Missing enterprise_id');
+    expect(metrics.warning).toBeNull();
+    expect(metrics.aggregatedMetrics).toBeNull();
+    expect(metrics.hasData).toBe(false);
   });
 
   it('dismisses the banner without removing the printable report limitation', async () => {

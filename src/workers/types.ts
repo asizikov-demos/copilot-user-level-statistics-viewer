@@ -1,5 +1,6 @@
 import type { AggregatedMetrics, UserDetailedMetrics } from '../types/aggregatedMetrics';
 import type { MultiFileProgress, MultiFileResult } from '../infra/metricsFileParser';
+import type { DatasetIntegrity } from '../infra/datasetIntegrity';
 
 export type WorkerRequest =
   | { type: 'parseAndAggregate'; id: string; files: File[] }
@@ -10,6 +11,7 @@ export type WorkerParseAndAggregateResult = {
   recordCount: number;
   errors: MultiFileResult['errors'];
   diagnostics: MultiFileResult['diagnostics'];
+  integrity: DatasetIntegrity;
 };
 
 export type WorkerResponse =

@@ -1,4 +1,5 @@
-import { consumeMultipleMetricsStreams } from '../infra/metricsFileParser';
+import { consumeDataset } from '../infra/datasetIntegrity';
+import { MetricsImportError } from '../infra/metricsFileParser';
 import {
   accumulateMetrics,
   createMetricsAggregationAccumulator,
@@ -16,6 +17,7 @@ interface WorkerContext {
 
 const ctx = globalThis as unknown as WorkerContext;
 
+let uploadGeneration = 0;
 let storedUserDetailAccumulator: UserDetailAccumulator | null = null;
 let lastUserDetails: { userId: number; result: UserDetailedMetrics | null } | null = null;
 
@@ -27,15 +29,17 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const msg = event.data;
   switch (msg.type) {
     case 'parseAndAggregate': {
+      const generation = ++uploadGeneration;
       try {
         storedUserDetailAccumulator = null;
         lastUserDetails = null;
         const accumulator = createMetricsAggregationAccumulator();
-        const parseResult = await consumeMultipleMetricsStreams(msg.files, metric => {
+        const parseResult = await consumeDataset(msg.files, metric => {
           accumulateMetrics(accumulator, metric);
         }, (progress) => {
           postResponse({ type: 'parseProgress', id: msg.id, progress });
         });
+        if (generation !== uploadGeneration) throw new MetricsImportError('A newer upload replaced this request.');
         if (parseResult.errors.length > 0 && parseResult.recordCount === 0 && parseResult.diagnostics.rejectedCount === 0) {
           postResponse({
             type: 'error',
@@ -46,7 +50,6 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
         }
         const { aggregated, userDetailAccumulator, enterpriseName, recordCount } =
           finalizeMetricsAggregation(accumulator);
-        if (recordCount > 0) storedUserDetailAccumulator = userDetailAccumulator;
         postResponse({
           type: 'parseAndAggregateResult',
           id: msg.id,
@@ -55,12 +58,16 @@ ctx.onmessage = async (event: MessageEvent<WorkerRequest>) => {
           recordCount,
           errors: parseResult.errors,
           diagnostics: parseResult.diagnostics,
+          integrity: parseResult.integrity,
         });
-      } catch {
+        if (recordCount > 0) storedUserDetailAccumulator = userDetailAccumulator;
+      } catch (err) {
         postResponse({
           type: 'error',
           id: msg.id,
-          error: 'Could not aggregate the metrics. Check that the files are user-level Copilot exports.',
+          error: err instanceof MetricsImportError
+            ? err.message
+            : 'Could not aggregate the metrics. Check that the files are user-level Copilot exports.',
         });
       }
       break;

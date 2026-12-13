@@ -38,7 +38,7 @@ function createBrowserWorker(): MetricsWorkerPort {
     throw new Error('Metrics worker is only available in the browser');
   }
 
-  return new Worker(`${getBasePath()}/workers/metricsWorker.js?protocol=2`);
+  return new Worker(`${getBasePath()}/workers/metricsWorker.js?protocol=4`);
 }
 
 export class MetricsWorkerClient {
@@ -131,6 +131,7 @@ export class MetricsWorkerClient {
             recordCount: message.recordCount,
             errors: message.errors,
             diagnostics: message.diagnostics,
+            integrity: message.integrity,
           });
         } else {
           pending.reject(this.unexpectedResponseError(message.type, pending.kind));
