@@ -1,5 +1,6 @@
 import type { CopilotAppMetricsSlice } from '../../types/aggregatedMetrics';
 import type { CopilotMetrics } from '../../types/metrics';
+import { hasCopilotAppPresence } from '../clientActivityEvidence';
 import {
   accumulateClientUsage,
   computeCliAdoptionTrend,
@@ -20,7 +21,7 @@ export function accumulateCopilotAppAggregation(
 ): void {
   ensureCliDates(accumulator, metric.day);
   accumulateClientUsage(accumulator, metric.day, metric.user_id, metric.totals_by_copilot_app);
-  if (metric.used_copilot_app || metric.totals_by_feature.some(entry => entry.feature === 'copilot_app')) {
+  if (hasCopilotAppPresence(metric)) {
     accumulator.dailySessions.get(metric.day)!.users.add(metric.user_id);
   }
 }

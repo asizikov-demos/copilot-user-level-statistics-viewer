@@ -1,5 +1,12 @@
-import type { CopilotClientUsageTotals, CopilotMetrics } from '../../types/metrics';
-import { getCanonicalUserInitiatedInteractionCount } from '../assumedInteractions';
+import type { CopilotMetrics } from '../../types/metrics';
+import {
+  captureWorkingPatternSources,
+  hasPositiveClientTotals,
+  hasPositiveClientTraffic,
+  hasReportedAppActivity,
+  hasWorkingPatternActivity,
+} from '../clientActivityEvidence';
+import { getClientActivityKey } from '../clientActivityRows';
 import {
   getChatModeBucket,
   isAgentFeature,
@@ -60,28 +67,6 @@ export function createWorkingPatternsAccumulator(): WorkingPatternsAccumulator {
   };
 }
 
-function hasClientActivity(totals: CopilotClientUsageTotals | undefined): boolean {
-  return Boolean(totals && [
-    totals.session_count,
-    totals.request_count,
-    totals.prompt_count,
-    totals.token_usage.prompt_tokens_sum,
-    totals.token_usage.output_tokens_sum,
-  ].some(value => value > 0));
-}
-
-function hasEditorActivity(feature: CopilotMetrics['totals_by_feature'][number] | CopilotMetrics['totals_by_ide'][number]): boolean {
-  return ('feature' in feature
-    ? getCanonicalUserInitiatedInteractionCount(feature)
-    : feature.user_initiated_interaction_count) > 0
-    || feature.code_generation_activity_count > 0
-    || feature.code_acceptance_activity_count > 0
-    || feature.loc_added_sum !== 0
-    || feature.loc_deleted_sum !== 0
-    || feature.loc_suggested_to_add_sum !== 0
-    || feature.loc_suggested_to_delete_sum !== 0;
-}
-
 export function accumulateWorkingPatterns(
   accumulator: WorkingPatternsAccumulator,
   metric: CopilotMetrics,
@@ -98,22 +83,18 @@ export function accumulateWorkingPatterns(
     accumulator.users.set(metric.user_id, user);
   }
   const { coverage } = accumulator;
-  const sources = metric.workingPatternSources;
-  if (sources?.cloudAgent ?? metric.used_copilot_cloud_agent != null) coverage.cloudAgentReportedRecords++;
-  if (sources?.codeReview ?? (metric.used_copilot_code_review_active != null || metric.used_copilot_code_review_passive != null)) {
-    coverage.codeReviewReportedRecords++;
-  }
-  if (sources?.app ?? (metric.used_copilot_app != null || metric.totals_by_copilot_app != null)) coverage.appReportedRecords++;
-  if (sources?.vscodeAgents ?? (metric.used_vscode_agent != null || metric.totals_by_vscode_agent != null)) coverage.vscodeAgentsReportedRecords++;
-  if (sources?.clientTraffic ?? metric.totals_by_client != null) coverage.clientTrafficReportedRecords++;
+  const sources = metric.workingPatternSources ?? captureWorkingPatternSources(metric);
+  if (sources.cloudAgent) coverage.cloudAgentReportedRecords++;
+  if (sources.codeReview) coverage.codeReviewReportedRecords++;
+  if (sources.appFlag != null || metric.totals_by_copilot_app != null) coverage.appReportedRecords++;
+  if (sources.vscodeAgents) coverage.vscodeAgentsReportedRecords++;
+  if (sources.clientTraffic) coverage.clientTrafficReportedRecords++;
 
   if (metric.used_agent) user.localSurfaces.add('editorAgent');
-  if (metric.used_cli || hasClientActivity(metric.totals_by_cli)) user.localSurfaces.add('cli');
-  if ((sources?.appUsage ?? metric.used_copilot_app)
-    || hasClientActivity(metric.totals_by_copilot_app)
-    || metric.totals_by_ide.some(ide =>
-      (ide.ide === 'copilot_app' || ide.ide === 'github_app') && hasEditorActivity(ide)
-    )) {
+  if (metric.used_cli || hasPositiveClientTotals(metric.totals_by_cli)) user.localSurfaces.add('cli');
+  if (hasReportedAppActivity(metric) || metric.totals_by_ide.some(ide =>
+    getClientActivityKey(ide.ide) === 'copilot_app' && hasWorkingPatternActivity(ide)
+  )) {
     user.localSurfaces.add('app');
   }
   if (metric.used_vscode_agent === true
@@ -126,7 +107,7 @@ export function accumulateWorkingPatterns(
     || metric.used_copilot_code_review_passive === true;
 
   for (const feature of metric.totals_by_feature) {
-    if (!hasEditorActivity(feature)) continue;
+    if (!hasWorkingPatternActivity(feature)) continue;
     const chatMode = getChatModeBucket(feature.feature);
     // Generic Chat flags and root generations cannot distinguish assistance from Agent Mode.
     if (isCodeCompletionFeature(feature.feature) || (chatMode !== undefined && chatMode !== 'agent')) {
@@ -138,12 +119,10 @@ export function accumulateWorkingPatterns(
     if (feature.feature === 'vscode_agent') user.localSurfaces.add('vscodeAgents');
   }
   for (const traffic of metric.totals_by_client ?? []) {
-    if (![traffic.request_count, traffic.session_count,
-      traffic.token_usage.prompt_tokens_sum, traffic.token_usage.output_tokens_sum].some(value => value > 0)) continue;
-    switch (traffic.client.trim().toLowerCase()) {
+    if (!hasPositiveClientTraffic(traffic)) continue;
+    switch (getClientActivityKey(traffic.client.trim().toLowerCase())) {
       case 'copilot_cli': user.localSurfaces.add('cli'); break;
-      case 'copilot_app':
-      case 'github_app': user.localSurfaces.add('app'); break;
+      case 'copilot_app': user.localSurfaces.add('app'); break;
       case 'vscode_agent': user.localSurfaces.add('vscodeAgents'); break;
       case 'cloud_agent':
       case 'code_review':

@@ -7,6 +7,7 @@ import type {
   SurfaceProductivityMetrics,
   SurfaceProductivitySummary,
 } from '../../types/surfaceProductivity';
+import { hasNonZeroClientTotals, hasNonZeroEditorActivity } from '../clientActivityEvidence';
 import { isCliFeature, isCopilotAppFeature } from '../featureCategories';
 import { compareByDateAsc } from './statsCalculators';
 
@@ -77,63 +78,25 @@ export function createSurfaceProductivityAccumulator(): SurfaceProductivityAccum
   };
 }
 
-function hasNonZeroValue(values: number[]): boolean {
-  return values.some(value => value !== 0);
-}
-
-function hasIdeActivity(metric: CopilotMetrics): boolean {
-  return metric.totals_by_ide.some(total => hasNonZeroValue([
-    total.user_initiated_interaction_count,
-    total.code_generation_activity_count,
-    total.code_acceptance_activity_count,
-    total.loc_added_sum,
-    total.loc_deleted_sum,
-    total.loc_suggested_to_add_sum,
-    total.loc_suggested_to_delete_sum,
-  ]));
-}
-
-function hasClientTotalsActivity(
-  totals: CopilotMetrics['totals_by_cli'] | CopilotMetrics['totals_by_copilot_app']
-): boolean {
-  if (!totals) return false;
-  return hasNonZeroValue([
-    totals.session_count,
-    totals.request_count,
-    totals.prompt_count,
-    totals.token_usage.output_tokens_sum,
-    totals.token_usage.prompt_tokens_sum,
-  ]);
-}
-
 function hasFeatureActivity(
   metric: CopilotMetrics,
   matchesFeature: (feature: string) => boolean
 ): boolean {
   return metric.totals_by_feature.some(total =>
-    matchesFeature(total.feature)
-    && hasNonZeroValue([
-      total.user_initiated_interaction_count,
-      total.code_generation_activity_count,
-      total.code_acceptance_activity_count,
-      total.loc_added_sum,
-      total.loc_deleted_sum,
-      total.loc_suggested_to_add_sum,
-      total.loc_suggested_to_delete_sum,
-    ])
+    matchesFeature(total.feature) && hasNonZeroEditorActivity(total)
   );
 }
 
 function getSurfaceActivity(metric: CopilotMetrics): Record<CopilotSurface, boolean> {
   return {
-    ide: hasIdeActivity(metric),
+    ide: metric.totals_by_ide.some(hasNonZeroEditorActivity),
     cli:
       metric.used_cli
-      || hasClientTotalsActivity(metric.totals_by_cli)
+      || hasNonZeroClientTotals(metric.totals_by_cli)
       || hasFeatureActivity(metric, isCliFeature),
     copilotApp:
       (metric.used_copilot_app ?? false)
-      || hasClientTotalsActivity(metric.totals_by_copilot_app)
+      || hasNonZeroClientTotals(metric.totals_by_copilot_app)
       || hasFeatureActivity(metric, isCopilotAppFeature),
   };
 }

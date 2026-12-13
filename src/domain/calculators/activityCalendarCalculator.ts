@@ -1,4 +1,5 @@
 import type { UserDayData } from '../../types/metrics';
+import { hasPositiveClientTraffic } from '../clientActivityEvidence';
 
 export interface ActivityCalendarData {
   daily: { day: string; level: number }[];
@@ -13,9 +14,7 @@ export function computeActivityCalendar(days: UserDayData[]): ActivityCalendarDa
       + day.code_generation_activity_count
       + day.code_acceptance_activity_count
       + (day.totals_by_cli?.prompt_count ?? 0);
-    const hasClientActivity = (day.totals_by_client ?? []).some(client =>
-      client.request_count > 0 || client.session_count > 0
-      || client.token_usage.prompt_tokens_sum > 0 || client.token_usage.output_tokens_sum > 0);
+    const hasClientActivity = (day.totals_by_client ?? []).some(hasPositiveClientTraffic);
     byDay.set(day.day, {
       legacyScore: (previous?.legacyScore ?? 0) + legacyScore,
       hasClientActivity: (previous?.hasClientActivity ?? false) || hasClientActivity,
