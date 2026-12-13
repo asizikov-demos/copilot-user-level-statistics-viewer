@@ -10,36 +10,20 @@ import { useResetAppState } from '../../hooks/useResetAppState';
 import { FileUploadArea } from '../features/file-upload';
 import { UserDetailsRoute } from '../features/user-details';
 import { StandardRouteOutlet } from './routes';
-import LoadingState from '../ui/LoadingState';
 import ViewErrorBoundary from './ViewErrorBoundary';
 
 const ViewRouter: React.FC = () => {
-  const { 
-    hasData, enterpriseName, aggregatedMetrics,
-    isLoading, error, warning
-  } = useMetrics();
+  const { status, enterpriseName, aggregatedMetrics, isLoading, error, warning } = useMetrics();
   const { currentView, selectedUser, selectUser, navigateTo } = useNavigation();
   const { handleFileUpload, handleSampleLoad, uploadProgress } = useFileUpload();
   const resetAppState = useResetAppState();
+  const profileUnavailable = currentView === VIEW_MODES.USER_DETAILS && status === 'detailsLost';
 
   const handleUserClick = (userLogin: string, userId: number) => {
     selectUser({ login: userLogin, id: userId });
   };
 
-  if (error && hasData) {
-    return (
-      <div className="mx-auto max-w-xl py-16">
-        <Banner
-          variant="critical"
-          title="Failed to process metrics"
-          description={error}
-          primaryAction={<Banner.PrimaryAction onClick={resetAppState}>Start Over</Banner.PrimaryAction>}
-        />
-      </div>
-    );
-  }
-
-  if (!hasData) {
+  if (!aggregatedMetrics) {
     return (
       <FileUploadArea
         onFileUpload={handleFileUpload}
@@ -51,26 +35,37 @@ const ViewRouter: React.FC = () => {
     );
   }
 
-  if (isLoading || !aggregatedMetrics) {
-    return <LoadingState message="Processing metrics..." />;
-  }
-
   return (
-    <ViewErrorBoundary
-      resetKeys={[currentView, selectedUser?.id, selectedUser?.login, aggregatedMetrics]}
-      onGoToOverview={() => navigateTo(VIEW_MODES.OVERVIEW)}
-    >
-      <UserDetailsRoute />
-      {currentView !== VIEW_MODES.USER_DETAILS && (
-        <StandardRouteOutlet
-          view={currentView}
-          aggregatedMetrics={aggregatedMetrics}
-          enterpriseName={enterpriseName}
-          dataWarning={warning}
-          onUserSelect={handleUserClick}
-        />
+    <>
+      {status === 'detailsLost' && (
+        <div className="mb-4 print:hidden">
+          <Banner
+            variant="warning"
+            title="User details are unavailable"
+            description="The metrics worker stopped. Summary views still work. Upload your files or load the sample again to restore user details."
+            primaryAction={<Banner.PrimaryAction onClick={resetAppState}>Return to upload</Banner.PrimaryAction>}
+            secondaryAction={profileUnavailable
+              ? <Banner.SecondaryAction onClick={() => navigateTo(VIEW_MODES.USERS)}>Back to Users</Banner.SecondaryAction>
+              : undefined}
+          />
+        </div>
       )}
-    </ViewErrorBoundary>
+      <ViewErrorBoundary
+        resetKeys={[currentView, selectedUser?.id, selectedUser?.login, aggregatedMetrics, profileUnavailable]}
+        onGoToOverview={() => navigateTo(VIEW_MODES.OVERVIEW)}
+      >
+        {status === 'ready' && <UserDetailsRoute />}
+        {currentView !== VIEW_MODES.USER_DETAILS && (
+          <StandardRouteOutlet
+            view={currentView}
+            aggregatedMetrics={aggregatedMetrics}
+            enterpriseName={enterpriseName}
+            dataWarning={warning}
+            onUserSelect={handleUserClick}
+          />
+        )}
+      </ViewErrorBoundary>
+    </>
   );
 };
 

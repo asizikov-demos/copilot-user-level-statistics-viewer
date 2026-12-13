@@ -20,6 +20,7 @@ interface MetricsWorkerOperations {
     onProgress?: (progress: MultiFileProgress) => void
   ) => Promise<ParseAndAggregateResult>;
   computeUserDetails: (userId: number) => Promise<UserDetailedMetrics | null>;
+  onCrash: (listener: () => void) => () => void;
   reset: () => void;
 }
 
@@ -46,6 +47,7 @@ export function MetricsWorkerProvider({ children }: { children: ReactNode }) {
       parseAndAggregate: (files, onProgress) =>
         getClient().parseAndAggregate(files, onProgress),
       computeUserDetails: (userId) => getClient().computeUserDetails(userId),
+      onCrash: (listener) => getClient().onCrash(listener),
       reset: () => getClient().reset(),
     };
   }
