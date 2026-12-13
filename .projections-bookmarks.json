@@ -1,0 +1,27 @@
+{
+  "format": "projections.bookmarks",
+  "version": 0,
+  "bookmarks": [
+    {
+      "id": "workspace-dependencies-pr-800",
+      "title": "#800 [deps] Weekly dependency update — 2026-11-16",
+      "projectionId": "workspace-dependencies",
+      "before": "c8388d7831e8b0359fd8a86ac8cf7699d1c6721e",
+      "after": "7206265c237f95419b77b86296c3ac5f3cbda1e5"
+    },
+    {
+      "id": "workspace-dependencies-pr-814",
+      "title": "#814 [deps] Weekly dependency update — 2026-11-23",
+      "projectionId": "workspace-dependencies",
+      "before": "f8c9162f040389291887bcf14bf8eddaff8be5c3",
+      "after": "c5da1092453405d38696afdaac78d2ebb81a9b80"
+    },
+    {
+      "id": "workspace-dependencies-pr-806",
+      "title": "#806 chore(deps): Bump next from 16.4.3 to 16.4.5 in the npm_and_yarn group across 1 directory",
+      "projectionId": "workspace-dependencies",
+      "before": "64ae3498c40a1e5384961ffe0605d924723f1a2d",
+      "after": "b78a77c969730c7d51d6c126af23dbbfe0c81e02"
+    }
+  ]
+}
