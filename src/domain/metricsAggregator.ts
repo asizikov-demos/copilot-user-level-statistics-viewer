@@ -320,14 +320,16 @@ export function finalizeMetricsAggregation(
     userSummaryAggregationAccumulator
   );
   const userDetailAccumulator = finalizeUserDetailAggregation(
-    userDetailAggregationAccumulator
+    userDetailAggregationAccumulator,
+    coreStatsAggregation.stats
   );
   const languageAggregation = finalizeLanguageAggregation(
     languageAggregationAccumulator
   );
   const modelAggregation = finalizeModelAggregation(modelAggregationAccumulator);
   const clientAggregation = finalizeClientAggregation(
-    clientAggregationAccumulator
+    clientAggregationAccumulator,
+    coreStatsAggregation.stats
   );
   const cliAggregation = finalizeCliAggregation(cliAggregationAccumulator);
   const customizationsAggregation = finalizeCustomizationsAggregation(
@@ -339,7 +341,8 @@ export function finalizeMetricsAggregation(
   const engagementAdoptionAggregation =
     finalizeEngagementAdoptionAggregation(
       engagementAdoptionAggregationAccumulator,
-      cliUsage
+      cliUsage,
+      coreStatsAggregation.stats
     );
   const impactAggregation = finalizeImpactAggregation(
     impactAggregationAccumulator

@@ -1,3 +1,5 @@
+import type { ReportWindow } from './metrics';
+
 export type ClientTelemetryStatus = 'missing' | 'received' | 'unreported';
 export type ComponentRequirementStatus = 'unmet' | 'unknown' | 'met';
 
@@ -45,9 +47,7 @@ export interface ReportingQualityUser {
   lastIssueDay: string;
 }
 
-export interface ReportingQualityMetrics {
-  reportStartDay: string;
-  reportEndDay: string;
+export interface ReportingQualityMetrics extends ReportWindow {
   summary: ReportingQualityCounts;
   daily: Array<ReportingQualityCounts & { day: string }>;
   components: ReportingQualityComponent[];

@@ -1,4 +1,4 @@
-import { CopilotMetrics, MetricsStats } from '../../types/metrics';
+import type { CopilotMetrics, MetricsStats, ReportWindow } from '../../types/metrics';
 import { resolveCopilotCloudAgentUsage } from '../copilotCloudAgentUsage';
 
 export interface UserUsageStats {
@@ -14,13 +14,11 @@ export interface UserUsageStats {
   modelEngagements: Map<string, number>;
 }
 
-export interface StatsAccumulator {
+export interface StatsAccumulator extends ReportWindow {
   userUsageMap: UserUsageStats['userUsageMap'];
   languageEngagements: Map<string, number>;
   ideUsers: Map<string, Set<number>>;
   modelEngagements: Map<string, number>;
-  reportStartDay: string;
-  reportEndDay: string;
   enterpriseId: string | null;
 }
 
@@ -34,6 +32,14 @@ export function createStatsAccumulator(): StatsAccumulator {
     reportEndDay: '',
     enterpriseId: null,
   };
+}
+
+export function accumulateReportWindow(accumulator: ReportWindow, metric: CopilotMetrics): void {
+  for (const day of [metric.report_start_day, metric.report_end_day, metric.day]) {
+    if (!day) continue;
+    if (!accumulator.reportStartDay || day < accumulator.reportStartDay) accumulator.reportStartDay = day;
+    if (!accumulator.reportEndDay || day > accumulator.reportEndDay) accumulator.reportEndDay = day;
+  }
 }
 
 export function accumulateUserUsage(
@@ -186,10 +192,8 @@ export function calculateStatsFromMetrics(
   const accumulator = createStatsAccumulator();
   const filterLanguage = options?.filterLanguage;
 
-  accumulator.reportStartDay = metrics[0].report_start_day;
-  accumulator.reportEndDay = metrics[0].report_end_day;
-
   for (const metric of metrics) {
+    accumulateReportWindow(accumulator, metric);
     accumulateEnterpriseId(accumulator, metric.enterprise_id);
     accumulateUserUsage(
       accumulator,

@@ -23,19 +23,12 @@ export default function UserPullRequestsChart({ data, reportStartDay, reportEndD
   const { colorScheme } = useTheme();
 
   const { chartData, options } = useMemo(() => {
-    let startDay = reportStartDay;
-    let endDay = reportEndDay;
-    for (const { date } of data) {
-      if (!startDay || date < startDay) startDay = date;
-      if (!endDay || date > endDay) endDay = date;
-    }
-
     // Unreported days stay null so they render as gaps, not confirmed zero activity.
     const value = (key: keyof PullRequestCounts) => (entry: DailyPullRequestCounts | undefined) => entry?.[key] ?? null;
     return createDailyReportRangeChartConfig({
       data,
-      reportStartDay: startDay,
-      reportEndDay: endDay,
+      reportStartDay,
+      reportEndDay,
       type: 'bar',
       series: [
         { color: chartColors.blue.solid, label: 'Created', getValue: value('created') },

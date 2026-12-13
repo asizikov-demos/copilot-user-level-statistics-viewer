@@ -222,15 +222,18 @@ export interface CopilotMetrics extends CliCustomizationFields {
   };
 }
 
-export interface MetricsStats {
+export interface ReportWindow {
+  reportStartDay: string;
+  reportEndDay: string;
+}
+
+export interface MetricsStats extends ReportWindow {
   uniqueUsers: number;
   chatUsers: number;
   agentUsers: number;
   cliUsers: number;
   codingAgentUsers: number;
   completionOnlyUsers: number;
-  reportStartDay: string;
-  reportEndDay: string;
   enterpriseId: string | null;
   totalRecords: number;
   topLanguage: { name: string; engagements: number };

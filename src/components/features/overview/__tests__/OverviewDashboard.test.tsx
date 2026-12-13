@@ -34,10 +34,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe('Overview two lenses', () => {
   it('preserves billing, uses uploaded-user reach for both lenses, and navigates to detailed views', () => {
+    const report = { report_start_day: '2026-11-01', report_end_day: '2026-11-02' };
     const metrics = aggregateMetrics([
-      makeMetric({ user_id: 1, day: '2026-11-01', report_start_day: '2026-11-01', report_end_day: '2026-11-02', ai_credits_used: 100 }),
-      makeMetric({ user_id: 2, day: '2026-11-02' }),
-      makeMetric({ user_id: 3, day: '2026-11-02' }),
+      makeMetric({ ...report, user_id: 1, day: '2026-11-01', ai_credits_used: 100 }),
+      makeMetric({ ...report, user_id: 2, day: '2026-11-02' }),
+      makeMetric({ ...report, user_id: 3, day: '2026-11-02' }),
     ]).aggregated;
     metrics.overview.clientReachData = [{ client: 'vscode', users: 2 }];
     metrics.adoption.featureAdoptionData = {

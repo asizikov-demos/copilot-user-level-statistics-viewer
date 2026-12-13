@@ -1,4 +1,4 @@
-import type { CopilotMetrics, UserDayData } from '../../types/metrics';
+import type { CopilotMetrics, ReportWindow, UserDayData } from '../../types/metrics';
 import type { ClientTelemetryStatus, ComponentRequirement, DayReportingQuality, ReportingQualityCounts, ReportingQualityMetrics, UserReportingQuality } from '../../types/reportingQuality';
 import { generateDateRange } from '../../utils/formatters';
 
@@ -67,8 +67,6 @@ interface UserAccumulator {
 }
 
 export interface ReportingQualityAccumulator {
-  reportStartDay: string;
-  reportEndDay: string;
   summary: CountsAccumulator;
   daily: Map<string, CountsAccumulator>;
   components: Map<string, { unmet: Set<number>; unknown: Set<number> }>;
@@ -87,8 +85,6 @@ function createCounts(): CountsAccumulator {
 
 export function createReportingQualityAccumulator(): ReportingQualityAccumulator {
   return {
-    reportStartDay: '',
-    reportEndDay: '',
     summary: createCounts(),
     daily: new Map(),
     components: new Map(),
@@ -100,11 +96,6 @@ export function accumulateReportingQuality(
   accumulator: ReportingQualityAccumulator,
   metric: CopilotMetrics,
 ): void {
-  for (const day of [metric.report_start_day, metric.report_end_day, metric.day]) {
-    if (!day) continue;
-    if (!accumulator.reportStartDay || day < accumulator.reportStartDay) accumulator.reportStartDay = day;
-    if (!accumulator.reportEndDay || day > accumulator.reportEndDay) accumulator.reportEndDay = day;
-  }
   let daily = accumulator.daily.get(metric.day);
   if (!daily) {
     daily = createCounts();
@@ -170,16 +161,15 @@ function lastDay(days: Set<string>): string | null {
   return Array.from(days).sort().at(-1) ?? null;
 }
 
-export function computeReportingQuality(accumulator: ReportingQualityAccumulator): ReportingQualityMetrics {
-  const dates = new Set([
-    ...generateDateRange(accumulator.reportStartDay, accumulator.reportEndDay),
-    ...accumulator.daily.keys(),
-  ]);
+export function computeReportingQuality(
+  accumulator: ReportingQualityAccumulator,
+  { reportStartDay, reportEndDay }: ReportWindow,
+): ReportingQualityMetrics {
   return {
-    reportStartDay: accumulator.reportStartDay,
-    reportEndDay: accumulator.reportEndDay,
+    reportStartDay,
+    reportEndDay,
     summary: finalizeCounts(accumulator.summary),
-    daily: Array.from(dates).sort().map(day => ({
+    daily: generateDateRange(reportStartDay, reportEndDay).map(day => ({
       day,
       ...finalizeCounts(accumulator.daily.get(day) ?? createCounts()),
     })),

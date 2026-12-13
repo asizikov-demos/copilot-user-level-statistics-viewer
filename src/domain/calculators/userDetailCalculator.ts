@@ -1,4 +1,4 @@
-import type { CopilotMetrics, DailyPullRequestCounts, UserDayData } from '../../types/metrics';
+import type { CopilotMetrics, DailyPullRequestCounts, ReportWindow, UserDayData } from '../../types/metrics';
 import type { UserDetailedMetrics } from '../../types/aggregatedMetrics';
 import { computeUserPresentationSummary } from './userPresentationCalculator';
 import { computeAgentActivity } from './agentActivityCalculator';
@@ -120,10 +120,8 @@ interface UserAccState {
   days: UserDayData[];
 }
 
-export interface UserDetailAccumulator {
+export interface UserDetailAccumulator extends ReportWindow {
   users: Map<number, UserAccState>;
-  reportStartDay: string;
-  reportEndDay: string;
 }
 
 export function createUserDetailAccumulator(): UserDetailAccumulator {

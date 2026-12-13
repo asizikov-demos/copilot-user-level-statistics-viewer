@@ -12,6 +12,8 @@ import {
   makeModelFeatureTotal,
 } from '../../__tests__/factories/metricTotals';
 import type { AggregatedMetrics } from '../../types/aggregatedMetrics';
+import { calculateStatsFromMetrics } from '../calculators/statsCalculator';
+import { computeSingleUserDetailedMetrics } from '../calculators/userDetailCalculator';
 import {
   aggregateMetrics,
   accumulateMetrics,
@@ -234,16 +236,45 @@ describe('metrics aggregation contract', () => {
     });
   });
 
-  it('takes report metadata from the first record for stats and user details', () => {
-    const populated = aggregateMetrics([
-      makeMetric({ report_start_day: '2024-02-01', report_end_day: '2024-02-29' }),
-      makeMetric({ report_start_day: '2024-03-01', report_end_day: '2024-03-31' }),
+  it('shares disjoint report bounds across users without inventing observations in the gap', () => {
+    const { aggregated, userDetailAccumulator } = aggregateMetrics([
+      makeMetric({
+        user_id: 1, day: '2026-06-05', report_start_day: '2026-06-05', report_end_day: '2026-06-06',
+        client_telemetry_present: true,
+      }),
+      makeMetric({
+        user_id: 2, day: '2026-06-02', report_start_day: '2026-06-01', report_end_day: '2026-06-02',
+        client_telemetry_present: false,
+      }),
     ]);
+    const window = { reportStartDay: '2026-06-01', reportEndDay: '2026-06-06' };
+    expect(aggregated.overview.stats).toMatchObject(window);
+    expect(aggregated.overview.workingPatterns).toMatchObject(window);
+    expect(aggregated.clients.reportingQuality).toMatchObject(window);
+    expect(aggregated.clients.reportingQuality.daily.map(day => day.missingTelemetryUsers))
+      .toEqual([null, 1, null, null, 0, null]);
+    expect(aggregated.overview.executiveSummary).toMatchObject({
+      observedStartDay: '2026-06-02', observedEndDay: '2026-06-05', reportedDays: 2,
+    });
+    for (const id of [1, 2]) {
+      const details = computeSingleUserDetailedMetrics(userDetailAccumulator, id)!;
+      expect(details).toMatchObject(window);
+      expect(details.days).toHaveLength(1);
+      expect(details.presentationSummary.clientActivity.dates).toHaveLength(6);
+    }
+  });
 
-    expect(populated.aggregated.overview.stats.reportStartDay).toBe('2024-02-01');
-    expect(populated.aggregated.overview.stats.reportEndDay).toBe('2024-02-29');
-    expect(populated.userDetailAccumulator.reportStartDay).toBe('2024-02-01');
-    expect(populated.userDetailAccumulator.reportEndDay).toBe('2024-02-29');
+  it('extends both ends to observations outside the declared window', () => {
+    const records = ['2026-06-04', '2026-06-01'].map(day => makeMetric({
+      day, report_start_day: '2026-06-02', report_end_day: '2026-06-03',
+    }));
+    const window = { reportStartDay: '2026-06-01', reportEndDay: '2026-06-04' };
+    const { aggregated, userDetailAccumulator } = aggregateMetrics(records);
+    expect(calculateStatsFromMetrics(records)).toMatchObject(window);
+    expect(aggregated.overview.stats).toMatchObject(window);
+    expect(aggregated.overview.workingPatterns).toMatchObject(window);
+    expect(aggregated.clients.reportingQuality).toMatchObject(window);
+    expect(userDetailAccumulator).toMatchObject(window);
   });
 
   it('assembles finalized family results without copying their values', () => {

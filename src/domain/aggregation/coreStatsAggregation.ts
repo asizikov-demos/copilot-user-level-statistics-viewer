@@ -2,6 +2,7 @@ import type { OverviewMetricsSlice } from '../../types/aggregatedMetrics';
 import type { CopilotMetrics } from '../../types/metrics';
 import {
   accumulateEnterpriseId,
+  accumulateReportWindow,
   accumulateUserUsage,
   computeStats,
   createStatsAccumulator,
@@ -34,12 +35,8 @@ export function accumulateCoreStatsAggregation(
   metric: CopilotMetrics,
   usedCopilotCloudAgent: boolean
 ): void {
-  if (accumulator.filteredMetricsCount === 0) {
-    accumulator.stats.reportStartDay = metric.report_start_day;
-    accumulator.stats.reportEndDay = metric.report_end_day;
-  }
-
   accumulator.filteredMetricsCount++;
+  accumulateReportWindow(accumulator.stats, metric);
   accumulateEnterpriseId(accumulator.stats, metric.enterprise_id);
   accumulateUserUsage(
     accumulator.stats,

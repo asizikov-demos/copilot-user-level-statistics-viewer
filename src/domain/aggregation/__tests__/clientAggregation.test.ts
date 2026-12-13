@@ -11,6 +11,8 @@ import {
   finalizeClientAggregation,
 } from '../clientAggregation';
 
+const reportWindow = { reportStartDay: '2024-01-01', reportEndDay: '2024-01-31' };
+
 function ideRow(
   ide: string,
   interactions: number,
@@ -79,7 +81,7 @@ describe('client aggregation', () => {
       })
     );
 
-    const result = finalizeClientAggregation(accumulator);
+    const result = finalizeClientAggregation(accumulator, reportWindow);
     expect(computeStats(statsAccumulator, 3).topIde).toEqual({
       name: 'vscode',
       entries: 3,
@@ -150,7 +152,7 @@ describe('client aggregation', () => {
       })
     );
 
-    expect(finalizeClientAggregation(accumulator).ideStats).toEqual([
+    expect(finalizeClientAggregation(accumulator, reportWindow).ideStats).toEqual([
       expect.objectContaining({ ide: 'copilot_app', totalEngagements: 5 }),
     ]);
     expect(computeStats(statsAccumulator, 1).topIde).toEqual({

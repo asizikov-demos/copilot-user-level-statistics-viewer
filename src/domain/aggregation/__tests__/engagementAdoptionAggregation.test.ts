@@ -29,7 +29,8 @@ function aggregateEngagement(records: EngagementRecord[]) {
   }
   return finalizeEngagementAdoptionAggregation(
     accumulator,
-    getCliUsageForDownstreamCalculations(cliAccumulator)
+    getCliUsageForDownstreamCalculations(cliAccumulator),
+    { reportStartDay: '2024-01-01', reportEndDay: '2024-01-31' }
   );
 }
 

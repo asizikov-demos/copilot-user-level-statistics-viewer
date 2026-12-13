@@ -12,11 +12,11 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 describe('UserPullRequestsChart', () => {
-  it('includes all reported days, including those outside the first report window, and leaves gaps for missing days', () => {
+  it('keeps missing days distinct from reported zeros across the dataset window', () => {
     renderToStaticMarkup(
       <UserPullRequestsChart
-        reportStartDay="2026-12-02"
-        reportEndDay="2026-12-04"
+        reportStartDay="2026-12-01"
+        reportEndDay="2026-12-05"
         data={[
           {
             date: '2026-12-01', created: 5, createdByCopilot: 1, merged: 4, mergedCreatedByCopilot: 1,

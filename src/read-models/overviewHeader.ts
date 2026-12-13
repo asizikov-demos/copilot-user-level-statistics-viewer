@@ -54,24 +54,13 @@ function averageOfActiveDays(days: OverviewWindowDay[]): number | null {
   return Math.round(total / activeDays.length);
 }
 
-function resolveWindowDates(input: OverviewHeaderInput): string[] {
-  const bounds: string[] = [];
-  if (input.reportStartDay) bounds.push(input.reportStartDay);
-  if (input.reportEndDay) bounds.push(input.reportEndDay);
-  for (const series of [input.engagementData, input.dailyAiCreditsData, input.dailyLocData]) {
-    for (const entry of series) bounds.push(entry.date);
-  }
-  if (bounds.length === 0) return [];
-  bounds.sort();
-  return generateDateRange(bounds[0], bounds[bounds.length - 1]);
-}
-
 export function buildOverviewHeaderModel(input: OverviewHeaderInput): OverviewHeaderModel {
+  const { reportStartDay, reportEndDay } = input;
   const activeUsersByDate = new Map(input.engagementData.map(entry => [entry.date, entry.activeUsers]));
   const creditsByDate = new Map(input.dailyAiCreditsData.map(entry => [entry.date, entry.aiCreditsUsed]));
   const locByDate = new Map(input.dailyLocData.map(entry => [entry.date, entry]));
 
-  const days: OverviewWindowDay[] = resolveWindowDates(input).map(date => {
+  const days: OverviewWindowDay[] = generateDateRange(reportStartDay, reportEndDay).map(date => {
     const weekday = parseUtcDate(date).getUTCDay();
     return {
       date,
@@ -117,8 +106,8 @@ export function buildOverviewHeaderModel(input: OverviewHeaderInput): OverviewHe
   return {
     uniqueUsers: input.uniqueUsers,
     enterpriseId: input.enterpriseId,
-    reportStartDay: days[0]?.date ?? input.reportStartDay,
-    reportEndDay: days[days.length - 1]?.date ?? input.reportEndDay,
+    reportStartDay,
+    reportEndDay,
     days,
     billingMonths,
     peakDay,

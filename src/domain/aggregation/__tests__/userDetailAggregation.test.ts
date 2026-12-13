@@ -8,7 +8,7 @@ import {
 } from '../userDetailAggregation';
 
 describe('user detail aggregation lifecycle', () => {
-  it('owns first-record metadata and passes the resolved cloud-agent signal', () => {
+  it('uses the supplied dataset window and passes the resolved cloud-agent signal', () => {
     const lifecycle = createUserDetailAggregationAccumulator();
     accumulateUserDetailAggregation(
       lifecycle,
@@ -32,12 +32,12 @@ describe('user detail aggregation lifecycle', () => {
     );
 
     const details = computeSingleUserDetailedMetrics(
-      finalizeUserDetailAggregation(lifecycle),
+      finalizeUserDetailAggregation(lifecycle, { reportStartDay: '2024-01-01', reportEndDay: '2024-03-31' }),
       7
     );
 
-    expect(details?.reportStartDay).toBe('2024-02-01');
-    expect(details?.reportEndDay).toBe('2024-02-29');
+    expect(details?.reportStartDay).toBe('2024-01-01');
+    expect(details?.reportEndDay).toBe('2024-03-31');
     expect(details?.days.map(day => day.used_copilot_coding_agent)).toEqual([
       true,
       false,
@@ -61,7 +61,7 @@ describe('user detail aggregation lifecycle', () => {
     }
 
     const details = computeSingleUserDetailedMetrics(
-      finalizeUserDetailAggregation(lifecycle),
+      finalizeUserDetailAggregation(lifecycle, { reportStartDay: '2024-02-01', reportEndDay: '2024-02-04' }),
       7
     );
 

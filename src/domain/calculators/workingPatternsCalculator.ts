@@ -1,4 +1,4 @@
-import type { CopilotMetrics } from '../../types/metrics';
+import type { CopilotMetrics, ReportWindow } from '../../types/metrics';
 import {
   captureWorkingPatternSources,
   hasPositiveClientTotals,
@@ -25,9 +25,7 @@ export interface WorkingPatternsCoverage {
   vscodeAgentsReportedRecords: number;
 }
 
-export interface WorkingPatternsSummary {
-  reportStartDay: string;
-  reportEndDay: string;
+export interface WorkingPatternsSummary extends ReportWindow {
   recordCount: number;
   totalUsers: number;
   assistanceUsers: number;
@@ -40,8 +38,6 @@ export interface WorkingPatternsSummary {
 }
 
 export interface WorkingPatternsAccumulator {
-  reportStartDay: string;
-  reportEndDay: string;
   recordCount: number;
   users: Map<number, {
     assistance: boolean;
@@ -53,8 +49,6 @@ export interface WorkingPatternsAccumulator {
 
 export function createWorkingPatternsAccumulator(): WorkingPatternsAccumulator {
   return {
-    reportStartDay: '',
-    reportEndDay: '',
     recordCount: 0,
     users: new Map(),
     coverage: {
@@ -72,10 +66,6 @@ export function accumulateWorkingPatterns(
   metric: CopilotMetrics,
   usedCopilotCloudAgent: boolean,
 ): void {
-  const start = metric.report_start_day < metric.day ? metric.report_start_day : metric.day;
-  const end = metric.report_end_day > metric.day ? metric.report_end_day : metric.day;
-  if (!accumulator.reportStartDay || start < accumulator.reportStartDay) accumulator.reportStartDay = start;
-  if (!accumulator.reportEndDay || end > accumulator.reportEndDay) accumulator.reportEndDay = end;
   accumulator.recordCount++;
   let user = accumulator.users.get(metric.user_id);
   if (!user) {
@@ -131,13 +121,16 @@ export function accumulateWorkingPatterns(
   }
 }
 
-export function computeWorkingPatterns(accumulator: WorkingPatternsAccumulator): WorkingPatternsSummary {
+export function computeWorkingPatterns(
+  accumulator: WorkingPatternsAccumulator,
+  { reportStartDay, reportEndDay }: ReportWindow,
+): WorkingPatternsSummary {
   const delegatedReported = accumulator.coverage.cloudAgentReportedRecords > 0
     || accumulator.coverage.codeReviewReportedRecords > 0
     || accumulator.coverage.clientTrafficReportedRecords > 0;
   const result: WorkingPatternsSummary = {
-    reportStartDay: accumulator.reportStartDay,
-    reportEndDay: accumulator.reportEndDay,
+    reportStartDay,
+    reportEndDay,
     recordCount: accumulator.recordCount,
     totalUsers: accumulator.users.size,
     assistanceUsers: 0,

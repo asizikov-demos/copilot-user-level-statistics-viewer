@@ -1,5 +1,5 @@
 import type { ClientsMetricsSlice } from '../../types/aggregatedMetrics';
-import type { CopilotMetrics } from '../../types/metrics';
+import type { CopilotMetrics, ReportWindow } from '../../types/metrics';
 import {
   accumulateReportingQuality,
   computeReportingQuality,
@@ -90,10 +90,11 @@ export function accumulateClientAggregation(
 }
 
 export function finalizeClientAggregation(
-  accumulator: ClientAggregationAccumulator
+  accumulator: ClientAggregationAccumulator,
+  reportWindow: ReportWindow
 ): ClientAggregationResult {
   return {
-    reportingQuality: computeReportingQuality(accumulator.reportingQuality),
+    reportingQuality: computeReportingQuality(accumulator.reportingQuality, reportWindow),
     traffic: computeClientTraffic(accumulator.traffic),
     telemetryWarnings: computeClientTelemetryWarnings(accumulator.telemetry),
     ...computeIDEStatsData(accumulator.ideStats),
