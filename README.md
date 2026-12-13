@@ -98,6 +98,8 @@ The application expects GitHub Copilot user-level metrics NDJSON files as provid
 
 If some records are invalid, the viewer keeps the valid records and shows counts and up to three examples in the upload warning and Leadership Brief. Use the file name, line number and reason to correct the export and upload it again. Blank lines count toward line numbers but are not records.
 
+Upload reports for one enterprise at a time. Every parsed record must have the same nonblank `enterprise_id`. Report dates can overlap or have gaps. The viewer counts identical records for the same `user_id` and `day` once, keeping the full report span. If the records disagree, including on adoption phase or version, it excludes **all** copies of that user-day. The upload warning shows how many records were ignored or excluded. If none remain, upload a consistent set of reports to retry.
+
 AI Adoption Phases groups each user's activity under their latest reported `ai_adoption_phase`. Reports spanning the [v1 to v2 transition](https://blog.github.com/changelog/2026-12-11-two-fixes-to-copilot-usage-reporting-ga/#coming-in-january) show separate cohorts by version. GitHub changed the criteria for phases 2 and 3, so a shift in counts does not necessarily mean usage changed.
 
 ### Demo sample

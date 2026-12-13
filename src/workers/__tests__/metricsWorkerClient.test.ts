@@ -46,10 +46,11 @@ function parseResult(id: string): Extract<WorkerResponse, { type: 'parseAndAggre
     enterpriseName: 'acme',
     recordCount: 1,
     diagnostics: {
-      acceptedCount: 1, rejectedCount: 1,
+      acceptedCount: 4, rejectedCount: 1,
       examples: [{ fileIndex: 1, fileName: 'metrics.ndjson', lineNumber: 3, code: 'invalid_json' }],
     },
     errors: [],
+    integrity: { duplicateRecords: 1, conflictingRecords: 2, conflictingUserDays: 1 },
   };
 }
 
@@ -91,10 +92,11 @@ describe('MetricsWorkerClient', () => {
       enterpriseName: 'acme',
       recordCount: 1,
       diagnostics: {
-        acceptedCount: 1, rejectedCount: 1,
+        acceptedCount: 4, rejectedCount: 1,
         examples: [{ fileIndex: 1, fileName: 'metrics.ndjson', lineNumber: 3, code: 'invalid_json' }],
       },
       errors: [],
+      integrity: { duplicateRecords: 1, conflictingRecords: 2, conflictingUserDays: 1 },
     });
   });
 

@@ -1,25 +1,20 @@
 import { CopilotMetrics } from '../types/metrics';
 import type { ImportDiagnostics, MetricRejectionCode } from '../types/importDiagnostics';
 import { StringPool } from '../utils/stringPool';
-import { consumeParsedMetricsFromLines } from '../domain/metricsParser';
-import { flushNdjsonRemainder, splitNdjsonChunk, type NdjsonLine } from '../utils/ndjsonParser';
+import { consumeParsedMetricsFromLines, parseMetricsLine } from '../domain/metricsParser';
+import { flushNdjsonRemainder, splitNdjsonChunk } from '../utils/ndjsonParser';
 
 const MAX_REJECTION_EXAMPLES = 3;
 
-async function processFileStream(
-  file: File,
-  onMetric: (metric: CopilotMetrics) => void,
-  pool: StringPool,
-  onChunkProcessed?: () => void,
-  onRejected?: (code: MetricRejectionCode, lineNumber?: number) => void
-): Promise<void> {
+// Only fixed, input-free import messages may cross the worker error boundary.
+export class MetricsImportError extends Error {}
+
+async function* readFileChunks(file: File) {
   const stream = file.stream();
   const reader = stream.getReader();
   const decoder = new TextDecoder('utf-8');
   let remainder = '';
   let nextLineNumber = 1;
-  const consume = (lines: NdjsonLine[]) =>
-    consumeParsedMetricsFromLines(lines, onMetric, pool, onRejected);
 
   try {
     while (true) {
@@ -30,17 +25,29 @@ async function processFileStream(
       remainder = chunkResult.remainder;
       nextLineNumber = chunkResult.nextLineNumber;
 
-      consume(chunkResult.lines);
-      onChunkProcessed?.();
+      yield { lines: chunkResult.lines, final: false };
     }
 
     // Flush the decoder to handle any remaining multi-byte UTF-8 sequences
-    const finalChunkResult = splitNdjsonChunk(decoder.decode(), remainder, nextLineNumber);
-    const flushed = consume(finalChunkResult.lines)
-      + consume(flushNdjsonRemainder(finalChunkResult.remainder, finalChunkResult.nextLineNumber));
-    if (flushed > 0) onChunkProcessed?.();
+    const { lines, remainder: tail, nextLineNumber: lineNumber } =
+      splitNdjsonChunk(decoder.decode(), remainder, nextLineNumber);
+    lines.push(...flushNdjsonRemainder(tail, lineNumber));
+    if (lines.length) yield { lines, final: true };
   } finally {
     reader.releaseLock();
+  }
+}
+
+async function processFileStream(
+  file: File,
+  onMetric: (metric: CopilotMetrics) => void,
+  pool: StringPool,
+  onChunkProcessed?: () => void,
+  onRejected?: (code: MetricRejectionCode, lineNumber?: number) => void
+): Promise<void> {
+  for await (const { lines, final } of readFileChunks(file)) {
+    const count = consumeParsedMetricsFromLines(lines, onMetric, pool, onRejected);
+    if (!final || count > 0) onChunkProcessed?.();
   }
 }
 
@@ -87,7 +94,7 @@ class MetricConsumerError extends Error {
 
 export async function consumeMultipleMetricsStreams(
   files: File[],
-  onMetric: (metric: CopilotMetrics) => void,
+  onMetric: (metric: CopilotMetrics, fileIndex: number) => void,
   onProgress?: (progress: MultiFileProgress) => void
 ): Promise<{ recordCount: number; errors: MultiFileResult['errors']; diagnostics: ImportDiagnostics }> {
   const errors: MultiFileResult['errors'] = [];
@@ -103,7 +110,7 @@ export async function consumeMultipleMetricsStreams(
           file,
           metric => {
             try {
-              onMetric(metric);
+              onMetric(metric, fileIndex);
             } catch (error) {
               // Consumer failures are fatal, not recoverable file read errors.
               throw new MetricConsumerError(error);
@@ -138,4 +145,32 @@ export async function consumeMultipleMetricsStreams(
   }
 
   return { recordCount: diagnostics.acceptedCount, errors, diagnostics };
+}
+
+// Replay only the parsed prefix of each immutable File, including partial reads.
+// Unlike the initial scan, a short read here would invalidate the integrity index.
+export async function replayMetricsStreams(
+  files: File[],
+  counts: readonly number[],
+  onMetric: (metric: CopilotMetrics, line: string) => void | Promise<void>
+): Promise<void> {
+  const pool = new StringPool();
+  try {
+    for (const [index, file] of files.entries()) {
+      let remaining = counts[index];
+      if (!remaining) continue;
+      chunks: for await (const { lines } of readFileChunks(file)) {
+        for (const { line } of lines) {
+          const metric = parseMetricsLine(line, pool);
+          if (!metric) continue;
+          const pending = onMetric(metric, line);
+          if (pending) await pending;
+          if (--remaining === 0) break chunks;
+        }
+      }
+      if (remaining) throw new MetricsImportError('Could not reread all metrics. Select the files again.');
+    }
+  } finally {
+    pool.clear();
+  }
 }

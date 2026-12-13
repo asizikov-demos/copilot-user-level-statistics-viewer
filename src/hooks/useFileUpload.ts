@@ -28,7 +28,7 @@ function formatRejectedRecords({ acceptedCount, rejectedCount, examples }: Impor
   });
   const more = rejectedCount - examples.length;
   const suffix = more > 0 ? ` (+${more} more)` : '';
-  return `Records accepted: ${acceptedCount}. Invalid records skipped: ${rejectedCount}. ${details.join(' • ')}${suffix}.`;
+  return `Records parsed successfully: ${acceptedCount}. Invalid records skipped: ${rejectedCount}. ${details.join(' • ')}${suffix}.`;
 }
 
 interface UseFileUploadReturn {
@@ -62,7 +62,7 @@ export function useFileUpload(): UseFileUploadReturn {
         setUploadProgress(progress);
       }
     });
-    const { result, enterpriseName, recordCount, errors, diagnostics } = response;
+    const { result, enterpriseName, recordCount, errors, diagnostics, integrity } = response;
     if (requestIdRef.current !== requestId) return;
     const warnings: string[] = [];
     if (diagnostics.rejectedCount > 0) {
@@ -84,6 +84,17 @@ export function useFileUpload(): UseFileUploadReturn {
         ? `No valid metrics found. ${warnings.join(' ')} Check the files and upload again.`
         : 'No metrics found in the uploaded files');
     }
+    if (integrity.duplicateRecords) {
+      const count = integrity.duplicateRecords;
+      warnings.push(`Ignored ${count} duplicate record${count === 1 ? '' : 's'}.`);
+    }
+    if (integrity.conflictingUserDays) {
+      const { conflictingRecords, conflictingUserDays } = integrity;
+      warnings.push(`Excluded ${conflictingRecords} records for ${conflictingUserDays} conflicting user-day${conflictingUserDays === 1 ? '' : 's'}.`);
+    }
+    if (diagnostics.acceptedCount !== recordCount) {
+      warnings.push(`User-days included: ${recordCount}.`);
+    }
     setWarning(warnings.join(' ') || null);
     setError(null);
     setEnterpriseName(enterpriseName);
@@ -103,6 +114,7 @@ export function useFileUpload(): UseFileUploadReturn {
     if (!fileList || fileList.length === 0) return;
 
     const files = Array.from(fileList);
+    event.target.value = '';
     
     for (const file of files) {
       const lowerName = file.name.toLowerCase();

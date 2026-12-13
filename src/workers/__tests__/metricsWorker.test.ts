@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createChunkedFile, createFailingFile } from '../../__tests__/factories/files';
 import { makeMetric } from '../../__tests__/factories/metrics';
+import { makeFeatureTotal, makeIdeTotal } from '../../__tests__/factories/metricTotals';
 import { selectOverviewReadModel } from '../../read-models/overview';
 import { selectUserDetailsHeaderReadModel } from '../../read-models/userDetails';
 import type { WorkerRequest, WorkerResponse } from '../types';
@@ -56,6 +57,208 @@ describe('metricsWorker protocol', () => {
   });
 
   describe('parseAndAggregate', () => {
+    it.each([false, true])('counts duplicates once across chunks and files and unions their bounds (reverse: %s)', async reverse => {
+      const { send, find, responses } = await loadWorker();
+      const metric = makeMetric({
+        report_start_day: '2024-01-14', report_end_day: '2024-01-15',
+        user_initiated_interaction_count: 2, ai_credits_used: 1.5,
+        totals_by_ide: [makeIdeTotal('vscode', 2)],
+        pull_requests: { total_created: 1, total_merged: 0 },
+      });
+      const copy = JSON.stringify({
+        ...Object.fromEntries(Object.entries(metric).reverse()),
+        pull_requests: { total_merged: 0, total_created: 1 },
+        enterprise_id: ' test-enterprise ',
+        report_start_day: '2024-01-15', report_end_day: '2024-01-16',
+      });
+      const files = [
+        metricFile('within.ndjson', metric, metric),
+        createChunkedFile([`invalid\n${copy.slice(0, 13)}`, copy.slice(13)], 'across.ndjson'),
+      ];
+      await send({ type: 'parseAndAggregate', id: 'duplicates', files: reverse ? files.reverse() : files });
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 1, errors: [],
+        diagnostics: {
+          acceptedCount: 3, rejectedCount: 1,
+          examples: [{ fileName: 'across.ndjson', lineNumber: 1, code: 'invalid_json' }],
+        },
+        integrity: { duplicateRecords: 2, conflictingRecords: 0, conflictingUserDays: 0 },
+        result: {
+          overview: { stats: {
+            totalRecords: 1, enterpriseId: 'test-enterprise',
+            reportStartDay: '2024-01-14', reportEndDay: '2024-01-16',
+          } },
+          users: { userSummaries: [{ total_user_initiated_interactions: 2, total_ai_credits_used: 1.5 }] },
+          ai: { creditsSummary: { totalAiCreditsUsed: 1.5 }, dailyAiCreditsData: [{ aiCreditsUsed: 1.5 }] },
+          clients: { traffic: { summary: { recordCount: 1 } } },
+        },
+      });
+      expect(responses.filter(message => message.type === 'parseProgress').at(-1)?.progress.recordsProcessed).toBe(3);
+      await send({ type: 'computeUserDetails', id: 'details', userId: 1 });
+      expect(find('userDetailsResult')?.result).toMatchObject({
+        total_ai_credits_used: 1.5,
+        days: [{ day: metric.day, user_initiated_interaction_count: 2 }],
+        presentationSummary: { clientActivity: { interactions: [{ client: 'vscode', values: [0, 2, 0] }] } },
+      });
+    });
+
+    it('keeps first-seen labels and order when an earlier record is uploaded again', async () => {
+      const { send, find } = await loadWorker();
+      const first = { user_login: 'initial_acme' };
+      await send({
+        type: 'parseAndAggregate', id: 'order',
+        files: [metricFile('first.ndjson', first,
+          { user_id: 2, user_login: 'other_example' },
+          { day: '2024-01-16', user_login: 'renamed_acme' },
+        ), metricFile('again.ndjson', first)],
+      });
+      const upload = find('parseAndAggregateResult')!;
+      expect(upload).toMatchObject({ enterpriseName: 'acme', recordCount: 3, integrity: { duplicateRecords: 1 } });
+      expect(upload.result.users.userSummaries.find(user => user.user_id === 1)?.user_login).toBe('initial_acme');
+    });
+
+    it('includes distinct user-days from overlapping reports and a partially readable file', async () => {
+      const { send, find } = await loadWorker();
+      const partial = new File([], 'partial.ndjson');
+      vi.spyOn(partial, 'stream').mockImplementation(() => {
+        let sent = false;
+        return new ReadableStream<Uint8Array<ArrayBuffer>>({
+          pull(controller) {
+            if (sent) return controller.error(new Error('read failed'));
+            sent = true;
+            controller.enqueue(new TextEncoder().encode(`${JSON.stringify(makeMetric())}\n`));
+          },
+        }, { highWaterMark: 0 });
+      });
+      await send({
+        type: 'parseAndAggregate', id: 'partial-overlap',
+        files: [partial, metricFile('overlap.ndjson',
+          { day: '2024-01-16', report_start_day: '2024-01-15' }, { user_id: 2 })],
+      });
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 3, errors: [{ fileName: 'partial.ndjson', error: 'read failed' }],
+        integrity: { duplicateRecords: 0, conflictingUserDays: 0 },
+        result: { overview: { stats: { totalRecords: 3, uniqueUsers: 2 } } },
+      });
+    });
+
+    it.each([false, true])('excludes every copy of conflicting user-days, not other days or users (reverse: %s)', async reverse => {
+      const { send, find, responses } = await loadWorker();
+      const first = { user_initiated_interaction_count: 2, ai_credits_used: 9 };
+      const phase = { phase_number: 2, phase: 'Agent', version: 'v1' };
+      const files = [
+        metricFile('one.ndjson',
+          first, first,
+          { user_id: 2, ai_adoption_phase: phase },
+          { user_id: 3, pull_requests: {} },
+          { user_id: 4, totals_by_ide: [makeIdeTotal('vscode', 1)] },
+          { day: '2024-01-16', user_initiated_interaction_count: 3, ai_credits_used: 4 },
+        ),
+        metricFile('two.ndjson',
+          { ...first, user_initiated_interaction_count: 5 },
+          { user_id: 2, ai_adoption_phase: { ...phase, version: 'v2' } },
+          { user_id: 3, pull_requests: { total_created: 0 } },
+          { user_id: 4, totals_by_ide: [makeIdeTotal('vscode', 2)] },
+          { user_id: 5, ai_adoption_phase: phase },
+        ),
+      ];
+      await send({ type: 'parseAndAggregate', id: 'overlap', files: reverse ? files.reverse() : files });
+      const upload = find('parseAndAggregateResult')!;
+      expect(upload).toMatchObject({
+        recordCount: 2, errors: [],
+        integrity: { duplicateRecords: 0, conflictingRecords: 9, conflictingUserDays: 4 },
+        result: {
+          overview: { stats: { totalRecords: 2, uniqueUsers: 2 } },
+          ai: { creditsSummary: { totalAiCreditsUsed: 4 }, aiAdoptionPhaseVersions: ['v1'] },
+        },
+      });
+      expect(upload.result.users.userSummaries.find(user => user.user_id === 1)).toMatchObject({
+        days_active: 1, total_user_initiated_interactions: 3,
+      });
+      await send({ type: 'computeUserDetails', id: 'remaining', userId: 1 });
+      expect(find('userDetailsResult')?.result?.days).toMatchObject([{ day: '2024-01-16', user_initiated_interaction_count: 3 }]);
+      await send({ type: 'computeUserDetails', id: 'excluded', userId: 2 });
+      expect(responses.at(-1)).toMatchObject({ type: 'userDetailsResult', result: null });
+    });
+
+    it.each(['another-enterprise', '   ', undefined])('rejects invalid enterprise identity (%s) despite earlier records and read warnings', async enterprise_id => {
+      const { send, find, responses } = await loadWorker();
+      const files = [
+        metricFile('good.ndjson', { user_id: 1 }),
+        createFailingFile('unreadable.ndjson', new Error('read failure')),
+        metricFile('invalid.ndjson', { user_id: 2, user_login: 'private_login', enterprise_id }),
+      ];
+      for (const order of [files, [...files].reverse()]) {
+        responses.length = 0;
+        await send({ type: 'parseAndAggregate', id: 'identity', files: order });
+        expect(find('parseAndAggregateResult')).toBeUndefined();
+        expect(find('error')?.error).toContain('enterprise_id');
+        expect(find('error')?.error).not.toMatch(/private_login|another-enterprise|test-enterprise/);
+        await send({ type: 'computeUserDetails', id: 'details', userId: 1 });
+        expect(responses.at(-1)).toMatchObject({ type: 'error', id: 'details' });
+      }
+    });
+
+    it('clears cached details on a conflict-only upload and starts fresh on the next upload', async () => {
+      const { send, responses } = await loadWorker();
+      const clean = metricFile('clean.ndjson', { ai_credits_used: 1 });
+      await send({ type: 'parseAndAggregate', id: 'initial', files: [clean] });
+      await send({ type: 'computeUserDetails', id: 'cached', userId: 1 });
+      await send({
+        type: 'parseAndAggregate', id: 'conflict',
+        files: [metricFile('conflict.ndjson', { ai_credits_used: 1 }, { ai_credits_used: 2 })],
+      });
+
+      expect(responses.at(-1)).toMatchObject({ type: 'error', error: expect.stringContaining('conflicting') });
+      await send({ type: 'computeUserDetails', id: 'unavailable', userId: 1 });
+      expect(responses.at(-1)).toMatchObject({ type: 'error', id: 'unavailable' });
+      await send({ type: 'parseAndAggregate', id: 'retry', files: [clean] });
+      expect(responses.at(-1)).toMatchObject({
+        type: 'parseAndAggregateResult', recordCount: 1,
+        integrity: { duplicateRecords: 0, conflictingRecords: 0, conflictingUserDays: 0 },
+      });
+    });
+
+    it('detects differing App IDE counts before derived feature totals mask the conflict', async () => {
+      const { send, find } = await loadWorker();
+      const app = (count: number) => ({
+        totals_by_ide: [makeIdeTotal('copilot_app', count)],
+        totals_by_feature: [makeFeatureTotal('copilot_app', 5)],
+      });
+      await send({
+        type: 'parseAndAggregate', id: 'app-counts',
+        files: [metricFile('app.ndjson', app(2), app(7), { user_id: 2 })],
+      });
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 1,
+        integrity: { conflictingRecords: 2, conflictingUserDays: 1, duplicateRecords: 0 },
+        result: { users: { userSummaries: [{ user_id: 2 }] } },
+      });
+    });
+
+    it('fails closed when the replay cannot recover the indexed records', async () => {
+      const { send, find } = await loadWorker();
+      const file = new File([], 'short.ndjson');
+      vi.spyOn(file, 'stream')
+        .mockReturnValueOnce(metricFile('first', {}, { user_id: 2 }).stream())
+        .mockReturnValueOnce(metricFile('second', {}).stream());
+      await send({ type: 'parseAndAggregate', id: 'short', files: [file] });
+      expect(find('error')?.error).toContain('reread');
+      expect(find('parseAndAggregateResult')).toBeUndefined();
+      await send({ type: 'computeUserDetails', id: 'details', userId: 1 });
+      expect(find('userDetailsResult')).toBeUndefined();
+    });
+
+    it('does not restore an in-flight upload after its replacement fails', async () => {
+      const { send, find, responses } = await loadWorker();
+      const previous = send({ type: 'parseAndAggregate', id: 'old', files: [metricFile('old.ndjson', {})] });
+      await send({ type: 'parseAndAggregate', id: 'replacement', files: [metricFile('new.ndjson', { enterprise_id: '' })] });
+      await previous;
+      expect(find('parseAndAggregateResult')).toBeUndefined();
+      await send({ type: 'computeUserDetails', id: 'after', userId: 1 });
+      expect(responses.at(-1)).toMatchObject({ type: 'error', id: 'after' });
+    });
+
     it.each([
       ['2026-06-01', '2026-06-02'],
       ['2026-06-02', '2026-06-01'],
