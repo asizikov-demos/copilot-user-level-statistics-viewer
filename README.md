@@ -91,6 +91,13 @@ latency rose from 1.27 to 1.44 ms across 36 requests per revision.
 All response digests matched. Host load affected even unchanged scan times
 in separate batches, so treat the timing differences as indicative only.
 
+### Dependency projections
+
+The **Projections** workflow uploads a `projections` artifact and writes a job
+summary for pull requests and pushes to `main`. Follow the
+`projections compare --ci` command in the summary to compare a pull request's
+merge commit with its base once both artifacts are available.
+
 ### Actions workflow lockfile
 
 `.github/workflows/actions.lock` pins the direct and transitive action dependencies
