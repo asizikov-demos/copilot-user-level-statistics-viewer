@@ -1,5 +1,6 @@
 import type { AIAdoptionPhase, CopilotMetrics } from '../../types/metrics';
 import { classifyModelRequest } from '../modelConfig';
+import { phaseKey, phaseVersion } from '../aiAdoptionPhases';
 
 export interface AiAdoptionPhaseTopEntry {
   name: string;
@@ -50,6 +51,7 @@ interface PhaseAccumulatorEntry {
 
 export interface AiAdoptionPhaseAccumulator {
   users: Map<number, UserPhaseAccumulatorEntry>;
+  versions: Set<string>;
 }
 
 const MISSING_PHASE: AIAdoptionPhase = {
@@ -61,6 +63,7 @@ const MISSING_PHASE: AIAdoptionPhase = {
 export function createAiAdoptionPhaseAccumulator(): AiAdoptionPhaseAccumulator {
   return {
     users: new Map(),
+    versions: new Set(),
   };
 }
 
@@ -119,6 +122,7 @@ export function accumulateAiAdoptionPhase(
   entry.activeDays.add(metric.day);
 
   if (metric.ai_adoption_phase) {
+    accumulator.versions.add(phaseVersion(metric.ai_adoption_phase.version));
     if (!entry.latestPhaseDay || metric.day >= entry.latestPhaseDay) {
       entry.phase = { ...metric.ai_adoption_phase };
       entry.latestPhaseDay = metric.day;
@@ -165,11 +169,12 @@ export function addUserDimensionsToPhase(
 }
 
 function getOrCreatePhaseEntry(
-  phases: Map<number, PhaseAccumulatorEntry>,
+  phases: Map<string, PhaseAccumulatorEntry>,
   phase: AIAdoptionPhase
 ): PhaseAccumulatorEntry {
-  if (!phases.has(phase.phase_number)) {
-    phases.set(phase.phase_number, {
+  const key = phaseKey(phase);
+  if (!phases.has(key)) {
+    phases.set(key, {
       phase,
       userCount: 0,
       totalUserInitiatedInteractions: 0,
@@ -183,7 +188,7 @@ function getOrCreatePhaseEntry(
     });
   }
 
-  return phases.get(phase.phase_number)!;
+  return phases.get(key)!;
 }
 
 export function computeTopEntries(dimensions: DimensionUsageTotals): AiAdoptionPhaseTopEntry[] {
@@ -197,14 +202,10 @@ export function computeTopEntries(dimensions: DimensionUsageTotals): AiAdoptionP
     .slice(0, 3);
 }
 
-function getPhaseSortValue(phaseNumber: number): number {
-  return phaseNumber < 0 ? Number.MAX_SAFE_INTEGER : phaseNumber;
-}
-
 export function computeAiAdoptionPhaseData(
   accumulator: AiAdoptionPhaseAccumulator
 ): AiAdoptionPhaseData[] {
-  const phases = new Map<number, PhaseAccumulatorEntry>();
+  const phases = new Map<string, PhaseAccumulatorEntry>();
 
   for (const userEntry of accumulator.users.values()) {
     const phase = userEntry.phase ?? MISSING_PHASE;
@@ -235,5 +236,8 @@ export function computeAiAdoptionPhaseData(
       topClients: computeTopEntries(phaseEntry.clients),
       topLanguages: computeTopEntries(phaseEntry.languages),
     }))
-    .sort((a, b) => getPhaseSortValue(a.phase.phase_number) - getPhaseSortValue(b.phase.phase_number));
+    .sort(({ phase: a }, { phase: b }) =>
+      Number(a.phase_number < 0) - Number(b.phase_number < 0)
+      || phaseVersion(a.version).localeCompare(phaseVersion(b.version))
+      || a.phase_number - b.phase_number);
 }

@@ -2,6 +2,7 @@ import type { AggregatedMetrics } from '../types/aggregatedMetrics';
 
 export interface AiAdoptionPhaseReadModel {
   aiAdoptionPhaseData: AggregatedMetrics['ai']['aiAdoptionPhaseData'];
+  aiAdoptionPhaseVersions: string[];
 }
 
 export function selectAiAdoptionPhaseReadModel(
@@ -9,5 +10,6 @@ export function selectAiAdoptionPhaseReadModel(
 ): AiAdoptionPhaseReadModel {
   return {
     aiAdoptionPhaseData: metrics.ai.aiAdoptionPhaseData,
+    aiAdoptionPhaseVersions: metrics.ai.aiAdoptionPhaseVersions,
   };
 }

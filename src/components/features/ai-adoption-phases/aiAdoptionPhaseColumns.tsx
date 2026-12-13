@@ -9,6 +9,7 @@ import {
   formatNumber,
 } from '../../../utils/formatters';
 import AiAdoptionPhaseLabel from './AiAdoptionPhaseLabel';
+import { phaseVersion } from '../../../domain/aiAdoptionPhases';
 
 type AiAdoptionPhaseData = AiAdoptionPhaseReadModel['aiAdoptionPhaseData'][number];
 
@@ -16,7 +17,7 @@ function formatAverage(value: number): string {
   return formatNumber(value, 1);
 }
 
-export function createAiAdoptionPhaseColumns(): TableColumn<AiAdoptionPhaseData>[] {
+export function createAiAdoptionPhaseColumns(showVersion = false): TableColumn<AiAdoptionPhaseData>[] {
   const leftHeaderClass = 'px-6 py-3 text-left min-w-[180px]';
   const rightHeaderClass = 'px-6 py-3 text-right';
   const rightCellClass = 'px-6 py-4 whitespace-nowrap text-sm text-default text-right';
@@ -27,8 +28,11 @@ export function createAiAdoptionPhaseColumns(): TableColumn<AiAdoptionPhaseData>
       header: 'Phase',
       headerClassName: leftHeaderClass,
       className: 'px-6 py-4 whitespace-nowrap',
-      renderCell: (phase) => (
-        <AiAdoptionPhaseLabel phase={phase.phase} />
+      renderCell: ({ phase }) => (
+        <>
+          {showVersion && phase.phase_number >= 0 && <span className="mr-2 text-muted">{phaseVersion(phase.version)}</span>}
+          <AiAdoptionPhaseLabel phase={phase} />
+        </>
       ),
     },
     {

@@ -86,8 +86,13 @@ describe('formatters', () => {
     });
 
     it('falls back to API-provided values for unknown phases', () => {
-      expect(formatAiAdoptionPhase({ phase_number: 4, phase: 'Experimental', version: 'v2' })).toBe('Experimental');
+      expect(formatAiAdoptionPhase({ phase_number: 2, phase: 'Experimental', version: 'v3' })).toBe('Experimental');
       expect(formatAiAdoptionPhaseName({ phase_number: 4, phase: 'Experimental', version: 'v2' })).toBe('Experimental');
+    });
+
+    it('uses the reported version for the two agent phases', () => {
+      expect(formatAiAdoptionPhase({ phase_number: 2, phase: 'Phase 2', version: 'v2' })).toBe('Phase 2 — Agent use');
+      expect(formatAiAdoptionPhaseName({ phase_number: 3, phase: 'Phase 3', version: 'v2' })).toBe('Agent first');
     });
 
     it('formats missing phase data as not available', () => {

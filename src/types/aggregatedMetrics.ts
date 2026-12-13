@@ -122,6 +122,7 @@ export interface CopilotAppMetricsSlice {
 export interface AiMetricsSlice {
   creditsSummary: AiCreditsSummary;
   aiAdoptionPhaseData: AiAdoptionPhaseData[];
+  aiAdoptionPhaseVersions: string[];
   usageDistributionData: UsageDistributionBucket[];
   dailyAiCreditsData: DailyAiCreditsData[];
 }

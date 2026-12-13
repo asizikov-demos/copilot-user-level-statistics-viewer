@@ -5,9 +5,9 @@ import { PhaseComparisonSection } from '../sections/PhaseComparisonSection';
 import { PhaseDepthHeader } from '../sections/PhaseDepthHeader';
 import type { AiAdoptionPhaseData } from '../../../../domain/calculators';
 
-function phaseEntry(phaseNumber: number, userCount: number): AiAdoptionPhaseData {
+function phaseEntry(phaseNumber: number, userCount: number, version = 'v1'): AiAdoptionPhaseData {
   return {
-    phase: { phase_number: phaseNumber, phase: `Phase ${phaseNumber}`, version: '1' },
+    phase: { phase_number: phaseNumber, phase: `Phase ${phaseNumber}`, version },
     userCount,
     avgUserInitiatedInteractions: 0,
     totalLocAdded: 0,
@@ -34,7 +34,7 @@ describe('AI adoption phase sections', () => {
 
   it('renders phase assignment definitions and the learn-more link', () => {
     const markup = renderToStaticMarkup(
-      <PhaseAssignmentSection sectionId="phase-assignment" />
+      <PhaseAssignmentSection sectionId="phase-assignment" versions={['v1']} />
     );
 
     expect(markup).toContain('id="phase-assignment"');
@@ -49,7 +49,7 @@ describe('AI adoption phase sections', () => {
   it('renders the adoption depth header with the lede, ribbon, and phase details', () => {
     const markup = renderToStaticMarkup(
       <PhaseDepthHeader
-       
+        versions={['v1']}
         aiAdoptionPhaseData={[phaseEntry(0, 96), phaseEntry(1, 702), phaseEntry(2, 318), phaseEntry(3, 132)]}
       />
     );
@@ -68,19 +68,51 @@ describe('AI adoption phase sections', () => {
 
   it('accounts for users without a reported phase', () => {
     const markup = renderToStaticMarkup(
-      <PhaseDepthHeader aiAdoptionPhaseData={[phaseEntry(1, 60), phaseEntry(-1, 40)]} />
+      <PhaseDepthHeader versions={['v1']} aiAdoptionPhaseData={[phaseEntry(1, 60), phaseEntry(-1, 40)]} />
     );
 
     expect(markup).toContain('100</span> people used Copilot.');
     expect(markup).toContain('Not reported · <span class="tabular-nums">40</span>');
     expect(markup).toContain('>40%<');
-    expect(markup).toContain('None reached GitHub agent surfaces yet.');
+    expect(markup).not.toContain('reached GitHub agent surfaces');
   });
 
   it('renders an empty adoption depth header without a ribbon', () => {
-    const markup = renderToStaticMarkup(<PhaseDepthHeader aiAdoptionPhaseData={[]} />);
+    const markup = renderToStaticMarkup(<PhaseDepthHeader versions={[]} aiAdoptionPhaseData={[]} />);
 
     expect(markup).toContain('No AI adoption phase data is available');
     expect(markup).not.toContain('role="img"');
+  });
+
+  it('uses v2 definitions without the v1 multi-agent rule', () => {
+    const markup = renderToStaticMarkup(<PhaseAssignmentSection sectionId="assignment" versions={['v2']} />);
+    expect(markup).toContain('Phase 2 — Agent use');
+    expect(markup).toContain('Phase 3 — Agent first');
+    expect(markup).toContain('VS Code Agents window');
+    expect(markup).not.toContain('Multi-agent');
+  });
+
+  it('keeps mixed cohorts distinct in the ribbon and comparison table', () => {
+    const data = [phaseEntry(2, 30), phaseEntry(2, 70, 'v2')];
+    const markup = renderToStaticMarkup(
+      <>
+        <PhaseDepthHeader versions={['v1', 'v2']} aiAdoptionPhaseData={data} />
+        <PhaseComparisonSection sectionId="comparison" aiAdoptionPhaseData={data} showVersion />
+      </>
+    );
+    expect(markup).toContain('multiple phase definitions');
+    expect(markup).toContain('v1 Phase 2: 30 (30%)');
+    expect(markup).toContain('v2 Phase 2: 70 (70%)');
+    expect(markup).toContain('Phase 2 — Agent first');
+    expect(markup).toContain('Phase 2 — Agent use');
+  });
+
+  it('does not interpret future versions as unreported or infer agent reach', () => {
+    const future = phaseEntry(2, 10, 'v3');
+    future.phase.phase = 'Experimental';
+    const markup = renderToStaticMarkup(<PhaseDepthHeader versions={['v3']} aiAdoptionPhaseData={[future]} />);
+    expect(markup).toContain('v3 Experimental: 10 (100%)');
+    expect(markup).not.toContain('Not reported');
+    expect(markup).not.toContain('reached GitHub agent surfaces');
   });
 });
