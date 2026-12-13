@@ -44,10 +44,16 @@ function createBrowserWorker(): MetricsWorkerPort {
 export class MetricsWorkerClient {
   private worker: MetricsWorkerPort | null = null;
   private readonly pendingRequests = new Map<string, PendingRequest>();
+  private readonly crashListeners = new Set<() => void>();
   private requestCounter = 0;
   private disposed = false;
 
   constructor(private readonly createWorker: MetricsWorkerFactory = createBrowserWorker) {}
+
+  onCrash(listener: () => void): () => void {
+    this.crashListeners.add(listener);
+    return () => { this.crashListeners.delete(listener); };
+  }
 
   parseAndAggregate(
     files: File[],
@@ -76,6 +82,7 @@ export class MetricsWorkerClient {
     if (this.disposed) return;
 
     this.disposed = true;
+    this.crashListeners.clear();
     this.releaseWorker(new Error('Metrics worker disposed'));
   }
 
@@ -173,7 +180,8 @@ export class MetricsWorkerClient {
     return new Error(`Unexpected response type '${responseType}' for '${requestKind}' request`);
   }
 
-  private errorFromErrorEvent(event: ErrorEvent): Error {
+  private errorFromErrorEvent(event: Event | ErrorEvent): Error {
+    if (!('message' in event)) return new Error('Worker error: Unknown worker error');
     if (event.error instanceof Error) {
       return event.error;
     }
@@ -224,6 +232,7 @@ export class MetricsWorkerClient {
     if (this.worker !== failedWorker) return;
 
     this.releaseWorker(error);
+    for (const listener of this.crashListeners) listener();
   }
 
   private releaseWorker(error: Error): void {

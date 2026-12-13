@@ -137,18 +137,54 @@ describe('MetricsWorkerClient', () => {
     );
   });
 
+  it('releases pending imports when startup fails with a plain event', async () => {
+    const { client, workers } = createHarness();
+    const crash = vi.fn();
+    client.onCrash(crash);
+    const parse = client.parseAndAggregate([]);
+    workers[0].onerror?.(new Event('error') as ErrorEvent);
+    await expect(parse).rejects.toThrow('Unknown worker error');
+    expect(crash).toHaveBeenCalledOnce();
+    expect(workers[0].terminate).toHaveBeenCalledOnce();
+  });
+
   it('rejects every pending request and releases resources on worker error', async () => {
     const { client, workers } = createHarness();
+    const crash = vi.fn();
+    client.onCrash(crash);
     const parsePromise = client.parseAndAggregate([new File([''], 'metrics.ndjson')]);
     const detailsPromise = client.computeUserDetails(42);
 
     workers[0].fail('worker crashed');
 
+    expect(crash).toHaveBeenCalledOnce();
     await expect(parsePromise).rejects.toThrow('Worker error: worker crashed');
     await expect(detailsPromise).rejects.toThrow('Worker error: worker crashed');
     expect(workers[0].terminate).toHaveBeenCalledTimes(1);
     expect(workers[0].onmessage).toBeNull();
     expect(workers[0].onerror).toBeNull();
+  });
+
+  it('signals idle loss but not profile errors, intentional releases or retired worker events', async () => {
+    const { client, workers } = createHarness();
+    const crash = vi.fn();
+    client.onCrash(crash);
+    const parse = client.parseAndAggregate([]);
+    workers[0].respond(parseResult('req-1'));
+    await parse;
+    const profile = client.computeUserDetails(42);
+    workers[0].respond({ type: 'error', id: 'req-2', error: 'Try again' });
+    await expect(profile).rejects.toThrow('Try again');
+    const stale = workers[0].onerror;
+    client.reset();
+    const replacement = client.parseAndAggregate([]);
+    workers[1].respond(parseResult('req-3'));
+    await replacement;
+    stale?.({ message: 'retired' } as ErrorEvent);
+    expect(crash).not.toHaveBeenCalled();
+    workers[1].fail('idle crash');
+    client.dispose();
+    expect(crash).toHaveBeenCalledOnce();
   });
 
   const workerError = new Error('worker parse failed', { cause: new Error('root cause') });
