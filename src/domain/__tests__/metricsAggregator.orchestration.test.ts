@@ -222,6 +222,38 @@ describe('metrics aggregation contract', () => {
     });
   });
 
+  it('isolates family totals across interleaved uploads and keeps App sessions out of CLI engagement', () => {
+    const app = createMetricsAggregationAccumulator();
+    const cli = createMetricsAggregationAccumulator();
+    const appMetric = makeMetric({
+      used_copilot_app: true,
+      totals_by_copilot_app: makeCliTotals({ session_count: 2 }),
+      totals_by_feature: [feature('copilot_app', 1, 0, 7, 2)],
+      totals_by_skill: [{ skill: 'review', interaction_count: 3 }],
+    });
+    accumulateMetrics(app, appMetric);
+    accumulateMetrics(cli, makeMetric({
+      used_cli: true,
+      totals_by_cli: makeCliTotals({ session_count: 9 }),
+    }));
+    accumulateMetrics(app, { ...appMetric, user_id: 2, user_login: 'second' });
+
+    expect(finalizeMetricsAggregation(app).aggregated).toMatchObject({
+      copilotApp: { dailyAppSessionData: [{ sessionCount: 4, uniqueUsers: 2 }] },
+      overview: { chatRequestsData: [{ cliSessions: 0 }] },
+      impact: { copilotAppImpactData: [{ netChange: 10 }] },
+      productivity: { totalActiveUsers: 2 },
+      customizations: { types: { skill: { totalEvents: 6, users: 2 } } },
+    });
+    expect(finalizeMetricsAggregation(cli).aggregated).toMatchObject({
+      copilotApp: { dailyAppSessionData: [{ sessionCount: 0, uniqueUsers: 0 }] },
+      overview: { chatRequestsData: [{ cliSessions: 9 }] },
+      impact: { copilotAppImpactData: [{ netChange: 0 }] },
+      productivity: { totalActiveUsers: 1 },
+      customizations: { types: { skill: { totalEvents: 0, users: 0 } } },
+    });
+  });
+
   describe('empty input', () => {
     it.each(emptyAggregateContract)('finalizes the $slice slice to its defaults', ({ slice, expected }) => {
       expect(aggregateMetrics([]).aggregated[slice]).toMatchObject(expected);
@@ -444,15 +476,7 @@ describe('metrics aggregation contract', () => {
     expect(aggregated.clients.pluginVersionData).toBe(
       clientAggregation.pluginVersionData
     );
-    expect(aggregated.models.modelUsageData).toBe(
-      modelAggregation.modelUsageData
-    );
-    expect(aggregated.models.modelBreakdownData).toBe(
-      modelAggregation.modelBreakdownData
-    );
-    expect(aggregated.models.localByokUsage).toBe(
-      modelAggregation.localByokUsage
-    );
+    expect(aggregated.models).toBe(modelAggregation);
     expect(aggregated.cli.dailyCliSessionData).toBe(
       cliAggregation.dailyCliSessionData
     );
