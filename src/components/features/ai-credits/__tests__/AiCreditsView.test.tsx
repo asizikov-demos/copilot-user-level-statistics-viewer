@@ -2,12 +2,12 @@
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { makeAggregatedMetrics, makeUserSummary } from '../../__tests__/factories/aggregatedMetrics';
-import { selectAiCreditsReadModel } from '../../read-models/aiCredits';
+import { makeAggregatedMetrics, makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
+import { selectAiCreditsReadModel } from '../../../../read-models/aiCredits';
 import AiCreditsView from '../AiCreditsView';
-import { computeAiCreditsSummary } from '../../domain/calculators/aiCreditsCalculator';
+import { computeAiCreditsSummary } from '../../../../domain/calculators/aiCreditsCalculator';
 
-vi.mock('../charts/AiCreditsChart', () => ({
+vi.mock('../../../charts/AiCreditsChart', () => ({
   default: () => <div data-testid="ai-credits-chart" />,
 }));
 

@@ -2,7 +2,7 @@
 import { BaseStyles, Dialog, ThemeProvider } from '@primer/react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import AboutView from '../AboutView';
+import { AboutView } from '../features/about';
 
 function renderWithPrimer(ui: React.ReactNode) {
   return render(

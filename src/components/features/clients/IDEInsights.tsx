@@ -2,9 +2,9 @@
 
 import React from 'react';
 import { Link } from '@primer/react';
-import InsightsCard from './ui/InsightsCard';
-import { computeIDEInsights } from '../domain/ideInsights';
-import type { IDEStatsData } from '../types/metrics';
+import InsightsCard from '../../ui/InsightsCard';
+import { computeIDEInsights } from '../../../domain/ideInsights';
+import type { IDEStatsData } from '../../../types/metrics';
 
 interface IDEInsightsProps {
   ideStats: IDEStatsData[];

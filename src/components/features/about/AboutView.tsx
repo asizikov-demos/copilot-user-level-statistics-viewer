@@ -3,8 +3,8 @@
 import React from 'react';
 import { Link, LinkButton } from '@primer/react';
 import { MarkGithubIcon } from '@primer/octicons-react';
-import { getBasePath } from '../utils/basePath';
-import { ViewPanel } from './ui';
+import { getBasePath } from '../../../utils/basePath';
+import { ViewPanel } from '../../ui';
 
 const REPOSITORY_URL = 'https://github.com/asizikov-demos/copilot-user-level-statistics-viewer';
 

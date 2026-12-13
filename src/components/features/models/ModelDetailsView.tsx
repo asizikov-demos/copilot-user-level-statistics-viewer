@@ -1,19 +1,19 @@
 'use client';
 
 import React from 'react';
-import ModelsUsageChart from './charts/ModelsUsageChart';
-import ModelCategoryDistributionChart from './charts/ModelCategoryDistributionChart';
-import ModelSelectionModeCharts from './charts/ModelSelectionModeCharts';
-import FusionModelSelectionCharts from './charts/FusionModelSelectionCharts';
-import ModelVendorDistributionChart from './charts/ModelVendorDistributionChart';
-import AutoModeAdoptionTrendChart from './charts/AutoModeAdoptionTrendChart';
-import LocalByokSessionsChart from './charts/LocalByokSessionsChart';
+import ModelsUsageChart from '../../charts/ModelsUsageChart';
+import ModelCategoryDistributionChart from '../../charts/ModelCategoryDistributionChart';
+import ModelSelectionModeCharts from '../../charts/ModelSelectionModeCharts';
+import FusionModelSelectionCharts from '../../charts/FusionModelSelectionCharts';
+import ModelVendorDistributionChart from '../../charts/ModelVendorDistributionChart';
+import AutoModeAdoptionTrendChart from '../../charts/AutoModeAdoptionTrendChart';
+import LocalByokSessionsChart from '../../charts/LocalByokSessionsChart';
 import ModelCategoryBreakdown from './ModelCategoryBreakdown';
 import ModelVendorBreakdown from './ModelVendorBreakdown';
 import CustomModelProvidersTable from './CustomModelProvidersTable';
-import type { ModelDetailsReadModel } from '../read-models/models';
-import { ViewPanel } from './ui';
-import { MODEL_DETAILS_SECTIONS } from './layout/contextSections';
+import type { ModelDetailsReadModel } from '../../../read-models/models';
+import { ViewPanel } from '../../ui';
+import { MODEL_DETAILS_SECTIONS } from '../../layout/contextSections';
 
 interface ModelDetailsViewProps {
   model: ModelDetailsReadModel;

@@ -1,13 +1,13 @@
 'use client';
 
 import { useTheme } from '@primer/react';
-import type { ModelCategoryDetailRow } from '../types/metrics';
-import type { ModelVendorTable } from '../read-models/models';
-import { formatNumber } from '../utils/formatters';
-import { modelVendorColors } from './charts/utils/chartColors';
-import { getModelIcon, getVendorIcon } from './icons/ModelIcons';
-import DisclosureSection from './ui/DisclosureSection';
-import MetricsTable, { TableColumn } from './ui/MetricsTable';
+import type { ModelCategoryDetailRow } from '../../../types/metrics';
+import type { ModelVendorTable } from '../../../read-models/models';
+import { formatNumber } from '../../../utils/formatters';
+import { modelVendorColors } from '../../charts/utils/chartColors';
+import { getModelIcon, getVendorIcon } from '../../icons/ModelIcons';
+import DisclosureSection from '../../ui/DisclosureSection';
+import MetricsTable, { TableColumn } from '../../ui/MetricsTable';
 
 interface ModelVendorBreakdownProps {
   vendorTables: ModelVendorTable[];

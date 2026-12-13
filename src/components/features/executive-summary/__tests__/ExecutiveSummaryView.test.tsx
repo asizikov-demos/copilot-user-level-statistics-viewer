@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { aggregateMetrics } from '../../domain/metricsAggregator';
-import { makeMetric } from '../../__tests__/factories/metrics';
-import { selectExecutiveSummaryReadModel } from '../../read-models/overview';
+import { aggregateMetrics } from '../../../../domain/metricsAggregator';
+import { makeMetric } from '../../../../__tests__/factories/metrics';
+import { selectExecutiveSummaryReadModel } from '../../../../read-models/overview';
 import ExecutiveSummaryView from '../ExecutiveSummaryView';
 
 const model = selectExecutiveSummaryReadModel(aggregateMetrics([

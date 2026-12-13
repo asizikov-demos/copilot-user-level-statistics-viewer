@@ -1,9 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { aggregateMetrics } from '../../domain/metricsAggregator';
-import { makeMetric } from '../../__tests__/factories/metrics';
-import { makeCliTotals, makeModelFeatureTotal } from '../../__tests__/factories/metricTotals';
-import { selectCopilotAppAdoptionReadModel } from '../../read-models/copilotAppAdoption';
+import { aggregateMetrics } from '../../../../domain/metricsAggregator';
+import { makeMetric } from '../../../../__tests__/factories/metrics';
+import { makeCliTotals, makeModelFeatureTotal } from '../../../../__tests__/factories/metricTotals';
+import { selectCopilotAppAdoptionReadModel } from '../../../../read-models/copilotAppAdoption';
 import CopilotAppAdoptionView from '../CopilotAppAdoptionView';
 
 vi.mock('react-chartjs-2', () => ({
