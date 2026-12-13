@@ -51,6 +51,47 @@ function requireCount(value: number | null | undefined): number {
   return value;
 }
 
+function optionalCount(value: number | null | undefined) {
+  return value == null ? null : requireCount(value);
+}
+
+function interactionCounts(entry: CliCustomizationCounts): CliCustomizationCounts {
+  // A modern zero supersedes the legacy alias, even when the alias is invalid.
+  return entry.interaction_count == null
+    ? { user_initiated_interaction_count: optionalCount(entry.user_initiated_interaction_count) }
+    : { interaction_count: requireCount(entry.interaction_count) };
+}
+
+/** Validate at upload, but retain only the inputs needed to build both profile summaries. */
+export function snapshotCliCustomizations(metric: CliCustomizationFields & { day: string }): CliCustomizationFields {
+  let checkSorting = false;
+  function name(value: string) {
+    if (typeof value !== 'string') checkSorting = true;
+    return value;
+  }
+  function snapshot<T>(entries: Iterable<T> | null | undefined, copy: (entry: T) => T) {
+    if (entries == null) return;
+    return (Array.isArray(entries) ? entries : [...entries]).map(copy);
+  }
+  const fields = {
+    distinct_skill_use_count: optionalCount(metric.distinct_skill_use_count),
+    distinct_custom_agent_use_count: optionalCount(metric.distinct_custom_agent_use_count),
+    distinct_mcp_use_count: optionalCount(metric.distinct_mcp_use_count),
+    distinct_slash_cmd_use_count: optionalCount(metric.distinct_slash_cmd_use_count),
+    totals_by_skill: snapshot(metric.totals_by_skill, entry => ({ skill: name(entry.skill), ...interactionCounts(entry) })),
+    totals_by_custom_agent: snapshot(metric.totals_by_custom_agent, entry => ({
+      custom_agent: name(entry.custom_agent), ...interactionCounts(entry),
+    })),
+    totals_by_mcp: snapshot(metric.totals_by_mcp, entry => ({ mcp: name(entry.mcp), ...interactionCounts(entry) })),
+    totals_by_slash_cmd: snapshot(metric.totals_by_slash_cmd, entry => ({
+      slash_cmd: name(entry.slash_cmd), ...interactionCounts(entry),
+    })),
+  };
+  // Non-string names can fail during tie sorting. Keep that failure at upload.
+  if (checkSorting) computeDailyCliCustomizations(metric);
+  return fields;
+}
+
 function accumulateCategory<Entry extends CliCustomizationCounts>(
   accumulator: CategoryAccumulator,
   entries: Entry[] | null | undefined,
@@ -71,7 +112,7 @@ function accumulateCategory<Entry extends CliCustomizationCounts>(
   for (const entry of entries) {
     // Older exports used this alias; a reported modern zero must take precedence.
     const reportedCount = entry.interaction_count ?? entry.user_initiated_interaction_count;
-    const count = reportedCount == null ? null : requireCount(reportedCount);
+    const count = optionalCount(reportedCount);
     if (entry.interaction_count == null && entry.user_initiated_interaction_count != null) {
       accumulator.legacyEntryCount++;
     }
