@@ -2,9 +2,9 @@
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CustomModelProviderUsage } from '../../types/metrics';
-import { makeAggregatedMetrics } from '../../__tests__/factories/aggregatedMetrics';
-import { selectModelDetailsReadModel } from '../../read-models/models';
+import type { CustomModelProviderUsage } from '../../../../types/metrics';
+import { makeAggregatedMetrics } from '../../../../__tests__/factories/aggregatedMetrics';
+import { selectModelDetailsReadModel } from '../../../../read-models/models';
 import CustomModelProvidersTable from '../CustomModelProvidersTable';
 import ModelDetailsView from '../ModelDetailsView';
 

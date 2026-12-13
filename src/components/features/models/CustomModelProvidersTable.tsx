@@ -1,14 +1,14 @@
 'use client';
 
-import { usePagedList } from '../hooks/usePagedList';
-import type { CustomModelProviderUsage, CustomModelUsageEntry } from '../types/metrics';
-import { formatNumber } from '../utils/formatters';
-import { getCustomModelIcon } from './icons/ModelIcons';
-import EmptyState from './ui/EmptyState';
-import DisclosureSection from './ui/DisclosureSection';
-import MetricsTable, { type TableColumn } from './ui/MetricsTable';
-import TableCard from './ui/TableCard';
-import TablePagination from './ui/TablePagination';
+import { usePagedList } from '../../../hooks/usePagedList';
+import type { CustomModelProviderUsage, CustomModelUsageEntry } from '../../../types/metrics';
+import { formatNumber } from '../../../utils/formatters';
+import { getCustomModelIcon } from '../../icons/ModelIcons';
+import EmptyState from '../../ui/EmptyState';
+import DisclosureSection from '../../ui/DisclosureSection';
+import MetricsTable, { type TableColumn } from '../../ui/MetricsTable';
+import TableCard from '../../ui/TableCard';
+import TablePagination from '../../ui/TablePagination';
 
 const numericStyles = {
   headerClassName: 'px-4 py-2 text-right',

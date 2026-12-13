@@ -1,14 +1,14 @@
 "use client";
 
 import React from 'react';
-import { ViewPanel } from './ui';
-import CLIAdoptionTrendChart from './charts/CLIAdoptionTrendChart';
-import CLIUsersChart from './charts/CLIUsersChart';
-import CLISessionChart from './charts/CLISessionChart';
-import CLITokensChart from './charts/CLITokensChart';
-import ModelsUsageChart from './charts/ModelsUsageChart';
-import { COPILOT_APP_ADOPTION_SECTIONS } from './layout/contextSections';
-import type { CopilotAppAdoptionReadModel } from '../read-models/copilotAppAdoption';
+import { ViewPanel } from '../../ui';
+import CLIAdoptionTrendChart from '../../charts/CLIAdoptionTrendChart';
+import CLIUsersChart from '../../charts/CLIUsersChart';
+import CLISessionChart from '../../charts/CLISessionChart';
+import CLITokensChart from '../../charts/CLITokensChart';
+import ModelsUsageChart from '../../charts/ModelsUsageChart';
+import { COPILOT_APP_ADOPTION_SECTIONS } from '../../layout/contextSections';
+import type { CopilotAppAdoptionReadModel } from '../../../read-models/copilotAppAdoption';
 
 interface CopilotAppAdoptionViewProps {
   model: CopilotAppAdoptionReadModel;

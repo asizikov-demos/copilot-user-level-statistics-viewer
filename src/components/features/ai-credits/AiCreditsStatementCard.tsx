@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import type { AiCreditsStatement } from '../read-models/aiCreditsStatement';
-import { formatAiCreditCost, formatCompactNumber, formatNumber } from '../utils/formatters';
+import type { AiCreditsStatement } from '../../../read-models/aiCreditsStatement';
+import { formatAiCreditCost, formatCompactNumber, formatNumber } from '../../../utils/formatters';
 
 interface AiCreditsStatementCardProps {
   statement: AiCreditsStatement;

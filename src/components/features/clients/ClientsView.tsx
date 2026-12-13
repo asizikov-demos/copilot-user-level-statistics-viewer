@@ -1,22 +1,22 @@
 'use client';
 
 import React from 'react';
-import type { ClientTrafficSummary } from '../types/clientTraffic';
-import type { IDEStatsData } from '../types/metrics';
-import { getIDEIcon, formatIDEName } from './icons/IDEIcons';
-import MetricsTable, { TableColumn } from './ui/MetricsTable';
-import TableCard from './ui/TableCard';
-import TablePagination, { TABLE_PAGE_SIZE } from './ui/TablePagination';
-import { ViewPanel } from './ui';
-import { useSortableTable } from '../hooks/useSortableTable';
-import { usePagedList } from '../hooks/usePagedList';
-import IDEDistributionChart from './charts/IDEDistributionChart';
-import CLIOverlapChart from './charts/CLIOverlapChart';
-import DailyIDEUsersChart from './charts/DailyIDEUsersChart';
+import type { ClientTrafficSummary } from '../../../types/clientTraffic';
+import type { IDEStatsData } from '../../../types/metrics';
+import { getIDEIcon, formatIDEName } from '../../icons/IDEIcons';
+import MetricsTable, { TableColumn } from '../../ui/MetricsTable';
+import TableCard from '../../ui/TableCard';
+import TablePagination, { TABLE_PAGE_SIZE } from '../../ui/TablePagination';
+import { ViewPanel } from '../../ui';
+import { useSortableTable } from '../../../hooks/useSortableTable';
+import { usePagedList } from '../../../hooks/usePagedList';
+import IDEDistributionChart from '../../charts/IDEDistributionChart';
+import CLIOverlapChart from '../../charts/CLIOverlapChart';
+import DailyIDEUsersChart from '../../charts/DailyIDEUsersChart';
 import IDEInsights from './IDEInsights';
-import { CLIENT_ANALYSIS_SECTIONS } from './layout/contextSections';
-import { appendCliClientStatsRow } from '../domain/clientActivityRows';
-import type { ClientsReadModel } from '../read-models/clients';
+import { CLIENT_ANALYSIS_SECTIONS } from '../../layout/contextSections';
+import { appendCliClientStatsRow } from '../../../domain/clientActivityRows';
+import type { ClientsReadModel } from '../../../read-models/clients';
 
 type IDEStats = IDEStatsData;
 

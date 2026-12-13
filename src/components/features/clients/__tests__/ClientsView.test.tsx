@@ -2,14 +2,14 @@
 
 import { fireEvent, render, screen, within, cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { makeAggregatedMetrics } from '../../__tests__/factories/aggregatedMetrics';
-import { selectClientsReadModel } from '../../read-models/clients';
-import type { ClientTrafficSummary } from '../../types/clientTraffic';
+import { makeAggregatedMetrics } from '../../../../__tests__/factories/aggregatedMetrics';
+import { selectClientsReadModel } from '../../../../read-models/clients';
+import type { ClientTrafficSummary } from '../../../../types/clientTraffic';
 import ClientsView from '../ClientsView';
 
-vi.mock('../charts/IDEDistributionChart', () => ({ default: () => <div>IDE distribution</div> }));
-vi.mock('../charts/CLIOverlapChart', () => ({ default: () => <div>CLI overlap</div> }));
-vi.mock('../charts/DailyIDEUsersChart', () => ({ default: () => <div>Daily IDE users</div> }));
+vi.mock('../../../charts/IDEDistributionChart', () => ({ default: () => <div>IDE distribution</div> }));
+vi.mock('../../../charts/CLIOverlapChart', () => ({ default: () => <div>CLI overlap</div> }));
+vi.mock('../../../charts/DailyIDEUsersChart', () => ({ default: () => <div>Daily IDE users</div> }));
 vi.mock('../IDEInsights', () => ({ default: () => <div>IDE insights</div> }));
 
 afterEach(cleanup);

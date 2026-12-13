@@ -1,22 +1,22 @@
 'use client';
 
 import React, { useMemo } from 'react';
-import AiCreditsChart from './charts/AiCreditsChart';
-import { ViewPanel } from './ui';
-import EmptyState from './ui/EmptyState';
-import MetricsTable, { TableColumn } from './ui/MetricsTable';
-import TableCard from './ui/TableCard';
-import TopEntriesList from './ui/TopEntriesList';
-import InitialAvatar from './ui/InitialAvatar';
+import AiCreditsChart from '../../charts/AiCreditsChart';
+import { ViewPanel } from '../../ui';
+import EmptyState from '../../ui/EmptyState';
+import MetricsTable, { TableColumn } from '../../ui/MetricsTable';
+import TableCard from '../../ui/TableCard';
+import TopEntriesList from '../../ui/TopEntriesList';
+import InitialAvatar from '../../ui/InitialAvatar';
 import AiCreditsStatementCard from './AiCreditsStatementCard';
-import { buildAiCreditsStatement } from '../read-models/aiCreditsStatement';
-import type { AiCreditsReadModel } from '../read-models/aiCredits';
-import { formatAiCreditCost, formatModelDisplayName, formatNumber, formatPercentage } from '../utils/formatters';
-import { formatIDEName, getIDEIcon } from './icons/IDEIcons';
-import AiAdoptionPhaseLabel from './features/ai-adoption-phases/AiAdoptionPhaseLabel';
-import { getModelIcon } from './icons/ModelIcons';
-import type { UsageDistributionBucket } from '../domain/calculators/metricCalculators';
-import type { TopAiCreditsUser } from '../domain/calculators/aiCreditsCalculator';
+import { buildAiCreditsStatement } from '../../../read-models/aiCreditsStatement';
+import type { AiCreditsReadModel } from '../../../read-models/aiCredits';
+import { formatAiCreditCost, formatModelDisplayName, formatNumber, formatPercentage } from '../../../utils/formatters';
+import { formatIDEName, getIDEIcon } from '../../icons/IDEIcons';
+import AiAdoptionPhaseLabel from '../ai-adoption-phases/AiAdoptionPhaseLabel';
+import { getModelIcon } from '../../icons/ModelIcons';
+import type { UsageDistributionBucket } from '../../../domain/calculators/metricCalculators';
+import type { TopAiCreditsUser } from '../../../domain/calculators/aiCreditsCalculator';
 
 interface AiCreditsViewProps {
   model: AiCreditsReadModel;

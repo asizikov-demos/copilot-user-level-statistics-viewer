@@ -80,22 +80,22 @@ vi.mock('../../../../read-models/surfaceProductivity', () => ({
   selectSurfaceProductivityReadModel: mocks.selectors.selectSurfaceProductivityReadModel,
 }));
 
-vi.mock('../../../AboutView', () => ({ default: mocks.stubView('AboutView') }));
-vi.mock('../../../AiCreditsView', () => ({ default: mocks.stubView('AiCreditsView') }));
-vi.mock('../../../CopilotAppAdoptionView', () => ({ default: mocks.stubView('CopilotAppAdoptionView') }));
+vi.mock('../../../features/about', () => ({ AboutView: mocks.stubView('AboutView') }));
+vi.mock('../../../features/ai-credits', () => ({ AiCreditsView: mocks.stubView('AiCreditsView') }));
 vi.mock('../../../features/customizations/CustomizationsView', () => ({
   default: mocks.stubView('CustomizationsView'),
 }));
-vi.mock('../../../ClientsView', () => ({ default: mocks.stubView('ClientsView') }));
-vi.mock('../../../ExecutiveSummaryView', () => ({
-  default: mocks.stubView('ExecutiveSummaryView'),
+vi.mock('../../../features/clients', () => ({ ClientsView: mocks.stubView('ClientsView') }));
+vi.mock('../../../features/executive-summary', () => ({
+  ExecutiveSummaryView: mocks.stubView('ExecutiveSummaryView'),
 }));
-vi.mock('../../../ModelDetailsView', () => ({ default: mocks.stubView('ModelDetailsView') }));
+vi.mock('../../../features/models', () => ({ ModelDetailsView: mocks.stubView('ModelDetailsView') }));
 vi.mock('../../../features/ai-adoption-phases', () => ({
   AiAdoptionPhaseView: mocks.stubView('AiAdoptionPhaseView'),
 }));
 vi.mock('../../../features/adoption', () => ({
   CopilotAdoptionView: mocks.stubView('CopilotAdoptionView'),
+  CopilotAppAdoptionView: mocks.stubView('CopilotAppAdoptionView'),
 }));
 vi.mock('../../../features/client-versions', () => ({
   FleetHealthView: mocks.stubView('FleetHealthView'),

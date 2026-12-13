@@ -7,7 +7,7 @@ import { aggregateMetrics } from '../../domain/metricsAggregator';
 import { useFileUpload } from '../../hooks/useFileUpload';
 import { selectExecutiveSummaryReadModel } from '../../read-models/overview';
 import type { ParseAndAggregateResult } from '../../workers/metricsWorkerClient';
-import ExecutiveSummaryView from '../ExecutiveSummaryView';
+import { ExecutiveSummaryView } from '../features/executive-summary';
 import { MetricsContextProvider, useMetrics } from '../MetricsContext';
 import AppHeader from '../layout/AppHeader';
 

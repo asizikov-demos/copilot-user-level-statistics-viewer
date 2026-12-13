@@ -2,11 +2,11 @@
 
 import { useState } from 'react';
 import { Button, FormControl } from '@primer/react';
-import SimpleSelect from './ui/SimpleSelect';
-import type { ExecutiveSummaryReadModel } from '../read-models/overview';
-import { formatDate, formatNumber, formatSignedNumber } from '../utils/formatters';
-import ParticipationChart from './features/executive-summary/ParticipationChart';
-import styles from './features/executive-summary/ExecutiveSummary.module.css';
+import SimpleSelect from '../../ui/SimpleSelect';
+import type { ExecutiveSummaryReadModel } from '../../../read-models/overview';
+import { formatDate, formatNumber, formatSignedNumber } from '../../../utils/formatters';
+import ParticipationChart from './ParticipationChart';
+import styles from './ExecutiveSummary.module.css';
 
 interface ExecutiveSummaryViewProps {
   model: ExecutiveSummaryReadModel;
