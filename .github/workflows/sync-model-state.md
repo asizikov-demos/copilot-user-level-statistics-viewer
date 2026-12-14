@@ -26,10 +26,8 @@ concurrency:
 strict: true
 engine:
   id: copilot
-  model: gpt-5.6-terra
+  model: sonnet
   copilot-sdk: true
-  env:
-    COPILOT_PROVIDER_WIRE_API: responses
 
 network:
   allowed: [defaults, github, node, docs.github.com]

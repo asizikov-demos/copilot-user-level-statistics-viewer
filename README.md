@@ -129,10 +129,11 @@ gh aw compile
 Keep the compiler-generated `agentics-maintenance.yml` alongside the lock files;
 it handles expiration of workflow-created issues and pull requests.
 
-The code duplication scan uses the documented [`sonnet` model alias](https://github.github.com/gh-aw/reference/model-tables/)
+The code duplication scan and Model Sync use the documented [`sonnet` model alias](https://github.github.com/gh-aw/reference/model-tables/)
 to resolve an available model from the live Copilot catalog rather than pinning an unavailable model ID.
 Model Sync enables [Copilot SDK mode](https://github.github.com/gh-aw/reference/engines/copilot/)
-for its proxy-aware `web-fetch` tool. Account policies can still restrict model availability.
+for its proxy-aware `web-fetch` tool and lets the SDK select the resolved model's wire API.
+Account policies can still restrict model availability.
 
 ## Data Format
 
