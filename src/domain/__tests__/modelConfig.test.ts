@@ -25,7 +25,7 @@ describe('modelConfig', () => {
   });
 
   describe('known model catalog', () => {
-    // Pricing-table snapshot checked on 2026-12-12; context tiers share model identities.
+    // Pricing-table snapshot checked on 2026-12-17; context tiers share model identities.
     // https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
     it.each([
       ['GPT-5.3-Codex', 'Powerful', 'OpenAI'],
@@ -64,6 +64,7 @@ describe('modelConfig', () => {
       ['Grok 4.6', 'Versatile', 'xAI'],
       ['Grok 4.7', 'Versatile', 'xAI'],
       ['Kimi K3', 'Powerful', 'Moonshot AI'],
+      ['Kimi K3.1 Pro', 'Powerful', 'Moonshot AI'],
     ])('matches the documented category and vendor for %s', (name, category, vendor) => {
       expect(isKnownModelName(name)).toBe(true);
       expect(getModelCategory(name)).toBe(category);
@@ -168,6 +169,7 @@ describe('modelConfig', () => {
       ['MAI-Code-1.1-Flash', 'mai-code-1.1-flash', 'Lightweight', 'Microsoft'],
       ['  MAI_CODE_2  ', 'mai-code-2', 'Powerful', 'Microsoft'],
       ['  MAI_CODE_2_FLASH  ', 'mai-code-2-flash', 'Lightweight', 'Microsoft'],
+      ['  KIMI_K3.1_PRO  ', 'kimi-k3.1-pro', 'Powerful', 'Moonshot AI'],
       ['Raptor mini', 'raptor-mini', 'Versatile', 'GitHub'],
     ])('resolves the display name or alias %j to %s', (alias, canonical, category, vendor) => {
       expect(classifyModelRequest(alias)).toEqual({ normalizedModel: canonical, isUnknown: false, isKnownModel: true });

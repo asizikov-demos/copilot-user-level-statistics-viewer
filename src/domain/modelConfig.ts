@@ -152,6 +152,7 @@ export const KNOWN_MODELS: Model[] = [
   new Model('mai-code-2-flash', 'MAI Code 2 Flash', 'Lightweight', 'Microsoft'),
   new Model('kimi-k2.7-code', 'Kimi K2.7 Code', 'Versatile', 'Moonshot AI'),
   new Model('kimi-k3', 'Kimi K3', 'Powerful', 'Moonshot AI'),
+  new Model('kimi-k3.1-pro', 'Kimi K3.1 Pro', 'Powerful', 'Moonshot AI'),
 ];
 
 const UNKNOWN_MODEL_NAME = 'unknown';
