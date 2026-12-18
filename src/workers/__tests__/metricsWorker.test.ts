@@ -403,10 +403,12 @@ describe('metricsWorker protocol', () => {
 
       const result = find('parseAndAggregateResult');
       expect(result).toMatchObject({ recordCount: records.length, errors: [] });
-      expect(result?.result.ai.dailyAiCreditsData).toHaveLength(
-        new Set(records.map(record => record.day)).size
-      );
       const dailyCredits = result?.result.ai.dailyAiCreditsData ?? [];
+      const reportDays = [...new Set(records.map(record => record.day))].sort();
+      expect(dailyCredits).toHaveLength(28);
+      expect(reportDays).toHaveLength(28);
+      expect(reportDays[0]).toBe('2026-11-18');
+      expect(reportDays.at(-1)).toBe('2026-12-15');
       expect(dailyCredits.every(day => day.aiCreditsUsed > 0 && day.users > 0)).toBe(true);
       expect(dailyCredits.reduce((total, day) => total + day.aiCreditsUsed, 0))
         .toBeCloseTo(credits.reduce((total, value) => total + value, 0), 5);
@@ -425,6 +427,17 @@ describe('metricsWorker protocol', () => {
       expect(result?.result.models.selectionModeRequests.modes.every(mode =>
         mode.categories.some(category => category.requestCount > 0)
       )).toBe(true);
+      const fusionTiers = result?.result.models.selectionModeRequests.fusionTiers ?? [];
+      expect(fusionTiers.map(tier => tier.tier)).toEqual(['fusion_standard', 'fusion_high', 'fusion_max']);
+      for (const { models } of fusionTiers) {
+        expect(models.length).toBeGreaterThanOrEqual(5);
+        const total = models.reduce((sum, model) => sum + model.requestCount, 0);
+        expect(models.at(-1)?.requestCount).toBeGreaterThan(total * 0.05);
+        expect(models[0].requestCount).toBeLessThan(total * 0.5);
+      }
+      expect(result?.result.ai.aiAdoptionPhaseVersions).toEqual(['v2']);
+      expect(result?.result.impact.pullRequestSummary.mergedCreatedByCopilot).toBeGreaterThan(0);
+      expect(result?.result.impact.pullRequestSummary.mergedReviewedByCopilot).toBeGreaterThan(0);
       for (const record of records) {
         for (const client of record.totals_by_client ?? []) {
           expect(client.totals_by_model.reduce((total: number, model: { request_count: number }) =>
@@ -450,9 +463,9 @@ describe('metricsWorker protocol', () => {
         .find(user => user.userId === 314);
       expect(recovery?.missingTelemetryDays).toBeGreaterThan(0);
       expect(recovery?.lastMissingTelemetryDay
-        && recovery.lastMissingTelemetryDay < '2026-12-08').toBe(true);
+        && recovery.lastMissingTelemetryDay < '2026-11-29').toBe(true);
       expect(recovery?.lastBelowMinimumDay
-        && recovery.lastBelowMinimumDay < '2026-12-08').toBe(true);
+        && recovery.lastBelowMinimumDay < '2026-12-03').toBe(true);
 
       await send({ type: 'computeUserDetails', id: 'cli-story', userId: 117 });
       await send({ type: 'computeUserDetails', id: 'multi-story', userId: 358 });
@@ -466,7 +479,7 @@ describe('metricsWorker protocol', () => {
       expect(multiDetails?.clientTraffic.summary.clients.length).toBeGreaterThan(4);
       const recoveryDetails = stories.find(response => response.id === 'recovery-story')?.result;
       expect(recoveryDetails?.reportingQuality.daily.some(day =>
-        day.day >= '2026-12-08'
+        day.day >= '2026-12-03'
         && day.telemetryStatus === 'received'
         && day.requirementCounts?.unmet === 0
       )).toBe(true);
