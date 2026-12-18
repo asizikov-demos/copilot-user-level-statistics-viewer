@@ -52,8 +52,6 @@
 
 name: "Code Duplication Scan"
 on:
-  schedule:
-    - cron: "20 12 * * 5"
   workflow_dispatch:
     inputs:
       aw_context:
