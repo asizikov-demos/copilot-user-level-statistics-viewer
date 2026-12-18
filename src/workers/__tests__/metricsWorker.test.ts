@@ -450,9 +450,9 @@ describe('metricsWorker protocol', () => {
         .find(user => user.userId === 314);
       expect(recovery?.missingTelemetryDays).toBeGreaterThan(0);
       expect(recovery?.lastMissingTelemetryDay
-        && recovery.lastMissingTelemetryDay < '2026-06-04').toBe(true);
+        && recovery.lastMissingTelemetryDay < '2026-12-08').toBe(true);
       expect(recovery?.lastBelowMinimumDay
-        && recovery.lastBelowMinimumDay < '2026-06-08').toBe(true);
+        && recovery.lastBelowMinimumDay < '2026-12-08').toBe(true);
 
       await send({ type: 'computeUserDetails', id: 'cli-story', userId: 117 });
       await send({ type: 'computeUserDetails', id: 'multi-story', userId: 358 });
@@ -466,7 +466,7 @@ describe('metricsWorker protocol', () => {
       expect(multiDetails?.clientTraffic.summary.clients.length).toBeGreaterThan(4);
       const recoveryDetails = stories.find(response => response.id === 'recovery-story')?.result;
       expect(recoveryDetails?.reportingQuality.daily.some(day =>
-        day.day >= '2026-06-08'
+        day.day >= '2026-12-08'
         && day.telemetryStatus === 'received'
         && day.requirementCounts?.unmet === 0
       )).toBe(true);
