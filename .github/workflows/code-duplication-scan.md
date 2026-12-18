@@ -1,10 +1,8 @@
 ---
-description: Weekly and manual code duplication audit for the user-level metrics viewer.
+description: Manual code duplication audit for the user-level metrics viewer.
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "20 12 * * 5"
 
 permissions:
   contents: read
@@ -65,7 +63,7 @@ steps:
 
 # Code Duplication Scan
 
-Scan `${{ github.repository }}` for duplicated logic and missed code reuse opportunities. This workflow runs weekly and can also be started manually.
+Scan `${{ github.repository }}` for duplicated logic and missed code reuse opportunities. This workflow can be started manually.
 
 ## Goal
 
