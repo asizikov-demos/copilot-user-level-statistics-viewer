@@ -1,4 +1,4 @@
-name: Build and Deploy to GitHub Pages
+name: Build and Deploy Static Site
 
 on:
   push:
@@ -11,28 +11,42 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
-    
     steps:
       - name: Checkout
         uses: actions/checkout@v6.1.0
-        
+
       - name: Setup Node.js
         uses: actions/setup-node@v6.5.0
         with:
           node-version: '24'
           cache: 'npm'
-          
+
       - name: Install dependencies
         run: npm ci
-        
+
       - parallel:
           - name: Lint code
             run: npm run lint
 
           - name: Run tests
             run: npm run test:run
+
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
 
       - name: Setup Pages
         uses: actions/configure-pages@v6.0.0
@@ -74,10 +88,93 @@ jobs:
     concurrency:
       group: "pages"
       cancel-in-progress: false
-    needs: build
+    needs: [validate, build]
     if: github.ref == 'refs/heads/main'
     
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5.0.1
+
+  build-azure:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6.1.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6.5.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Update plugin versions
+        run: npm run update:plugins
+
+      - name: Build for the custom domain
+        run: npm run build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /
+
+      - name: Upload Azure site artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: azure-site
+          path: out/
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-azure:
+    environment:
+      name: copilot-adoption
+      url: https://copilot-adoption.cloud-eng.nl/
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: azure-copilot-adoption
+      queue: max
+    needs: [validate, build-azure]
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - name: Check current main revision
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping Azure deployment: $GITHUB_SHA is no longer the tip of main."
+          fi
+
+      - name: Download Azure site artifact
+        if: steps.revision.outputs.current == 'true'
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: azure-site
+          path: out/
+
+      - name: Sign in to Azure via OIDC
+        if: steps.revision.outputs.current == 'true'
+        uses: azure/login@v2.3.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Upload static site
+        if: steps.revision.outputs.current == 'true'
+        env:
+          AZURE_STORAGE_ACCOUNT: ${{ vars.AZURE_STORAGE_ACCOUNT }}
+        run: |
+          az storage blob upload-batch --account-name "$AZURE_STORAGE_ACCOUNT" --source out/_next/static \
+            --destination '$web' --destination-path _next/static --auth-mode login --overwrite true --only-show-errors
+          az storage blob upload-batch --account-name "$AZURE_STORAGE_ACCOUNT" --source out \
+            --destination '$web' --auth-mode login --overwrite true --only-show-errors
