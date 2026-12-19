@@ -11,7 +11,7 @@ AI Adoption Phases groups each user's activity under their latest reported `ai_a
 ## Demo sample
 
 [`public/data/sample-report.ndjson`](../public/data/sample-report.ndjson) contains
-synthetic usage data for 797 users in the May 24-June 20, 2026 reporting window,
+synthetic usage data for 797 users in the November 18-December 15, 2026 reporting window,
 including Copilot App usage, server-counted client traffic, and reporting-quality
 observations. The data demonstrates app capabilities, not historical API
 evidence. Client requests remain separate from legacy interactions and LOC.
@@ -20,10 +20,10 @@ Search the Users table for these profiles:
 
 | Story | User | What to explore |
 |---|---|---|
-| App power user | `agile-crab-walnut` | App sessions, prompts, tokens, models, and impact from May 29 |
+| App power user | `agile-crab-walnut` | App sessions, prompts, tokens, models, and impact from November 26 |
 | CLI customizer | `fearless-badger-apricot` | Existing skills, custom agents, MCPs, slash commands, and plugins; CLI/SDK traffic |
 | Multi-client user | `agile-cobra-almond` | App, CLI, editor, and rotating server-counted clients in daily details |
-| Fleet Health recovery | `agile-camel-sage` | Missing telemetry from May 27, received telemetry from June 4, and met requirements from June 8 |
+| Fleet Health recovery | `agile-camel-sage` | Missing telemetry from November 21, received telemetry from November 29, and met requirements from December 3 |
 
 The sample includes both unreported and reported-empty client traffic. Recovery
 observations do not erase earlier issues. No third-party-agent scenario is added.
