@@ -25,7 +25,7 @@ describe('modelConfig', () => {
   });
 
   describe('known model catalog', () => {
-    // Pricing-table snapshot checked on 2026-12-17; context tiers share model identities.
+    // Pricing-table snapshot checked on 2026-12-19; context tiers share model identities.
     // https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
     it.each([
       ['GPT-5.3-Codex', 'Powerful', 'OpenAI'],
@@ -56,6 +56,7 @@ describe('modelConfig', () => {
       ['Gemini 4 Argon', 'Powerful', 'Google'],
       ['Gemini 4 Carbon', 'Powerful', 'Google'],
       ['Gemini 4 Hydrogen', 'Versatile', 'Google'],
+      ['Gemini Helium', 'Versatile', 'Google'],
       ['Gemini 4 Neon', 'Versatile', 'Google'],
       ['MAI-Code-1.1-Flash', 'Lightweight', 'Microsoft'],
       ['MAI Code 2', 'Powerful', 'Microsoft'],
@@ -158,6 +159,8 @@ describe('modelConfig', () => {
       ['  GEMINI_4_CARBON  ', 'gemini-4-carbon', 'Powerful', 'Google'],
       ['gemini-4-hydrogen', 'gemini-4-hydrogen', 'Versatile', 'Google'],
       ['  GEMINI_4_HYDROGEN  ', 'gemini-4-hydrogen', 'Versatile', 'Google'],
+      ['gemini-helium', 'gemini-helium', 'Versatile', 'Google'],
+      ['  GEMINI_HELIUM  ', 'gemini-helium', 'Versatile', 'Google'],
       ['gemini-4-neon', 'gemini-4-neon', 'Versatile', 'Google'],
       ['  GEMINI_4_NEON  ', 'gemini-4-neon', 'Versatile', 'Google'],
       ['gpt-image-2.5-flare', 'gpt-image-2.5-flare', 'Image Generation', 'OpenAI'],
