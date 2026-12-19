@@ -8,8 +8,11 @@ workflows:
         - 'actions/checkout@v6.1.0'
         - 'actions/configure-pages@v6.0.0'
         - 'actions/deploy-pages@v5.0.1'
+        - 'actions/download-artifact@v8.0.2'
         - 'actions/setup-node@v6.5.0'
+        - 'actions/upload-artifact@v7.0.2'
         - 'actions/upload-pages-artifact@v4.0.0'
+        - 'azure/login@v2.3.1'
     '.github/workflows/update-plugins.yml':
         - 'actions/checkout@v6.1.0'
         - 'actions/setup-node@v6.5.0'
@@ -35,6 +38,11 @@ dependencies:
         commit: 'sha1-368f82528645a54fb793d4d04e342629a3f51346'
         owner_id: 44036562
         repo_id: 438112499
+    'actions/download-artifact@v8.0.2':
+        ref: 'v8.0.2'
+        commit: 'sha1-9000827ccba6bdab643e8b6fd33ac0654aef8333'
+        owner_id: 44036562
+        repo_id: 192626254
     'actions/setup-node@v6.5.0':
         ref: 'v6.5.0'
         commit: 'sha1-249970729cb0ef3589644e2896645e5dc5ba9c38'
@@ -45,6 +53,11 @@ dependencies:
         commit: 'sha1-ea165f8d65b6e75b540449e92b4886f43607fa02'
         owner_id: 44036562
         repo_id: 192625955
+    'actions/upload-artifact@v7.0.2':
+        ref: 'v7.0.2'
+        commit: 'sha1-cf430e030ddbb5b0abf93d22962f4752f3646cd9'
+        owner_id: 44036562
+        repo_id: 192625955
     'actions/upload-pages-artifact@v4.0.0':
         ref: 'v4.0.0'
         commit: 'sha1-7b1f4a764d45c48632c6b24a0339c27f5614fb0b'
@@ -52,6 +65,11 @@ dependencies:
         repo_id: 496012378
         uses:
             - 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'
+    'azure/login@v2.3.1':
+        ref: 'v2.3.1'
+        commit: 'sha1-7184910d9eb2b1c5e48f7073824a90609bb9b6d6'
+        owner_id: 6844498
+        repo_id: 210798615
     'peter-evans/create-pull-request@v7.0.11':
         ref: 'v7.0.11'
         commit: 'sha1-22a9089034f40e5a961c8808d113e2c98fb63676'

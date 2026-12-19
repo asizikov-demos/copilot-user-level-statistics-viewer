@@ -15,7 +15,7 @@ Engineering leaders and Copilot administrators upload GitHub Copilot user-level 
 
 ## Architecture Invariants
 
-- **Static, client-side application.** Next.js App Router, TypeScript, Tailwind CSS, Primer, and Chart.js (`react-chartjs-2`). `output: 'export'` targets GitHub Pages; no SSR or API routes.
+- **Static, client-side application.** Next.js App Router, TypeScript, Tailwind CSS, Primer, and Chart.js (`react-chartjs-2`). `output: 'export'` targets GitHub Pages and Azure Storage; no SSR or API routes.
 - **Parsing and aggregation stay in a Web Worker.** The `parseAndAggregate` flow returns only compact, grouped aggregates. Raw `CopilotMetrics[]` never reaches view components or main-thread state.
 - **Worker bundling is explicit.** [build-worker.mjs](../scripts/build-worker.mjs) uses esbuild to produce the self-contained `public/workers/metricsWorker.js` IIFE before `next dev` and `next build`. Bump the worker URL's `protocol` query parameter in [the client](../src/workers/metricsWorkerClient.ts) when the app requires new response fields.
 - **User details are on demand.** The worker retains day-level data needed by profile charts and the day dialog, plus customization/agent and version observations, not raw records or duplicate per-user dimensional period maps. It validates CLI customization counts during upload and derives daily and period summaries from the same observations only for the selected profile. It memoizes at most one detail response, clearing it on a new upload.
