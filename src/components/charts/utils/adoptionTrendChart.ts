@@ -38,13 +38,11 @@ interface AdoptionTrendMetricConfig {
 
 interface AdoptionTrendSummaryConfig {
   totalUsersLabel: string;
-  newUsersColorClass?: string;
   avgDailyActiveLabel?: string;
   retentionLabel?: string;
 }
 
 interface AdoptionTrendMetrics {
-  totalNewUsers: number;
   avgDailyActive: number;
   peakUsers: number;
   cumulativeTotal: number;
@@ -65,7 +63,6 @@ export function getAdoptionTrendMetrics(
   const { useActiveDaysForAverages = false } = config;
   const avgSourceData = useActiveDaysForAverages ? data.filter(d => d.totalActiveUsers > 0) : data;
 
-  const totalNewUsers = data.reduce((sum, d) => sum + d.newUsers, 0);
   const avgDailyActive = avgSourceData.length > 0
     ? avgSourceData.reduce((sum, d) => sum + d.totalActiveUsers, 0) / avgSourceData.length
     : 0;
@@ -73,7 +70,7 @@ export function getAdoptionTrendMetrics(
   const cumulativeTotal = data.length > 0 ? data[data.length - 1].cumulativeUsers : 0;
   const avgRetention = computeAverageRetention(avgSourceData);
 
-  return { totalNewUsers, avgDailyActive, peakUsers, cumulativeTotal, avgRetention };
+  return { avgDailyActive, peakUsers, cumulativeTotal, avgRetention };
 }
 
 export function createAdoptionTrendSummaryStats(
@@ -82,14 +79,12 @@ export function createAdoptionTrendSummaryStats(
 ): SummaryStatItem[] {
   const {
     totalUsersLabel,
-    newUsersColorClass = 'text-accent',
     avgDailyActiveLabel = 'Avg Daily Active',
     retentionLabel = 'Avg Retention',
   } = config;
 
   return [
     { value: metrics.cumulativeTotal, label: totalUsersLabel, colorClass: 'text-done' },
-    { value: metrics.totalNewUsers, label: 'New Users (period)', colorClass: newUsersColorClass },
     { value: metrics.avgDailyActive.toFixed(1), label: avgDailyActiveLabel, colorClass: 'text-success' },
     { value: metrics.peakUsers, label: 'Peak Daily Users', colorClass: 'text-done' },
     { value: `${metrics.avgRetention}%`, label: retentionLabel, colorClass: 'text-attention' },
