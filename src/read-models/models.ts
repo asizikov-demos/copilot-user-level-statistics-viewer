@@ -36,9 +36,7 @@ export interface ModelDetailsReadModel {
   modelCategories: AggregatedMetrics['models']['modelBreakdownData']['modelCategories'];
   modelVendors: AggregatedMetrics['models']['modelBreakdownData']['modelVendors'];
   autoModels: NonNullable<AggregatedMetrics['models']['modelBreakdownData']['autoModels']>;
-  autoModeAdoptionTrend: NonNullable<
-    AggregatedMetrics['models']['modelBreakdownData']['autoModeAdoptionTrend']
-  >;
+  fusionAdoptionTrend: AggregatedMetrics['models']['modelBreakdownData']['fusionAdoptionTrend'];
   dates: AggregatedMetrics['models']['modelBreakdownData']['dates'];
   modelTotal: number;
   autoTotal: number;
@@ -139,7 +137,7 @@ export function selectModelDetailsReadModel(
     modelVendors,
     customModelProviders,
     autoModels = [],
-    autoModeAdoptionTrend = [],
+    fusionAdoptionTrend,
     dates,
     modelTotal,
   } = metrics.models.modelBreakdownData;
@@ -149,7 +147,7 @@ export function selectModelDetailsReadModel(
     modelCategories,
     modelVendors,
     autoModels,
-    autoModeAdoptionTrend,
+    fusionAdoptionTrend,
     dates,
     modelTotal,
     autoTotal: autoModels.reduce((sum, entry) => sum + entry.total, 0),

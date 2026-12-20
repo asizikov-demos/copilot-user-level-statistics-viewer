@@ -94,7 +94,6 @@ describe('client read models', () => {
 
     expect(selectClientsReadModel(metrics)).toEqual({
       traffic: metrics.clients.traffic,
-      telemetryWarnings: metrics.clients.telemetryWarnings,
       ideStats: metrics.clients.ideStats,
       multiIDEUsersCount: 2,
       totalUniqueIDEUsers: 5,
@@ -160,7 +159,6 @@ describe('client read models', () => {
 
     expect(selectClientsReadModel(metrics)).toEqual({
       traffic: metrics.clients.traffic,
-      telemetryWarnings: [],
       ideStats: metrics.clients.ideStats,
       multiIDEUsersCount: -2,
       totalUniqueIDEUsers: -3,

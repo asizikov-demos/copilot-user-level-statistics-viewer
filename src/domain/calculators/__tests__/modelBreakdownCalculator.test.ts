@@ -83,34 +83,22 @@ describe('modelBreakdownCalculator', () => {
       expect(acc.autoModels.size).toBe(1);
     });
 
-    it('should track auto-mode users per date', () => {
-      const acc = createModelBreakdownAccumulator();
-      accumulateModelBreakdown(acc, '2024-01-15', 1, makeModelFeature('auto'));
-      accumulateModelBreakdown(acc, '2024-01-15', 2, makeModelFeature('auto'));
-      accumulateModelBreakdown(acc, '2024-01-16', 1, makeModelFeature('auto'));
-      expect(acc.autoModeUsersByDate.get('2024-01-15')?.size).toBe(2);
-      expect(acc.autoModeUsersByDate.get('2024-01-16')?.size).toBe(1);
-    });
-
     it('should treat auto model as active when only interactions are non-zero', () => {
       const acc = createModelBreakdownAccumulator();
       accumulateModelBreakdown(acc, '2024-01-15', 1, makeModelFeature('auto', 'chat_panel', 5, 0, 0));
       expect(acc.autoModels.size).toBe(1);
-      expect(acc.autoModeUsersByDate.get('2024-01-15')?.has(1)).toBe(true);
     });
 
     it('should treat auto model as active when only generation activity is non-zero', () => {
       const acc = createModelBreakdownAccumulator();
       accumulateModelBreakdown(acc, '2024-01-15', 1, makeModelFeature('auto', 'agent_edit', 0, 3, 0));
       expect(acc.autoModels.size).toBe(1);
-      expect(acc.autoModeUsersByDate.get('2024-01-15')?.has(1)).toBe(true);
     });
 
     it('should treat auto model as active when only acceptance activity is non-zero', () => {
       const acc = createModelBreakdownAccumulator();
       accumulateModelBreakdown(acc, '2024-01-15', 1, makeModelFeature('auto', 'code_completion', 0, 0, 2));
       expect(acc.autoModels.size).toBe(1);
-      expect(acc.autoModeUsersByDate.get('2024-01-15')?.has(1)).toBe(true);
     });
 
     it('should preserve generation and acceptance activity for auto code completion', () => {
@@ -124,7 +112,6 @@ describe('modelBreakdownCalculator', () => {
       const acc = createModelBreakdownAccumulator();
       accumulateModelBreakdown(acc, '2024-01-15', 1, makeModelFeature('auto', 'chat_panel', 0, 0, 0));
       expect(acc.autoModels.size).toBe(0);
-      expect(acc.autoModeUsersByDate.size).toBe(0);
     });
 
     it('should normalize "  Auto  " (with spaces) to auto bucket', () => {
@@ -213,7 +200,6 @@ describe('modelBreakdownCalculator', () => {
         autoModels: [],
         cliModels: [],
         appModels: [],
-        autoModeAdoptionTrend: [],
         dates: [],
         modelTotal: 0,
         cliTotal: 0,

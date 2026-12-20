@@ -67,13 +67,13 @@ export const CLIENT_VERSIONS_SECTIONS: ContextSection[] = [
 export const MODEL_DETAILS_SECTIONS: ContextSection[] = [
   { id: 'model-usage-all', label: 'All Models' },
   { id: 'model-fusion-selection', label: 'Fusion Selection' },
+  { id: 'model-fusion-adoption', label: 'Fusion Adoption' },
   { id: 'model-type-distribution', label: 'Model Types' },
   { id: 'model-selection-modes', label: 'Types by Selection Mode' },
   { id: 'models-by-category', label: 'Models by Category' },
   { id: 'model-vendor-distribution', label: 'Model Vendors' },
   { id: 'models-by-vendor', label: 'Models by Vendor' },
   { id: 'model-usage-auto', label: 'Auto Models' },
-  { id: 'model-auto-adoption', label: 'Auto Adoption' },
   { id: 'model-custom-providers', label: 'Custom Providers' },
   { id: 'model-local-byok', label: 'Local BYOK' },
 ];

@@ -365,7 +365,7 @@ export interface ModelCategoryDetailRow {
   users: number;
 }
 
-export interface AutoModeAdoptionTrendEntry {
+export interface FusionAdoptionTrendEntry {
   date: string;
   newUsers: number;
   returningUsers: number;
@@ -395,7 +395,7 @@ export interface ModelBreakdownData {
   autoModels?: ModelDailyUsageEntry[];
   cliModels?: ModelDailyUsageEntry[];
   appModels?: ModelDailyUsageEntry[];
-  autoModeAdoptionTrend?: AutoModeAdoptionTrendEntry[];
+  fusionAdoptionTrend: FusionAdoptionTrendEntry[];
   dates: string[];
   modelTotal: number;
   cliTotal?: number;

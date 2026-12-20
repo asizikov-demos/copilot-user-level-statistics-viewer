@@ -141,7 +141,7 @@ const emptyAggregateContract: Array<{
         modelVendors: [],
         autoModels: [],
         cliModels: [],
-        autoModeAdoptionTrend: [],
+        fusionAdoptionTrend: [],
         dates: [],
         modelTotal: 0,
         cliTotal: 0,

@@ -110,8 +110,7 @@ describe('user profile empty state', () => {
     })]);
     const details = computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!;
     const markup = render(details);
-    expect(markup).not.toContain('Copilot agent telemetry: client upgrades may be needed');
-    expect(markup).not.toContain('Copilot client telemetry warning');
+    expect(markup).not.toContain('Historical client version guidance');
     expect(markup).toContain('0.37.0');
   });
 

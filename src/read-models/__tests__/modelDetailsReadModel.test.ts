@@ -12,7 +12,7 @@ describe('selectModelDetailsReadModel', () => {
       modelCategories: breakdown.modelCategories,
       modelVendors: breakdown.modelVendors,
       autoModels: breakdown.autoModels,
-      autoModeAdoptionTrend: breakdown.autoModeAdoptionTrend,
+      fusionAdoptionTrend: breakdown.fusionAdoptionTrend,
       dates: breakdown.dates,
       modelTotal: 11,
       autoTotal: expect.any(Number),
@@ -77,11 +77,11 @@ describe('selectModelDetailsReadModel', () => {
 
   it.each([
     ['empty', {}],
-    ['missing optional', { autoModels: undefined, autoModeAdoptionTrend: undefined }],
+    ['missing optional', { autoModels: undefined }],
   ])('returns empty derived data for %s model arrays', (_case, modelBreakdown) => {
     expect(selectModelDetailsReadModel(makeModelsCliMetrics({ modelBreakdown }))).toMatchObject({
       autoModels: [],
-      autoModeAdoptionTrend: [],
+      fusionAdoptionTrend: [],
       autoTotal: 0,
       categoryTables: [],
       vendorTables: [],

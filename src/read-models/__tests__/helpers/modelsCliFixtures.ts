@@ -33,7 +33,7 @@ export function makeModelMetrics(): AggregatedMetrics {
       modelVendors: [{ vendor: 'OpenAI', total: 11, dailyData: { '2026-01-15': 11 }, users: 1 }],
       autoModels: [makeModelEntry('auto', 4.5), makeModelEntry('auto-secondary', -1.25, '2026-01-16')],
       cliModels: [makeModelEntry('gpt-5', 99)],
-      autoModeAdoptionTrend: [{
+      fusionAdoptionTrend: [{
         date: '2026-01-15',
         newUsers: 2,
         returningUsers: 1,

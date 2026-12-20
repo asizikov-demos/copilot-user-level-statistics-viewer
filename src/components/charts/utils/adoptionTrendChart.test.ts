@@ -35,7 +35,6 @@ describe('getAdoptionTrendMetrics', () => {
 
   it('computes metrics using all days by default', () => {
     expect(getAdoptionTrendMetrics(data)).toEqual({
-      totalNewUsers: 4,
       avgDailyActive: 8 / 3,
       peakUsers: 4,
       cumulativeTotal: 4,
@@ -45,7 +44,6 @@ describe('getAdoptionTrendMetrics', () => {
 
   it('computes averages using active days only when configured', () => {
     expect(getAdoptionTrendMetrics(data, { useActiveDaysForAverages: true })).toEqual({
-      totalNewUsers: 4,
       avgDailyActive: 4,
       peakUsers: 4,
       cumulativeTotal: 4,
@@ -138,32 +136,27 @@ describe('padAdoptionTrendData for CLI report range', () => {
     const metricsFromRaw = getAdoptionTrendMetrics(rawData);
     const metricsFromPadded = getAdoptionTrendMetrics(paddedData);
 
-    expect(metricsFromRaw.totalNewUsers).toBe(3);
     expect(metricsFromRaw.avgDailyActive).toBe(2);
     // Padded version includes the zero-filled day so avgDailyActive is lower
     expect(metricsFromPadded.avgDailyActive).toBeCloseTo(4 / 3, 5);
-    // totalNewUsers and cumulativeTotal are unaffected since zeros don't add users
-    expect(metricsFromRaw.totalNewUsers).toBe(metricsFromPadded.totalNewUsers);
     expect(metricsFromRaw.cumulativeTotal).toBe(metricsFromPadded.cumulativeTotal);
   });
 });
 
 describe('createAdoptionTrendSummaryStats', () => {
-  it('returns consistent summary stat wiring', () => {
+  it('shows a single period-wide user count alongside daily adoption metrics', () => {
     const summary = createAdoptionTrendSummaryStats(
       {
-        totalNewUsers: 5,
         avgDailyActive: 2.5,
         peakUsers: 4,
         cumulativeTotal: 8,
         avgRetention: 62.5,
       },
-      { totalUsersLabel: 'Total Auto Users', newUsersColorClass: 'text-done' }
+      { totalUsersLabel: 'Total Users' }
     );
 
     expect(summary).toEqual([
-      { value: 8, label: 'Total Auto Users', colorClass: 'text-done' },
-      { value: 5, label: 'New Users (period)', colorClass: 'text-done' },
+      { value: 8, label: 'Total Users', colorClass: 'text-done' },
       { value: '2.5', label: 'Avg Daily Active', colorClass: 'text-success' },
       { value: 4, label: 'Peak Daily Users', colorClass: 'text-done' },
       { value: '62.5%', label: 'Avg Retention', colorClass: 'text-attention' },

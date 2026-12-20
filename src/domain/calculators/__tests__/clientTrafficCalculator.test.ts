@@ -83,7 +83,9 @@ describe('client traffic aggregation', () => {
 
   it('keeps traffic in worker results and on-demand details without changing legacy totals', () => {
     const traffic = client();
-    const base = makeMetric({ user_id: 1, day: '2026-10-22' });
+    const base = makeMetric({
+      user_id: 1, day: '2026-10-22', report_start_day: '2026-10-22', report_end_day: '2026-10-22',
+    });
     const legacy = aggregateMetrics([base]).aggregated;
     const { aggregated, userDetailAccumulator } = aggregateMetrics([{ ...base, totals_by_client: [traffic] }]);
     expect({ ...aggregated.clients, traffic: legacy.clients.traffic }).toEqual(legacy.clients);
@@ -96,7 +98,17 @@ describe('client traffic aggregation', () => {
     expect(aggregated.users.userSummaries).toEqual(
       legacy.users.userSummaries.map(user => ({ ...user, clients_used: ['opencode'], top_client: 'opencode' })),
     );
-    expect({ ...aggregated.models, selectionModeRequests: legacy.models.selectionModeRequests }).toEqual(legacy.models);
+    expect({
+      ...aggregated.models,
+      modelBreakdownData: {
+        ...aggregated.models.modelBreakdownData,
+        fusionAdoptionTrend: legacy.models.modelBreakdownData.fusionAdoptionTrend,
+      },
+      selectionModeRequests: legacy.models.selectionModeRequests,
+    }).toEqual(legacy.models);
+    expect(aggregated.models.modelBreakdownData.fusionAdoptionTrend).toEqual([
+      { date: '2026-10-22', newUsers: 1, returningUsers: 0, totalActiveUsers: 1, cumulativeUsers: 1 },
+    ]);
     expect(aggregated.models.selectionModeRequests).toMatchObject({
       recordCount: 1, reportedRecords: 1, excludedRequestCount: 0,
     });

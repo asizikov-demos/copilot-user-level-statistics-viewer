@@ -1,5 +1,7 @@
 .shell {
   --side-nav-width: 16rem;
+  --context-panel-width: 16rem;
+  --context-panel-start-inset: 0.75rem;
 }
 
 .collapsed {
@@ -14,14 +16,16 @@
   display: none;
 }
 
-/* Preserve at least 76rem of content beside both expanded navigation rails. */
+/* Keep the context panel's transparent inset from adding to the content gutter. */
 @media (min-width: 112rem) {
   .contextPanel {
     display: block;
+    width: var(--context-panel-width);
+    padding-left: var(--context-panel-start-inset);
   }
 
   .content.withContextPanel {
-    margin-right: 16rem;
+    margin-right: calc(var(--context-panel-width) - var(--context-panel-start-inset));
   }
 
   .compactContextNavigation {

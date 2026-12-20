@@ -2,7 +2,6 @@ import type { AggregatedMetrics } from '../types/aggregatedMetrics';
 
 export interface ClientsReadModel {
   traffic: AggregatedMetrics['clients']['traffic'];
-  telemetryWarnings: AggregatedMetrics['clients']['telemetryWarnings'];
   ideStats: AggregatedMetrics['clients']['ideStats'];
   multiIDEUsersCount: number;
   totalUniqueIDEUsers: number;
@@ -27,7 +26,6 @@ export function selectClientsReadModel(
 ): ClientsReadModel {
   return {
     traffic: metrics.clients.traffic,
-    telemetryWarnings: metrics.clients.telemetryWarnings,
     ideStats: metrics.clients.ideStats,
     multiIDEUsersCount: metrics.clients.multiIDEUsersCount,
     totalUniqueIDEUsers: metrics.clients.totalUniqueIDEUsers,

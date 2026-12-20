@@ -6,7 +6,7 @@ import ModelCategoryDistributionChart from '../../charts/ModelCategoryDistributi
 import ModelSelectionModeCharts from '../../charts/ModelSelectionModeCharts';
 import FusionModelSelectionCharts from '../../charts/FusionModelSelectionCharts';
 import ModelVendorDistributionChart from '../../charts/ModelVendorDistributionChart';
-import AutoModeAdoptionTrendChart from '../../charts/AutoModeAdoptionTrendChart';
+import FusionAdoptionTrendChart from '../../charts/FusionAdoptionTrendChart';
 import LocalByokSessionsChart from '../../charts/LocalByokSessionsChart';
 import ModelCategoryBreakdown from './ModelCategoryBreakdown';
 import ModelVendorBreakdown from './ModelVendorBreakdown';
@@ -26,7 +26,7 @@ export default function ModelDetailsView({ model }: ModelDetailsViewProps) {
     selectionModeRequests,
     modelVendors,
     autoModels,
-    autoModeAdoptionTrend,
+    fusionAdoptionTrend,
     dates,
     modelTotal,
     autoTotal,
@@ -40,13 +40,13 @@ export default function ModelDetailsView({ model }: ModelDetailsViewProps) {
   const [
     allModelsSection,
     fusionSection,
+    fusionAdoptionSection,
     modelTypesSection,
     selectionModesSection,
     modelsByCategorySection,
     modelVendorsSection,
     modelsByVendorSection,
     autoModelsSection,
-    autoAdoptionSection,
     customProvidersSection,
     localByokSection,
   ] = MODEL_DETAILS_SECTIONS;
@@ -65,6 +65,9 @@ export default function ModelDetailsView({ model }: ModelDetailsViewProps) {
         </div>
         <div id={fusionSection.id} className="scroll-mt-28">
           <FusionModelSelectionCharts data={selectionModeRequests} />
+        </div>
+        <div id={fusionAdoptionSection.id} className="scroll-mt-28">
+          <FusionAdoptionTrendChart data={fusionAdoptionTrend} />
         </div>
         <div id={modelTypesSection.id} className="scroll-mt-28">
           <ModelCategoryDistributionChart
@@ -91,9 +94,6 @@ export default function ModelDetailsView({ model }: ModelDetailsViewProps) {
         </div>
         <div id={autoModelsSection.id} className="scroll-mt-28">
           <ModelsUsageChart modelEntries={autoModels} dates={dates} totalInteractions={autoTotal} variant="auto" />
-        </div>
-        <div id={autoAdoptionSection.id} className="scroll-mt-28">
-          <AutoModeAdoptionTrendChart data={autoModeAdoptionTrend} />
         </div>
         <div id={customProvidersSection.id} className="scroll-mt-28">
           <CustomModelProvidersTable providers={customModelProviders} totalInteractions={modelTotal} />
