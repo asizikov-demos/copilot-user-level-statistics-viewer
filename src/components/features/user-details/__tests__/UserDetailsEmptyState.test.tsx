@@ -99,6 +99,77 @@ describe('user profile pull request statistics', () => {
 });
 
 describe('user profile empty state', () => {
+  describe('Copilot App version observations', () => {
+    function appTotals(
+      version: { app_version: string; sampled_at: string } | null | undefined,
+    ) {
+      return {
+        session_count: 0,
+        request_count: 0,
+        prompt_count: 0,
+        token_usage: { output_tokens_sum: 0, prompt_tokens_sum: 0, avg_tokens_per_request: 0 },
+        ...(version === undefined ? {} : { last_known_app_version: version }),
+      };
+    }
+
+    function detailsForAppVersion(
+      version: { app_version: string; sampled_at: string } | null | undefined,
+    ) {
+      const { userDetailAccumulator } = aggregateMetrics([makeMetric({
+        totals_by_copilot_app: appTotals(version),
+      })]);
+      return computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!;
+    }
+
+    it('shows the reported version and sample date in Activity by Client', () => {
+      const markup = render(detailsForAppVersion({
+        app_version: '1.2.3',
+        sampled_at: '2024-01-15T10:30:00.123Z',
+      }));
+
+      expect(markup).toContain('Activity by Client');
+      expect(markup).toContain('Client Version Observations');
+      expect(markup).toContain('Copilot App');
+      expect(markup).toContain('1.2.3');
+      expect(markup).toContain('2024-01-15T10:30:00.123Z');
+      expect(markup).toContain('reported observations');
+      expect(markup).toContain('not indicate whether a version is current or supported');
+    });
+
+    it('keeps repeated versions as separate reported samples instead of choosing a cross-report latest', () => {
+      const { userDetailAccumulator } = aggregateMetrics([
+        makeMetric({
+          day: '2024-01-15',
+          totals_by_copilot_app: appTotals({
+            app_version: '1.2.3',
+            sampled_at: '2024-01-15T10:30:00Z',
+          }),
+        }),
+        makeMetric({
+          day: '2024-01-16',
+          totals_by_copilot_app: appTotals({
+            app_version: '1.2.3',
+            sampled_at: '2024-01-16T10:30:00Z',
+          }),
+        }),
+      ]);
+      const markup = render(computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!);
+
+      expect(markup).toContain('2024-01-15T10:30:00Z');
+      expect(markup).toContain('2024-01-16T10:30:00Z');
+    });
+
+    it.each([
+      ['absent', undefined],
+      ['null', null],
+      ['empty', { app_version: '', sampled_at: '2024-01-15T10:30:00Z' }],
+    ] as const)('does not render a version observation when it is %s', (_state, version) => {
+      const markup = render(detailsForAppVersion(version));
+
+      expect(markup).not.toContain('Client Version Observations');
+    });
+  });
+
   it('keeps ordinary plugin-version reporting without showing historical upgrade inference', () => {
     const { userDetailAccumulator } = aggregateMetrics([makeMetric({
       totals_by_ide: [{

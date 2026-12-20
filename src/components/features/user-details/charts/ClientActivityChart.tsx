@@ -35,9 +35,18 @@ interface ClientActivityChartProps {
     cli_version: string;
     sampled_at: string;
   }[];
+  appVersions?: {
+    app_version: string;
+    sampled_at: string;
+  }[];
 }
 
-type VersionEntry = { name: string; version: string; sampled_at: string };
+type VersionEntry = {
+  name: string;
+  version: string;
+  sampled_at: string;
+  isCopilotAppObservation?: boolean;
+};
 type ClientActivityMeasure = 'interactions' | 'sessions' | 'requests';
 
 const headerLeftClass = 'px-6 py-3 text-left';
@@ -47,7 +56,9 @@ const valueCellClass = 'px-6 py-4 whitespace-nowrap text-sm text-default text-ri
 const versionColumns: TableColumn<VersionEntry>[] = [
   { id: 'name', header: 'Client', headerClassName: headerLeftClass, className: 'px-6 py-4 whitespace-nowrap text-sm font-medium text-default', renderCell: (r) => r.name },
   { id: 'version', header: 'Version', headerClassName: headerRightClass, className: valueCellClass, renderCell: (r) => r.version },
-  { id: 'sampled_at', header: 'Last Seen', headerClassName: headerRightClass, className: valueCellClass, renderCell: (r) => formatShortDate(r.sampled_at) },
+  { id: 'sampled_at', header: 'Sampled', headerClassName: headerRightClass, className: valueCellClass, renderCell: (r) => (
+    r.isCopilotAppObservation ? r.sampled_at : formatShortDate(r.sampled_at)
+  ) },
 ];
 
 function ClientName({ ide }: { ide: string }) {
@@ -104,6 +115,7 @@ export default function ClientActivityChart({
   reportEndDay,
   pluginVersions,
   cliVersions,
+  appVersions,
 }: ClientActivityChartProps) {
   const { colorScheme } = useTheme();
   const [selectedMeasure, setSelectedMeasure] = useState<ClientActivityMeasure | null>(null);
@@ -186,7 +198,6 @@ export default function ClientActivityChart({
   const chartTitle = measure === 'interactions'
     ? 'Daily Client Interactions'
     : measure === 'sessions' ? 'Daily Reported Client Sessions' : 'Daily Client Model Requests';
-  const hasCliVersions = cliVersions && cliVersions.length > 0;
   const allVersions = useMemo(() => [
     ...(pluginVersions || []).map(p => ({
       name: p.plugin,
@@ -198,8 +209,14 @@ export default function ClientActivityChart({
       version: c.cli_version,
       sampled_at: c.sampled_at,
     })),
-  ].sort((a, b) => new Date(b.sampled_at).getTime() - new Date(a.sampled_at).getTime()), [pluginVersions, cliVersions]);
-  const isEmpty = clientRows.length === 0 && !hasCliVersions && allVersions.length === 0 && !hasTraffic;
+    ...(appVersions || []).map(app => ({
+      name: 'Copilot App',
+      version: app.app_version,
+      sampled_at: app.sampled_at,
+      isCopilotAppObservation: true,
+    })),
+  ].sort((a, b) => new Date(b.sampled_at).getTime() - new Date(a.sampled_at).getTime()), [pluginVersions, cliVersions, appVersions]);
+  const isEmpty = clientRows.length === 0 && allVersions.length === 0 && !hasTraffic;
 
   const footer = (
     <>
@@ -226,7 +243,12 @@ export default function ClientActivityChart({
 
       {allVersions.length > 0 && (
         <div className="mt-8">
-          <h4 className="text-md font-semibold text-default mb-4">Client Versions</h4>
+          <h4 className="text-md font-semibold text-default mb-4">Client Version Observations</h4>
+          {appVersions && appVersions.length > 0 && (
+            <p className="mb-3 text-xs text-muted">
+              Copilot App versions are reported observations; they do not indicate whether a version is current or supported.
+            </p>
+          )}
           <MetricsTable
             data={allVersions}
             columns={versionColumns}
