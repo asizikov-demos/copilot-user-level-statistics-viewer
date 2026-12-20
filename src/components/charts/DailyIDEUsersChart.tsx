@@ -13,9 +13,6 @@ import { formatShortDate } from '../../utils/formatters';
 import { getIDEIcon, formatIDEName } from '../icons/IDEIcons';
 import ChartContainer from '../ui/ChartContainer';
 import type { DailyIdeUsersData } from '../../domain/calculators/dailyIdeUsersCalculator';
-import type { ClientTelemetryWarning } from '../../domain/calculators/clientTelemetryCalculator';
-import { getIDEMetadata } from '../../utils/ideMetadata';
-import ClientTelemetryNotice from '../ClientTelemetryNotice';
 
 registerChartJS();
 
@@ -23,14 +20,12 @@ interface DailyIDEUsersChartProps {
   data: DailyIdeUsersData;
   reportStartDay: string;
   reportEndDay: string;
-  telemetryWarnings?: ClientTelemetryWarning[];
 }
 
 export default function DailyIDEUsersChart({
   data,
   reportStartDay,
   reportEndDay,
-  telemetryWarnings = [],
 }: DailyIDEUsersChartProps) {
   const { colorScheme } = useTheme();
   const [selectedIde, setSelectedIde] = useState<string>('');
@@ -47,11 +42,6 @@ export default function DailyIDEUsersChart({
   }, [data, selectedIde]);
 
   const activeEntry = data.find(entry => entry.ide === activeIde);
-  const activeTelemetryWarnings = useMemo(() => {
-    const canonicalIde = getIDEMetadata(activeIde)?.canonicalKey;
-    return telemetryWarnings.filter(warning => warning.ide === canonicalIde);
-  }, [activeIde, telemetryWarnings]);
-
   const activeDays = activeEntry?.daily ?? [];
   const peakDailyUsers = activeDays.reduce(
     (max, day) => Math.max(max, day.uniqueUsers),
@@ -109,7 +99,6 @@ export default function DailyIDEUsersChart({
       description="Unique users interacting with the selected client each day."
       isEmpty={data.length === 0}
       emptyState="No client usage data available"
-      footer={<ClientTelemetryNotice key={activeIde} warnings={activeTelemetryWarnings} />}
       headerActions={
         <FormControl id="daily-ide-users-filter" className="min-w-44">
           <FormControl.Label>Client</FormControl.Label>

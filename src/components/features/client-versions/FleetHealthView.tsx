@@ -103,7 +103,7 @@ export default function FleetHealthView({ model, onUserClick }: FleetHealthViewP
           <Details className="rounded-md border border-default p-4">
             <Details.Summary>Historical October guidance for older exports</Details.Summary>
             <div className="mt-4">
-              <ClientTelemetryNotice warnings={model.telemetryWarnings} historicalGuidance />
+              <ClientTelemetryNotice warnings={model.telemetryWarnings} />
             </div>
           </Details>
         )}

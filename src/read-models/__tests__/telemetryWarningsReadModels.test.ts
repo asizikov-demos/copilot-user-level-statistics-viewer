@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeAggregatedMetrics } from '../../__tests__/factories/aggregatedMetrics';
 import type { ClientTelemetryWarning } from '../../domain/calculators/clientTelemetryCalculator';
-import { selectClientsReadModel, selectClientVersionsReadModel } from '../clients';
+import { selectClientVersionsReadModel } from '../clients';
 
 const warnings: ClientTelemetryWarning[] = [
   {
@@ -30,11 +30,7 @@ function makeMetricsWithWarnings() {
 }
 
 describe('telemetry warnings pass-through', () => {
-  it.each([
-    { name: 'selectClientsReadModel', select: selectClientsReadModel },
-    { name: 'selectClientVersionsReadModel', select: selectClientVersionsReadModel },
-  ])('$name exposes aggregate client telemetry warnings unchanged', ({ select }) => {
-    expect(select(makeMetricsWithWarnings()).telemetryWarnings).toEqual(warnings);
+  it('exposes aggregate client telemetry warnings unchanged for Fleet Health', () => {
+    expect(selectClientVersionsReadModel(makeMetricsWithWarnings()).telemetryWarnings).toEqual(warnings);
   });
-
 });

@@ -22,20 +22,19 @@ function makeWarning(overrides: Partial<ClientTelemetryWarning> = {}): ClientTel
   };
 }
 
-const noticeLabel = 'aria-label="Copilot client telemetry warning"';
+const noticeLabel = 'aria-label="Historical client version guidance"';
 
 describe('client telemetry notice', () => {
-  it('shows observed versions, upgrade instructions, uncertainty, and the announcement', () => {
+  it('shows historical versions, upgrade guidance, uncertainty, and the announcement', () => {
     const markup = renderToStaticMarkup(<ClientTelemetryNotice warnings={[makeWarning()]} />);
 
     expect(markup).toContain(noticeLabel);
     expect(markup).toContain('VS Code IDE 1.138.0');
-    expect(markup).toMatch(/<p [^>]*>Copilot agent telemetry: client upgrades may be needed<\/p>/);
+    expect(markup).toMatch(/<p [^>]*>October version inference, not API-confirmed reporting issues<\/p>/);
     expect(markup).not.toMatch(/<h[1-6]/);
     expect(markup).toContain('(1 user)');
     expect(markup).toContain('Update VS Code to 1.139.0 or later.');
-    expect(markup).toContain('missing activity cannot be backfilled');
-    expect(markup).toContain('Copilot CLI users do not need to upgrade');
+    expect(markup).toContain('not proof of a current installation or telemetry loss');
     expect(markup).toContain(`href="${CLIENT_TELEMETRY_ANNOUNCEMENT_URL}"`);
     expect(markup).toContain('rel="noopener noreferrer"');
   });
@@ -69,11 +68,9 @@ describe('client telemetry notice', () => {
       <FleetHealthView model={selectClientVersionsReadModel(metrics)} onUserClick={vi.fn()} />,
     );
 
-    expect(markup).not.toContain(noticeLabel);
-    expect(markup).not.toContain('client upgrades may be needed');
     expect(markup).toContain('Historical October guidance for older exports');
     expect(markup).toContain('October version inference, not API-confirmed reporting issues');
-    expect(markup.indexOf('aria-label="Historical client version guidance"')).toBeGreaterThan(markup.indexOf('id="client-version-health"'));
+    expect(markup.indexOf(noticeLabel)).toBeGreaterThan(markup.indexOf('id="client-version-health"'));
   });
 
   it('does not show October upgrade inference when API signals are reported', () => {
