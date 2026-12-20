@@ -48,3 +48,31 @@ the user's request.
   active assessment policy requires it, without inventing scores or revisions.
 - If the user's request spans multiple workflow phases, load each corresponding
   reference file just before that phase.
+
+## Changes walkthrough for visual PRs
+
+For PRs with user-visible UI changes, publish a **Changes walkthrough** in the
+PR's native GitHub **Artifacts** tab after opening the PR. Show what's changed
+with screenshots or a short recording. Use only the bundled synthetic sample
+or generated synthetic data; never use or publish real report data, including
+in screenshots or recordings. Non-visual PRs don't need a walkthrough.
+
+Use GitHub MCP's PR artifact tools when exposed, or the
+[`gh pr-artifact` extension](https://github.com/github/gh-pr-artifact) as a
+fallback. For example:
+
+```sh
+gh pr-artifact publish "$PR_URL" --name 'Changes walkthrough' \
+  --body-file walkthrough.md --attach after.png
+```
+
+Open the artifact from the PR's **Artifacts** tab or run
+`gh pr-artifact list "$PR_URL"` and
+`gh pr-artifact view "$PR_URL" "$ARTIFACT_NUMBER"` using the walkthrough's
+number from the list. Verify that the walkthrough and its media are present
+for the current PR head; recheck after follow-up pushes and refresh it if
+stale or missing. Include the verified artifact URL in the handoff, or report
+what blocked publication or verification. A PR body or comment attachment or
+a GitHub Actions artifact does not count.
+
+[Example Changes walkthrough](https://github.com/asizikov-demos/copilot-user-level-statistics-viewer/pull/872/artifacts/1)
