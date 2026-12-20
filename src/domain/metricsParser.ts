@@ -15,6 +15,20 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+function isUtcIso8601Timestamp(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  const match = value.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z|\+00:00)$/);
+  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  return new Date(value).toISOString().startsWith(`${match[1]}.`);
+}
+
+function isCopilotAppVersion(value: unknown): boolean {
+  return value == null
+    || (isRecord(value)
+      && typeof value.app_version === 'string'
+      && isUtcIso8601Timestamp(value.sampled_at));
+}
+
 function isUsageMetricsRequirements(value: unknown): boolean {
   return isRecord(value)
     && ['met', 'unmet', 'unknown'].every(key => {
@@ -162,6 +176,13 @@ export function parseMetricsLineResult(line: string, pool?: StringPool): Metrics
       && (!Array.isArray(clientTotals) || !clientTotals.every(isClientUsageTotals))
     ) {
       return { code: 'invalid_totals_by_client' };
+    }
+    const copilotAppTotals = parsedRaw.totals_by_copilot_app;
+    if (
+      copilotAppTotals != null
+      && (!isRecord(copilotAppTotals) || !isCopilotAppVersion(copilotAppTotals.last_known_app_version))
+    ) {
+      return { code: 'invalid_record_shape' };
     }
 
     // Validation: reject old schema lines containing deprecated fields

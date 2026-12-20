@@ -339,12 +339,18 @@ export function accumulateUserDetail(
     totals_by_language_feature: metric.totals_by_language_feature.map((lf) => ({ ...lf })),
     totals_by_language_model: metric.totals_by_language_model.map((lm) => ({ ...lm })),
     totals_by_model_feature: modelFeatureTotals.map((mf) => ({ ...mf })),
-    totals_by_copilot_app: metric.totals_by_copilot_app ? {
-      session_count: metric.totals_by_copilot_app.session_count,
-      request_count: metric.totals_by_copilot_app.request_count,
-      prompt_count: metric.totals_by_copilot_app.prompt_count,
-      token_usage: { ...metric.totals_by_copilot_app.token_usage },
-    } : undefined,
+    totals_by_copilot_app: metric.totals_by_copilot_app == null
+      ? metric.totals_by_copilot_app
+      : {
+        ...metric.totals_by_copilot_app,
+        session_count: metric.totals_by_copilot_app.session_count,
+        request_count: metric.totals_by_copilot_app.request_count,
+        prompt_count: metric.totals_by_copilot_app.prompt_count,
+        token_usage: { ...metric.totals_by_copilot_app.token_usage },
+        ...(metric.totals_by_copilot_app.last_known_app_version == null
+          ? {}
+          : { last_known_app_version: { ...metric.totals_by_copilot_app.last_known_app_version } }),
+      },
     totals_by_cli: metric.totals_by_cli ? {
       session_count: metric.totals_by_cli.session_count,
       request_count: metric.totals_by_cli.request_count,

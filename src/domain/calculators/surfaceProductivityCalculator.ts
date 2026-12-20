@@ -96,7 +96,7 @@ function getSurfaceActivity(metric: CopilotMetrics): Record<CopilotSurface, bool
       || hasFeatureActivity(metric, isCliFeature),
     copilotApp:
       (metric.used_copilot_app ?? false)
-      || hasNonZeroClientTotals(metric.totals_by_copilot_app)
+      || hasNonZeroClientTotals(metric.totals_by_copilot_app ?? undefined)
       || hasFeatureActivity(metric, isCopilotAppFeature),
   };
 }

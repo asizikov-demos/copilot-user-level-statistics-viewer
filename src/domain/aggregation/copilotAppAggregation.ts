@@ -20,7 +20,12 @@ export function accumulateCopilotAppAggregation(
   metric: CopilotMetrics
 ): void {
   ensureCliDates(accumulator, metric.day);
-  accumulateClientUsage(accumulator, metric.day, metric.user_id, metric.totals_by_copilot_app);
+  accumulateClientUsage(
+    accumulator,
+    metric.day,
+    metric.user_id,
+    metric.totals_by_copilot_app ?? undefined
+  );
   if (hasCopilotAppPresence(metric)) {
     accumulator.dailySessions.get(metric.day)!.users.add(metric.user_id);
   }

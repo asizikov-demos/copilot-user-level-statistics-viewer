@@ -52,6 +52,26 @@ describe('userDetailCalculator CLI and Copilot App data', () => {
     expect(userDetails([{ totals_by_copilot_app: totals }]).days[0].totals_by_copilot_app).toEqual(totals);
   });
 
+  it('preserves null Copilot App totals on the day entry', () => {
+    expect(userDetails([{ totals_by_copilot_app: null }]).days[0].totals_by_copilot_app).toBeNull();
+  });
+
+  it('preserves and copies the observed Copilot app version on the day entry', () => {
+    const version = { app_version: '1.2.3', sampled_at: '2026-12-20T23:10:00Z' };
+    const totals = {
+      session_count: 1,
+      request_count: 2,
+      prompt_count: 3,
+      token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+      last_known_app_version: version,
+    };
+    const day = userDetails([{ totals_by_copilot_app: totals }]).days[0];
+
+    expect(day.totals_by_copilot_app?.last_known_app_version).toEqual(version);
+    expect(day.totals_by_copilot_app?.last_known_app_version).not.toBe(version);
+    expect(day.totals_by_copilot_app?.token_usage).toEqual(totals.token_usage);
+  });
+
   it.each([
     {
       name: 'populated',

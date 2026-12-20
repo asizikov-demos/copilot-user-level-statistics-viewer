@@ -236,6 +236,36 @@ describe('metricsWorker protocol', () => {
       });
     });
 
+    it('excludes duplicate user-days that differ only by the reported Copilot app version', async () => {
+      const { send, find } = await loadWorker();
+      const appTotals = {
+        session_count: 1,
+        request_count: 2,
+        prompt_count: 3,
+        token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+      };
+      await send({
+        type: 'parseAndAggregate', id: 'app-version-conflict',
+        files: [metricFile('app-versions.ndjson',
+          { user_id: 1, totals_by_copilot_app: appTotals },
+          {
+            user_id: 1,
+            totals_by_copilot_app: {
+              ...appTotals,
+              last_known_app_version: { app_version: '1.2.3', sampled_at: '2026-12-20T23:10:00Z' },
+            },
+          },
+          { user_id: 2 },
+        )],
+      });
+
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 1,
+        integrity: { duplicateRecords: 0, conflictingRecords: 2, conflictingUserDays: 1 },
+        result: { overview: { stats: { uniqueUsers: 1 } } },
+      });
+    });
+
     it('fails closed when the replay cannot recover the indexed records', async () => {
       const { send, find } = await loadWorker();
       const file = new File([], 'short.ndjson');
