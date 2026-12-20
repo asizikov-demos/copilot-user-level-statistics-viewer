@@ -7,7 +7,13 @@ import {
   makeLanguageFeatureTotal,
   makeLanguageModelTotal,
 } from '../../__tests__/factories/metricTotals';
-import { parseMetricsLine, parseMetricsLineResult, parseMetricsLines, appendParsedMetricsFromLines } from '../metricsParser';
+import {
+  parseMetricsLine,
+  parseMetricsLineResult,
+  parseMetricsLines,
+  appendParsedMetricsFromLines,
+  consumeParsedMetricsFromLines,
+} from '../metricsParser';
 import { StringPool } from '../../utils/stringPool';
 import { splitNdjsonLines } from '../../utils/ndjsonParser';
 
@@ -213,6 +219,90 @@ describe('metricsParser', () => {
     ])('identifies malformed client traffic: %j', (clients) => {
       const result = parseMetricsLineResult(JSON.stringify({ ...makeParserMetric(), totals_by_client: clients }));
       expect(result).toEqual({ code: 'invalid_totals_by_client' });
+    });
+
+    it.each([
+      { app_version: '1.2.3', sampled_at: '2026-12-20T23:10:00Z' },
+      { app_version: '', sampled_at: '2026-12-20T23:10:00.123Z' },
+      { app_version: '1.2.3', sampled_at: '2026-12-20T23:10:00+00:00' },
+    ])('accepts a valid Copilot app version observation: %j', version => {
+      const result = parseMetricsLine(makeParserMetricLine({
+        totals_by_copilot_app: {
+          session_count: 1,
+          request_count: 2,
+          prompt_count: 3,
+          token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+          last_known_app_version: version,
+        },
+      }));
+
+      expect(result?.totals_by_copilot_app?.last_known_app_version).toEqual(version);
+    });
+
+    it.each([
+      { name: 'missing Copilot app totals', totals: undefined },
+      { name: 'null Copilot app totals', totals: null },
+      { name: 'missing version', totals: {
+        session_count: 1, request_count: 2, prompt_count: 3,
+        token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+      } },
+      { name: 'null version', totals: {
+        session_count: 1, request_count: 2, prompt_count: 3,
+        token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+        last_known_app_version: null,
+      } },
+    ])('accepts older Copilot app shape with $name', ({ totals }) => {
+      expect(parseMetricsLine(makeParserMetricLine({ totals_by_copilot_app: totals })))
+        .not.toBeNull();
+    });
+
+    it.each([
+      'not-an-object',
+      [],
+      {},
+      { app_version: 1, sampled_at: '2026-12-20T23:10:00Z' },
+      { app_version: '1.2.3' },
+      { app_version: '1.2.3', sampled_at: '2026-02-30T23:10:00Z' },
+      { app_version: '1.2.3', sampled_at: '2026-12-20T23:10:00+01:00' },
+    ])('rejects malformed Copilot app version observations: %j', version => {
+      expect(parseMetricsLineResult(JSON.stringify({
+        ...makeParserMetric(),
+        totals_by_copilot_app: {
+          session_count: 1,
+          request_count: 2,
+          prompt_count: 3,
+          token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+          last_known_app_version: version,
+        },
+      }))).toEqual({ code: 'invalid_record_shape' });
+    });
+
+    it('reports malformed app versions while keeping other valid parsed rows', () => {
+      const accepted: CopilotMetrics[] = [];
+      const rejected: Array<{ code: string; lineNumber?: number }> = [];
+      const parsed = consumeParsedMetricsFromLines([
+        { line: makeParserMetricLine({ user_id: 1 }), lineNumber: 1 },
+        {
+          line: JSON.stringify({
+            ...makeParserMetric({ user_id: 2 }),
+            totals_by_copilot_app: {
+              session_count: 1,
+              request_count: 2,
+              prompt_count: 3,
+              token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+              last_known_app_version: { app_version: '1.2.3', sampled_at: 'not-a-timestamp' },
+            },
+          }),
+          lineNumber: 2,
+        },
+        { line: makeParserMetricLine({ user_id: 3 }), lineNumber: 3 },
+      ], metric => accepted.push(metric), new StringPool(), (code, lineNumber) => {
+        rejected.push({ code, lineNumber });
+      });
+
+      expect(parsed).toBe(2);
+      expect(accepted.map(metric => metric.user_id)).toEqual([1, 3]);
+      expect(rejected).toEqual([{ code: 'invalid_record_shape', lineNumber: 2 }]);
     });
 
     it('reports only safe codes for syntax, schema and normalization failures without logging input', () => {

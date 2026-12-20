@@ -103,7 +103,7 @@ export function selectCopilotCliAndAppUsageReadModel(
     requestCount: totals?.request_count ?? 0,
   });
   const getCliTotals = (day: UserDetailedMetrics['days'][number]) => day.totals_by_cli;
-  const getAppTotals = (day: UserDetailedMetrics['days'][number]) => day.totals_by_copilot_app;
+  const getAppTotals = (day: UserDetailedMetrics['days'][number]) => day.totals_by_copilot_app ?? undefined;
   const hasActivity = userDetails.days.some(
     day => getCliTotals(day) !== undefined || getAppTotals(day) !== undefined
   );

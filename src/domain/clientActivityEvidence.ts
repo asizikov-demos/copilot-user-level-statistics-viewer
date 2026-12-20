@@ -78,12 +78,12 @@ export function hasCopilotAppPresence(metric: CopilotMetrics): boolean {
 export function hasReportedAppActivity(metric: CopilotMetrics): boolean {
   const sources = metric.workingPatternSources;
   const reportedUsage = sources ? sources.appFlag === true || sources.appIdeActivity : metric.used_copilot_app;
-  return Boolean(reportedUsage) || hasPositiveClientTotals(metric.totals_by_copilot_app);
+  return Boolean(reportedUsage) || hasPositiveClientTotals(metric.totals_by_copilot_app ?? undefined);
 }
 
 export function hasCopilotAppDayActivity(day: UserDayData): boolean {
   return Boolean(day.used_copilot_app)
-    || hasPositiveClientTotals(day.totals_by_copilot_app)
+    || hasPositiveClientTotals(day.totals_by_copilot_app ?? undefined)
     || day.totals_by_feature.some(row => isCopilotAppFeature(row.feature) && hasEditorCounts(row, positive))
     || day.totals_by_ide.some(row => row.ide === 'copilot_app' && getTotalUserInitiatedInteractionCount(row) > 0);
 }

@@ -62,6 +62,13 @@ export interface CopilotClientUsageTotals {
   };
 }
 
+export interface CopilotAppUsageTotals extends CopilotClientUsageTotals {
+  last_known_app_version?: {
+    app_version: string;
+    sampled_at: string;
+  } | null;
+}
+
 export interface LocalByokUsageTotals extends CopilotClientUsageTotals {
   byok_kind: string;
   surface: string;
@@ -213,7 +220,7 @@ export interface CopilotMetrics extends CliCustomizationFields {
   used_local_byok?: boolean | null;
   totals_by_local_byok?: LocalByokUsageTotals[] | null;
   ai_adoption_phase?: AIAdoptionPhase;
-  totals_by_copilot_app?: CopilotClientUsageTotals;
+  totals_by_copilot_app?: CopilotAppUsageTotals | null;
   totals_by_cli?: CopilotClientUsageTotals & {
     last_known_cli_version?: {
       sampled_at: string;
@@ -485,7 +492,7 @@ export interface UserDayData extends Pick<CopilotMetrics, 'client_telemetry_pres
     loc_suggested_to_add_sum: number;
     loc_suggested_to_delete_sum: number;
   }>;
-  totals_by_copilot_app?: CopilotClientUsageTotals;
+  totals_by_copilot_app?: CopilotAppUsageTotals | null;
   totals_by_cli?: {
     session_count: number;
     request_count: number;
