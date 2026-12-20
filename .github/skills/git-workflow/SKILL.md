@@ -66,11 +66,13 @@ gh pr-artifact publish "$PR_URL" --name 'Changes walkthrough' \
   --body-file walkthrough.md --attach after.png
 ```
 
-Open the artifact from the PR's **Artifacts** tab or read it back with
-`gh pr-artifact list` and `gh pr-artifact view`. Verify that the walkthrough
-and its media are present for the current PR head; recheck after follow-up
-pushes and refresh it if stale or missing. Include the verified artifact URL
-in the handoff, or report what blocked publication or verification. A PR body
-or comment attachment or a GitHub Actions artifact does not count.
+Open the artifact from the PR's **Artifacts** tab or run
+`gh pr-artifact list "$PR_URL"` and
+`gh pr-artifact view "$PR_URL" "$ARTIFACT_NUMBER"` using the walkthrough's
+number from the list. Verify that the walkthrough and its media are present
+for the current PR head; recheck after follow-up pushes and refresh it if
+stale or missing. Include the verified artifact URL in the handoff, or report
+what blocked publication or verification. A PR body or comment attachment or
+a GitHub Actions artifact does not count.
 
 [Example Changes walkthrough](https://github.com/asizikov-demos/copilot-user-level-statistics-viewer/pull/872/artifacts/1)
