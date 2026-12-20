@@ -1,5 +1,4 @@
 import type {
-  AutoModeAdoptionTrendEntry,
   CustomModelProviderUsage,
   ModelBreakdownData,
   ModelCategoryUsageEntry,
@@ -19,7 +18,6 @@ import {
 } from '../modelConfig';
 import { getCanonicalUserInitiatedInteractionCount } from '../assumedInteractions';
 import { compareDatesAsc } from './statsCalculators';
-import { computeAdoptionTrendFromUserSets } from './adoptionTrendHelpers';
 
 interface ModelAccEntry {
   total: number;
@@ -44,7 +42,6 @@ export interface ModelBreakdownAccumulator {
   autoModels: Map<string, ModelAccEntry>;
   cliModels: Map<string, ModelAccEntry>;
   appModels: Map<string, ModelAccEntry>;
-  autoModeUsersByDate: Map<string, Set<number>>;
   modelTotal: number;
   cliTotal: number;
   appTotal: number;
@@ -61,7 +58,6 @@ export function createModelBreakdownAccumulator(): ModelBreakdownAccumulator {
     autoModels: new Map(),
     cliModels: new Map(),
     appModels: new Map(),
-    autoModeUsersByDate: new Map(),
     modelTotal: 0,
     cliTotal: 0,
     appTotal: 0,
@@ -173,10 +169,6 @@ export function accumulateModelBreakdown(
 
   if (isActiveAutoModeFeature(modelFeature)) {
     accumulator.allDates.add(date);
-    if (!accumulator.autoModeUsersByDate.has(date)) {
-      accumulator.autoModeUsersByDate.set(date, new Set());
-    }
-    accumulator.autoModeUsersByDate.get(date)!.add(userId);
 
     const autoUsageCount = modelFeature.user_initiated_interaction_count > 0
       ? modelFeature.user_initiated_interaction_count
@@ -270,20 +262,9 @@ function buildModelVendorEntries(
   });
 }
 
-function computeAutoModeAdoptionTrend(
-  dates: string[],
-  usersByDate: Map<string, Set<number>>
-): AutoModeAdoptionTrendEntry[] {
-  const dateUserSets = dates.map((date) => ({
-    date,
-    users: usersByDate.get(date) ?? new Set<number>(),
-  }));
-  return computeAdoptionTrendFromUserSets(dateUserSets);
-}
-
 export function computeModelBreakdownData(
   accumulator: ModelBreakdownAccumulator
-): ModelBreakdownData {
+): Omit<ModelBreakdownData, 'fusionAdoptionTrend'> {
   const dates = Array.from(accumulator.allDates).sort(
     compareDatesAsc
   );
@@ -296,7 +277,6 @@ export function computeModelBreakdownData(
     autoModels: buildModelEntries(accumulator.autoModels),
     cliModels: buildModelEntries(accumulator.cliModels),
     appModels: buildModelEntries(accumulator.appModels),
-    autoModeAdoptionTrend: computeAutoModeAdoptionTrend(dates, accumulator.autoModeUsersByDate),
     dates,
     modelTotal: accumulator.modelTotal,
     cliTotal: accumulator.cliTotal,

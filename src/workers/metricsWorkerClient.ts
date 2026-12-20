@@ -38,7 +38,7 @@ function createBrowserWorker(): MetricsWorkerPort {
     throw new Error('Metrics worker is only available in the browser');
   }
 
-  return new Worker(`${getBasePath()}/workers/metricsWorker.js?protocol=4`);
+  return new Worker(`${getBasePath()}/workers/metricsWorker.js?protocol=5`);
 }
 
 export class MetricsWorkerClient {

@@ -100,7 +100,16 @@ describe('CustomModelProvidersTable', () => {
     const { container } = render(<ModelDetailsView model={model} />);
     const section = container.querySelector('#model-custom-providers');
     expect(section?.nextElementSibling?.id).toBe('model-local-byok');
-    expect(section?.previousElementSibling?.id).toBe('model-auto-adoption');
+    expect(section?.previousElementSibling?.id).toBe('model-usage-auto');
+  });
+
+  it('places Fusion Adoption Trend directly after Fusion Selection', () => {
+    const model = selectModelDetailsReadModel(makeAggregatedMetrics());
+    const { container } = render(<ModelDetailsView model={model} />);
+    const section = container.querySelector('#model-fusion-selection')?.nextElementSibling;
+    expect(section?.id).toBe('model-fusion-adoption');
+    expect(section?.textContent).toContain('Fusion Adoption Trend');
+    expect(screen.queryByText('Auto Mode Adoption Trend')).toBeNull();
   });
 
   it.each([

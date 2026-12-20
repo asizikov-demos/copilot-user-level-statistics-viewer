@@ -3,6 +3,7 @@ import { makeMetric } from '../../../__tests__/factories/metrics';
 import { makeModelFeatureTotal } from '../../../__tests__/factories/metricTotals';
 import type { ClientUsageTotals, CopilotMetrics } from '../../../types/metrics';
 import {
+  accumulateReportWindow,
   computeStats,
   createStatsAccumulator,
 } from '../../calculators/statsCalculator';
@@ -16,10 +17,12 @@ function aggregateModels(metrics: Partial<CopilotMetrics>[]) {
   const statsAccumulator = createStatsAccumulator();
   const accumulator = createModelAggregationAccumulator();
   for (const metric of metrics) {
-    accumulateModelAggregation(accumulator, statsAccumulator, makeMetric(metric));
+    const record = makeMetric(metric);
+    accumulateReportWindow(statsAccumulator, record);
+    accumulateModelAggregation(accumulator, statsAccumulator, record);
   }
   return {
-    result: finalizeModelAggregation(accumulator),
+    result: finalizeModelAggregation(accumulator, statsAccumulator),
     stats: computeStats(statsAccumulator, metrics.length),
   };
 }
@@ -184,7 +187,7 @@ describe('model aggregation', () => {
     expect(result.modelUsageData).toEqual([]);
   });
 
-  it('sums Fusion tier requests per model across clients and days without counting them as excluded', () => {
+  it('sums Fusion requests by model and counts unique adopters across tiers, clients, and days', () => {
     const token_usage = { prompt_tokens_sum: 0, output_tokens_sum: 0, avg_tokens_per_request: 0 };
     const client = (name: string, rows: Array<[string, string, number]>): ClientUsageTotals => ({
       client: name, request_count: 0, session_count: 0, token_usage,
@@ -193,15 +196,32 @@ describe('model aggregation', () => {
       })),
     });
     const { result } = aggregateModels([
-      { totals_by_client: [
-        client('github_app', [['gpt-6-luna', 'fusion_standard', 5], ['gpt-6.1-terra', 'fusion_standard', 8]]),
-        client('github_web', [['gpt-6-luna', 'fusion_standard', 4], ['gpt-6.2-sol', 'fusion_high', 2]]),
-      ] },
-      { totals_by_client: [
+      { day: '2024-01-17', user_id: 1, totals_by_client: [
         client('github_app', [['gpt-6.2-sol', 'fusion_max', 3], ['gpt-6-luna', 'fusion_unknown_tier', 6]]),
       ] },
-    ]);
+      { day: '2024-01-15', user_id: 1, totals_by_client: [
+        client('github_app', [['gpt-6-luna', 'fusion_standard', 5], ['gpt-6.1-terra', 'fusion_standard', 8]]),
+        client('github_web', [['gpt-6-luna', 'fusion_standard', 4], ['gpt-6.2-sol', 'fusion_high', 1]]),
+      ] },
+      { day: '2024-01-17', user_id: 2, totals_by_client: [
+        client('github_app', [['gpt-6.2-sol', 'fusion_high', 1]]),
+      ] },
+      { day: '2024-01-16', user_id: 3, totals_by_client: [
+        client('github_app', [
+          ['gpt-6.2-sol', 'fusion_max', 0],
+          ['gpt-6-luna', 'fusion_unknown_tier', 1],
+          ['gpt-6-luna', 'auto', 1],
+        ]),
+      ] },
+    ].map(record => ({ ...record, report_start_day: '2024-01-14', report_end_day: '2024-01-18' })));
 
+    expect(result.modelBreakdownData.fusionAdoptionTrend).toEqual([
+      { date: '2024-01-14', newUsers: 0, returningUsers: 0, totalActiveUsers: 0, cumulativeUsers: 0 },
+      { date: '2024-01-15', newUsers: 1, returningUsers: 0, totalActiveUsers: 1, cumulativeUsers: 1 },
+      { date: '2024-01-16', newUsers: 0, returningUsers: 0, totalActiveUsers: 0, cumulativeUsers: 1 },
+      { date: '2024-01-17', newUsers: 1, returningUsers: 1, totalActiveUsers: 2, cumulativeUsers: 2 },
+      { date: '2024-01-18', newUsers: 0, returningUsers: 0, totalActiveUsers: 0, cumulativeUsers: 2 },
+    ]);
     expect(result.selectionModeRequests.fusionTiers).toEqual([
       { tier: 'fusion_standard', models: [
         { model: 'gpt-6-luna', requestCount: 9 },
@@ -210,7 +230,7 @@ describe('model aggregation', () => {
       { tier: 'fusion_high', models: [{ model: 'gpt-6.2-sol', requestCount: 2 }] },
       { tier: 'fusion_max', models: [{ model: 'gpt-6.2-sol', requestCount: 3 }] },
     ]);
-    expect(result.selectionModeRequests.excludedRequestCount).toBe(6);
+    expect(result.selectionModeRequests.excludedRequestCount).toBe(7);
   });
 
   it('labels unknown code review models without reclassifying other clients or known models', () => {
@@ -325,22 +345,6 @@ describe('model aggregation', () => {
     }
   );
 
-  it('tracks Auto mode adoption separately from neutral model totals', () => {
-    const autoFeature = makeModelFeatureTotal('auto', 'chat_panel', 5);
-    const { result } = aggregateModels([
-      { user_id: 1, day: '2024-01-15', totals_by_model_feature: [autoFeature] },
-      { user_id: 2, day: '2024-01-15', totals_by_model_feature: [autoFeature] },
-      { user_id: 1, day: '2024-01-16', totals_by_model_feature: [autoFeature] },
-    ]);
-
-    expect(result.modelBreakdownData.autoModeAdoptionTrend).toEqual([
-      { date: '2024-01-15', newUsers: 2, returningUsers: 0, totalActiveUsers: 2, cumulativeUsers: 2 },
-      { date: '2024-01-16', newUsers: 0, returningUsers: 1, totalActiveUsers: 1, cumulativeUsers: 2 },
-    ]);
-    expect(result.modelBreakdownData.allModels).toEqual([]);
-    expect(result.modelBreakdownData.modelTotal).toBe(0);
-  });
-
   it('counts Auto activity even when user-initiated interactions are zero', () => {
     const { result } = aggregateModels([
       {
@@ -352,9 +356,6 @@ describe('model aggregation', () => {
 
     expect(result.modelBreakdownData.autoModels).toEqual([
       { model: 'auto', total: 1, dailyData: { '2024-01-15': 1 }, users: 1 },
-    ]);
-    expect(result.modelBreakdownData.autoModeAdoptionTrend).toEqual([
-      { date: '2024-01-15', newUsers: 1, returningUsers: 0, totalActiveUsers: 1, cumulativeUsers: 1 },
     ]);
   });
 

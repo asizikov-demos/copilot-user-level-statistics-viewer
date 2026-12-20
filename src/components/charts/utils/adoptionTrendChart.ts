@@ -39,6 +39,8 @@ interface AdoptionTrendMetricConfig {
 interface AdoptionTrendSummaryConfig {
   totalUsersLabel: string;
   newUsersColorClass?: string;
+  avgDailyActiveLabel?: string;
+  retentionLabel?: string;
 }
 
 interface AdoptionTrendMetrics {
@@ -78,14 +80,19 @@ export function createAdoptionTrendSummaryStats(
   metrics: AdoptionTrendMetrics,
   config: AdoptionTrendSummaryConfig
 ): SummaryStatItem[] {
-  const { totalUsersLabel, newUsersColorClass = 'text-accent' } = config;
+  const {
+    totalUsersLabel,
+    newUsersColorClass = 'text-accent',
+    avgDailyActiveLabel = 'Avg Daily Active',
+    retentionLabel = 'Avg Retention',
+  } = config;
 
   return [
     { value: metrics.cumulativeTotal, label: totalUsersLabel, colorClass: 'text-done' },
     { value: metrics.totalNewUsers, label: 'New Users (period)', colorClass: newUsersColorClass },
-    { value: metrics.avgDailyActive.toFixed(1), label: 'Avg Daily Active', colorClass: 'text-success' },
+    { value: metrics.avgDailyActive.toFixed(1), label: avgDailyActiveLabel, colorClass: 'text-success' },
     { value: metrics.peakUsers, label: 'Peak Daily Users', colorClass: 'text-done' },
-    { value: `${metrics.avgRetention}%`, label: 'Avg Retention', colorClass: 'text-attention' },
+    { value: `${metrics.avgRetention}%`, label: retentionLabel, colorClass: 'text-attention' },
   ];
 }
 

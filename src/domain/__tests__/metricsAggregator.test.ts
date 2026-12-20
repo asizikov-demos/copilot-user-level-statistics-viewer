@@ -523,7 +523,7 @@ describe('metricsAggregator cross-family consistency', () => {
   });
 
   describe('Auto mode', () => {
-    it('flags Auto users in summaries consistently with Auto model adoption', () => {
+    it('flags Auto users in summaries consistently with Auto model usage', () => {
       const { aggregated } = aggregateMetrics([
         makeMetric({
           totals_by_model_feature: [
@@ -533,7 +533,7 @@ describe('metricsAggregator cross-family consistency', () => {
       ]);
 
       expect(aggregated.users.userSummaries[0].used_auto_mode).toBe(true);
-      expect(aggregated.models.modelBreakdownData.autoModeAdoptionTrend).toHaveLength(1);
+      expect(aggregated.models.modelBreakdownData.autoModels).toHaveLength(1);
     });
   });
 

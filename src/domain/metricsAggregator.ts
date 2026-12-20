@@ -240,7 +240,7 @@ export function finalizeMetricsAggregation(
       coreStatsAggregation,
       userSummaryAggregation,
       languageAggregation: finalizeLanguageAggregation(accumulator.languages),
-      modelAggregation: finalizeModelAggregation(accumulator.models),
+      modelAggregation: finalizeModelAggregation(accumulator.models, stats),
       clientAggregation: finalizeClientAggregation(accumulator.clients, stats),
       cliAggregation: finalizeCliAggregation(accumulator.cli),
       customizationsAggregation: accumulator.customizations.finalize(),
