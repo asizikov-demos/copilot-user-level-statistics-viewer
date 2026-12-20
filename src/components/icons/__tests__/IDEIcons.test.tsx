@@ -19,6 +19,14 @@ describe('client icons', () => {
     }
   });
 
+  it.each(['jetbrains', 'intellij', 'pycharm', 'webstorm', 'rider', 'datagrip', 'goland', 'phpstorm', 'clion'])(
+    'backs %s badge cutouts with white instead of the page background',
+    client => {
+      const Icon = getIDEIcon(client);
+      expect(renderToStaticMarkup(<Icon />)).toMatch(/<rect [^>]*fill="#fff"><\/rect><path [^>]*fill="#000">/);
+    },
+  );
+
   it('uses compact native Octicons for Copilot, GitHub and the generic fallback', () => {
     for (const [client, iconClass] of [
       ['copilot_cli', 'octicon-copilot'],
