@@ -236,10 +236,18 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
     );
   }, [userDetails.days, userDetails.reportStartDay, userDetails.reportEndDay]);
 
+  const copilotAppVersions = useMemo(
+    () => userDetails.days.flatMap(day => {
+      const version = day.totals_by_copilot_app?.last_known_app_version;
+      return version && version.app_version.length > 0 ? [{ ...version }] : [];
+    }),
+    [userDetails.days],
+  );
   const hasClientActivity = ideAggregates.length > 0
     || userDetails.clientTraffic.summary.reportedRecords > 0
     || userDetails.days.some(day => day.totals_by_cli != null)
-    || featureAggregates.some(feature => isCliFeature(feature.feature));
+    || featureAggregates.some(feature => isCliFeature(feature.feature))
+    || copilotAppVersions.length > 0;
   const hasDetailedActivity = hasClientActivity
     || featureAggregates.length > 0
     || languageFeatureAggregates.length > 0
@@ -412,6 +420,7 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
             reportEndDay={userDetails.reportEndDay}
             pluginVersions={userDetails.pluginVersions}
             cliVersions={userDetails.cliVersions}
+            appVersions={copilotAppVersions}
           />
         </div>
       )}
