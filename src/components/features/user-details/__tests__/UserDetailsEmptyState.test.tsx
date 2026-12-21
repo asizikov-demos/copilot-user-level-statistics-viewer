@@ -51,12 +51,12 @@ describe('user profile pull request statistics', () => {
     const container = document.createElement('div');
     container.innerHTML = render(details);
     const section = within(container.querySelector<HTMLElement>('#user-details-pull-requests')!);
-    const heading = section.getByRole('heading', { name: 'Pull Request Statistics' });
+    const heading = section.getByRole('heading', { name: 'Copilot Review Coverage' });
     const card = heading.closest<HTMLElement>('[data-component="ChartContainer"]')!;
     return { section, card: within(card) };
   }
 
-  it('shows report totals and distinct reporting days for the selected user above the daily chart', () => {
+  it('leads with Copilot review coverage of merged PRs and lists the other totals for the selected user', () => {
     const { section, card } = renderPullRequests([
       { day: '2024-01-15', pull_requests: {
         total_created: 12, total_created_by_copilot: 3, total_merged: 9, total_merged_created_by_copilot: 2,
@@ -71,30 +71,29 @@ describe('user profile pull request statistics', () => {
       { day: '2024-01-18', user_id: 2, pull_requests: { total_created: 100 } },
     ]);
 
-    expect(section.getAllByRole('heading').map(heading => heading.textContent)).toEqual([
-      'Pull Request Statistics', 'Daily Pull Requests',
-    ]);
+    expect(section.getAllByRole('heading').map(heading => heading.textContent)).toEqual(['Copilot Review Coverage']);
     expect(card.getByText('Reported days:').parentElement?.textContent).toBe('Reported days: 2');
-    expect(card.getByText('Created').parentElement?.textContent).toBe('17Created4 by Copilot');
-    expect(card.getByText('Merged').parentElement?.textContent).toBe('13Merged3 created by Copilot');
-    expect(card.getByText('Merged with Copilot review').parentElement?.textContent).toBe('6Merged with Copilot review');
-    expect(card.getByText('Reviewed by user').parentElement?.textContent).toBe('3Reviewed by user');
-    expect(card.getByText('Copilot reviews').parentElement?.textContent).toBe('21Copilot reviews');
+    expect(card.getByText('46%')).toBeTruthy();
+    expect(card.getByText('6 of 13 merged PRs had a Copilot review')).toBeTruthy();
+    expect(card.getByText('Created').parentElement?.textContent).toBe('Created17 4 by Copilot');
+    expect(card.getByText('Merged PRs created by Copilot').parentElement?.textContent).toBe('Merged PRs created by Copilot3 of 13 merged');
+    expect(card.getByText('Reviewed by user').parentElement?.textContent).toBe('Reviewed by user3 pull requests');
+    expect(card.getByText('Copilot reviews').parentElement?.textContent).toBe('Copilot reviews21 counted separately');
   });
 
   it('shows zero counts when pull requests are reported with no activity', () => {
-    const { section, card } = renderPullRequests([{ pull_requests: { total_created: 0 } }]);
+    const { card } = renderPullRequests([{ pull_requests: { total_created: 0 } }]);
 
-    expect(card.getByText('Created').parentElement?.textContent).toBe('0Created0 by Copilot');
-    expect(section.getByRole('heading', { name: 'Daily Pull Requests' })).toBeTruthy();
+    expect(card.getByText('N/A')).toBeTruthy();
+    expect(card.getByText('No merged PRs reported')).toBeTruthy();
+    expect(card.getByText('Created').parentElement?.textContent).toBe('Created0 0 by Copilot');
   });
 
   it('shows an empty state instead of zero counts when pull requests are not reported', () => {
-    const { section, card } = renderPullRequests([{}, { day: '2024-01-16', pull_requests: null }]);
+    const { card } = renderPullRequests([{}, { day: '2024-01-16', pull_requests: null }]);
 
     expect(card.getByRole('heading', { name: 'No pull request data reported' })).toBeTruthy();
     expect(card.queryByText('Created')).toBeNull();
-    expect(section.queryByRole('heading', { name: 'Daily Pull Requests' })).toBeNull();
   });
 });
 

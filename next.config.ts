@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
   env: {
     NEXT_PUBLIC_BASE_PATH: basePath,
   },
+  // Keep `next dev` from writing managed agent instructions into AGENTS.md.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+    agentFeedback: false,
+  },
 };
 
 export default nextConfig;
