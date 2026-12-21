@@ -109,13 +109,13 @@ export const FEATURE_ADOPTION_CHART_METADATA = [
   { key: 'codeReviewUsers', label: 'Copilot Code Review', description: 'Users who used Copilot code review (active or passive)' },
 ] as const;
 
-export const FEATURE_ADOPTION_RADAR_METADATA = [
-  { key: 'agentInteractions', label: 'Agent Mode', summaryLabel: 'Agent', unit: 'interactions' },
-  { key: 'planInteractions', label: 'Plan Mode', summaryLabel: 'Plan', unit: 'interactions' },
-  { key: 'cliInteractions', label: 'CLI', summaryLabel: 'CLI', unit: 'interactions' },
-  { key: 'cloudAgentDays', label: 'Cloud Agent', summaryLabel: 'Cloud Agent (days)', unit: 'active days' },
-  { key: 'copilotAppInteractions', label: 'Copilot App', summaryLabel: 'Copilot App', unit: 'interactions' },
-  { key: 'completionInteractions', label: 'Completions', summaryLabel: 'Completions', unit: 'interactions' },
+export const USAGE_PROFILE_RADAR_METADATA = [
+  { key: 'github_web', label: 'GitHub Web', unit: 'model requests', clients: ['github_web'] },
+  { key: 'code_review', label: 'Code Review', unit: 'model requests', clients: ['code_review'] },
+  { key: 'cloud_agent', label: 'Cloud Agent', unit: 'model requests', clients: ['cloud_agent'] },
+  { key: 'app_cli', label: 'App & CLI', unit: 'model requests', clients: ['github_app', 'copilot_app', 'copilot_cli'] },
+  { key: 'chat_panel_agent_mode', label: 'Agent Mode', unit: 'interactions' },
+  { key: 'code_completion', label: 'Completions', unit: 'interactions' },
 ] as const;
 
 export function getFeatureTaxonomy(): readonly FeatureTaxonomyEntry[] {

@@ -124,7 +124,7 @@ export const radarDatasetDefaults = {
 export function createRadarDataset(
   color: string,
   label: string,
-  data: number[],
+  data: Array<number | null>,
   options: Record<string, unknown> = {}
 ) {
   return {
