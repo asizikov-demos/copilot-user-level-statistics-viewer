@@ -3,8 +3,9 @@
 import type { UserDayData } from '../../../../types/metrics';
 import type { UserReportingQuality } from '../../../../types/reportingQuality';
 import type { ActivityCalendarData } from '../../../../domain/calculators/activityCalendarCalculator';
+import type { UserDetailedMetrics } from '../../../../types/aggregatedMetrics';
 import ActivityCalendar from '../day-details/ActivityCalendar';
-import FeatureAdoptionRadarChart from '../charts/FeatureAdoptionRadarChart';
+import UsageProfileRadarChart from '../charts/UsageProfileRadarChart';
 
 interface UserDetailsOverviewSectionProps {
   sectionId: string;
@@ -14,11 +15,9 @@ interface UserDetailsOverviewSectionProps {
   activityCalendar: ActivityCalendarData;
   reportingQuality: UserReportingQuality;
   onDayClick: (date: string, dayData?: UserDayData) => void;
-  agentInteractions: number;
-  planInteractions: number;
-  cliInteractions: number;
-  cloudAgentDays: number;
-  copilotAppInteractions: number;
+  clientRequests: UserDetailedMetrics['presentationSummary']['clientRequests'];
+  hasReportedClientTraffic: boolean;
+  agentModeInteractions: number;
   completionInteractions: number;
 }
 
@@ -30,11 +29,9 @@ export default function UserDetailsOverviewSection({
   activityCalendar,
   reportingQuality,
   onDayClick,
-  agentInteractions,
-  planInteractions,
-  cliInteractions,
-  cloudAgentDays,
-  copilotAppInteractions,
+  clientRequests,
+  hasReportedClientTraffic,
+  agentModeInteractions,
   completionInteractions,
 }: UserDetailsOverviewSectionProps) {
   return (
@@ -51,12 +48,10 @@ export default function UserDetailsOverviewSection({
         />
       </div>
       <div className="lg:col-span-1">
-        <FeatureAdoptionRadarChart
-          agentInteractions={agentInteractions}
-          planInteractions={planInteractions}
-          cliInteractions={cliInteractions}
-          cloudAgentDays={cloudAgentDays}
-          copilotAppInteractions={copilotAppInteractions}
+        <UsageProfileRadarChart
+          clientRequests={clientRequests}
+          hasReportedClientTraffic={hasReportedClientTraffic}
+          agentModeInteractions={agentModeInteractions}
           completionInteractions={completionInteractions}
         />
       </div>

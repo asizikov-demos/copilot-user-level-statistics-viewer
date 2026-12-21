@@ -182,12 +182,6 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
   const { featureAggregates, ideAggregates, languageFeatureAggregates, modelFeatureAggregates } = userDetails;
   const usedAutoMode = userSummary.used_auto_mode ?? modelFeatureAggregates.some(isActiveAutoModeFeature);
 
-  const agentInteractions = presentationSummary.featureInteractions.chat_panel_agent_mode ?? 0;
-  const planInteractions = presentationSummary.featureInteractions.chat_panel_plan_mode ?? 0;
-  const copilotAppInteractions = presentationSummary.featureInteractions.copilot_app ?? 0;
-  const completionInteractions = presentationSummary.featureInteractions.code_completion ?? 0;
-  const cliInteractions = presentationSummary.totalCliPrompts;
-
   // Client identities keep their colors when ranks change.
   const { ideDistribution, clientRequestDistribution } = useMemo(() => {
     const toDistribution = (clients: typeof presentationSummary.clientInteractions): CompositionEntry[] =>
@@ -294,12 +288,10 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
         activityCalendar={userDetails.activityCalendar}
         reportingQuality={userDetails.reportingQuality}
         onDayClick={handleDayClick}
-        agentInteractions={agentInteractions}
-        planInteractions={planInteractions}
-        cliInteractions={cliInteractions}
-        cloudAgentDays={userSummary.cloud_agent_days}
-        copilotAppInteractions={copilotAppInteractions}
-        completionInteractions={completionInteractions}
+        clientRequests={presentationSummary.clientRequests}
+        hasReportedClientTraffic={userDetails.clientTraffic.summary.reportedRecords > 0}
+        agentModeInteractions={presentationSummary.featureInteractions.chat_panel_agent_mode ?? 0}
+        completionInteractions={presentationSummary.featureInteractions.code_completion ?? 0}
       />
 
       <div id={summarySection.id} className="scroll-mt-28">

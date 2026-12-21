@@ -100,7 +100,7 @@ Copilot Impact and user-details views omit a standalone Edit Mode Impact chart. 
 
 Copilot Impact opens with a Pull Requests card summing `pull_requests` counts per user-day: created, merged, merged with a Copilot review, and Copilot reviews, with Copilot-created counts as sublabels. The header shows reporting coverage. Copilot reviews are not presented as a share of user reviews, because they can exceed them. User Details shows a worker-computed Pull Request Statistics card with totals for that user and the number of distinct reported days, followed by the daily grouped-bar chart. Reported zeros remain distinct from missing data. The day details modal shows a Pull Requests card when that day reports `pull_requests`.
 
-The user Feature Adoption radar shows Agent Mode, Plan Mode, CLI, Cloud Agent, Copilot App, and Completions. Copilot App uses worker-aggregated `copilot_app` feature interactions; Cloud Agent uses distinct active days from `userSummary.cloud_agent_days`. Cloud Agent's day count is labeled separately in the footer and tooltip because it is not comparable to interaction counts.
+The user Usage Profile radar uses worker-aggregated client model requests for GitHub Web, Code Review, Cloud Agent, and App & CLI (`github_app`, `copilot_app`, and `copilot_cli`). Agent Mode and Completions use interactions. Tooltips identify the unit, and request axes remain unplotted when no client traffic was reported.
 
 ## Metric Interpretation
 

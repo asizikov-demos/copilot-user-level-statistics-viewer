@@ -3,6 +3,8 @@ import type { ChartProps } from 'react-chartjs-2';
 import type { TooltipItem, TooltipModel } from 'chart.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
+import { makeFeatureTotal } from '../../../../__tests__/factories/metricTotals';
+import { withAssumedUserInitiatedInteractionCount } from '../../../../domain/assumedInteractions';
 import { NavigationProvider } from '../../../../state/NavigationContext';
 import UserDetailsView from '../UserDetailsView';
 import { makeUserDetails, makeUserDetailsViewModel } from './helpers/userDetailsFixtures';
@@ -19,23 +21,37 @@ vi.mock('react-chartjs-2', () => ({
 
 afterEach(() => radar.mockClear());
 
+function featureAggregate(feature: string, interactions: number) {
+  return withAssumedUserInitiatedInteractionCount(makeFeatureTotal(feature, interactions));
+}
+
 describe('user details features used', () => {
-  it('replaces Ask and Edit radar values with Cloud Agent days and Copilot App interactions', () => {
-    const details = makeUserDetails();
+  it('uses client model requests on four axes and interactions for Agent Mode and Completions', () => {
     const model = makeUserDetailsViewModel({
       userSummary: makeUserSummary({ cloud_agent_days: 3 }),
       userDetails: makeUserDetails({
-        presentationSummary: {
-          ...details.presentationSummary,
-          totalCliPrompts: 1057,
-          featureInteractions: {
-            chat_panel_agent_mode: 11,
-            chat_panel_plan_mode: 12,
-            chat_panel_ask_mode: 90,
-            chat_panel_edit_mode: 80,
-            copilot_app: 25,
-            code_completion: 14,
+        featureAggregates: [
+          featureAggregate('chat_panel_agent_mode', 90),
+          featureAggregate('copilot_app', 25),
+          featureAggregate('code_completion', 14),
+        ],
+        clientTraffic: {
+          summary: {
+            recordCount: 1, reportedRecords: 1, activeUsers: 1,
+            clients: [
+              { client: 'github_app', requestCount: 10 },
+              { client: 'copilot_app', requestCount: 2 },
+              { client: 'code_review', requestCount: 5 },
+              { client: 'copilot_cli', requestCount: 23 },
+              { client: 'cloud_agent', requestCount: 11 },
+              { client: 'github_web', requestCount: 7 },
+              { client: 'vscode', requestCount: 100 },
+            ].map(client => ({
+              ...client, promptTokens: 0, outputTokens: 0, avgTokensPerRequest: 0,
+              activeUsers: 1, reportedSessionCount: 99, models: [],
+            })),
           },
+          daily: [],
         },
       }),
     });
@@ -44,44 +60,55 @@ describe('user details features used', () => {
     );
     const props = radar.mock.lastCall?.[0];
     expect(props?.data.labels).toEqual([
-      'Agent Mode', 'Plan Mode', 'CLI', 'Cloud Agent', 'Copilot App', 'Completions',
+      'GitHub Web', 'Code Review', 'Cloud Agent', 'App & CLI', 'Agent Mode', 'Completions',
     ]);
-    expect(props?.data.datasets[0].data).toEqual([11, 12, 1057, 3, 25, 14]);
-    expect(markup).toContain('Cloud Agent (days): <strong>3</strong>');
-    expect(markup).toContain('Copilot App: <strong>25</strong>');
-    expect(markup).not.toContain('Ask: <strong>');
-    expect(markup).not.toContain('Edit: <strong>');
+    expect(props?.data.datasets[0].data).toEqual([7, 5, 11, 35, 90, 14]);
+    expect(markup).toContain('Cloud Agent: <strong>11</strong>');
+    expect(markup).toContain('App &amp; CLI: <strong>35</strong>');
     const tooltip = props?.options?.plugins?.tooltip?.callbacks?.label;
-    const context = { label: 'Cloud Agent', dataIndex: 3, parsed: { r: 3 } } as TooltipItem<'radar'>;
-    expect(tooltip?.call({} as TooltipModel<'radar'>, context)).toBe('Cloud Agent: 3 active days');
+    const context = { label: 'Cloud Agent', dataIndex: 2, parsed: { r: 11 } } as TooltipItem<'radar'>;
+    expect(tooltip?.call({} as TooltipModel<'radar'>, context)).toBe('Cloud Agent: 11 model requests');
     expect(tooltip?.call({} as TooltipModel<'radar'>, {
-      ...context, label: 'Copilot App', dataIndex: 4, parsed: { r: 25 },
-    })).toBe('Copilot App: 25 interactions');
+      ...context, label: 'Completions', dataIndex: 5, parsed: { r: 14 },
+    })).toBe('Completions: 14 interactions');
   });
 
   it.each([
-    { cloudAgentDays: 2, appInteractions: 0, visible: true },
-    { cloudAgentDays: 0, appInteractions: 7, visible: true },
-    { cloudAgentDays: 0, appInteractions: 0, visible: false },
-  ])('keeps the radar visible for either replacement feature: %j', ({ cloudAgentDays, appInteractions, visible }) => {
-    const details = makeUserDetails();
+    { reportedRecords: 0, requestValue: null, display: 'Not reported' },
+    { reportedRecords: 1, requestValue: 0, display: '0' },
+  ])('distinguishes unreported requests from reported zero with completions: %j', ({ reportedRecords, requestValue, display }) => {
     const model = makeUserDetailsViewModel({
-      userSummary: makeUserSummary({ cloud_agent_days: cloudAgentDays }),
+      userSummary: makeUserSummary({ cloud_agent_days: 2 }),
       userDetails: makeUserDetails({
-        presentationSummary: {
-          ...details.presentationSummary,
-          featureInteractions: {
-            chat_panel_ask_mode: 90,
-            chat_panel_edit_mode: 80,
-            copilot_app: appInteractions,
-          },
-        },
+        featureAggregates: [featureAggregate('code_completion', 14)],
+        clientTraffic: { summary: { recordCount: 1, reportedRecords, activeUsers: 0, clients: [] }, daily: [] },
       }),
     });
-    renderToStaticMarkup(
+    const markup = renderToStaticMarkup(
       <NavigationProvider><UserDetailsView model={model} /></NavigationProvider>,
     );
-    expect(radar.mock.calls.length > 0).toBe(visible);
+    expect(radar.mock.lastCall?.[0].data.datasets[0].data).toEqual([
+      requestValue, requestValue, requestValue, requestValue, 0, 14,
+    ]);
+    expect(markup).toContain(`Cloud Agent: <strong>${display}</strong>`);
+  });
+
+  it.each([
+    { reportedRecords: 0, message: 'No Agent Mode or completion interactions; model requests not reported' },
+    { reportedRecords: 1, message: 'No model requests for these features or Agent Mode and completion interactions' },
+  ])('does not backfill requests with legacy App interactions or Cloud Agent days: %j', ({ reportedRecords, message }) => {
+    const model = makeUserDetailsViewModel({
+      userSummary: makeUserSummary({ cloud_agent_days: 2 }),
+      userDetails: makeUserDetails({
+        featureAggregates: [featureAggregate('copilot_app', 25)],
+        clientTraffic: { summary: { recordCount: 1, reportedRecords, activeUsers: 0, clients: [] }, daily: [] },
+      }),
+    });
+    const markup = renderToStaticMarkup(
+      <NavigationProvider><UserDetailsView model={model} /></NavigationProvider>,
+    );
+    expect(radar).not.toHaveBeenCalled();
+    expect(markup).toContain(message);
   });
 
   it.each([
