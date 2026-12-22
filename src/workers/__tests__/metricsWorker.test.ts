@@ -593,6 +593,43 @@ describe('metricsWorker protocol', () => {
       expect(JSON.stringify(responses)).not.toContain('private-');
     });
 
+    it('skips wrong-typed root and breakdown counts before aggregating valid user-days', async () => {
+      const { send, find, responses } = await loadWorker();
+      const first = makeMetric({ user_initiated_interaction_count: 5 });
+      const second = { ...first, day: '2024-01-16' };
+      const wrongCounts = {
+        user_initiated_interaction_count: '5',
+        code_generation_activity_count: '5',
+        code_acceptance_activity_count: '5',
+        loc_added_sum: '5',
+        loc_deleted_sum: '5',
+        loc_suggested_to_add_sum: '5',
+        loc_suggested_to_delete_sum: '5',
+      };
+      const rows = [
+        { ...first, ...wrongCounts, user_id: 2, user_login: 'private-login' },
+        { ...second, ...wrongCounts, user_id: 2, user_login: 'private-login' },
+        { ...first, user_id: 3, totals_by_ide: [{ ...makeIdeTotal('vscode'), loc_added_sum: 'private-value' }] },
+        first,
+        second,
+      ];
+      await send({
+        type: 'parseAndAggregate', id: 'invalid-counts',
+        files: [createChunkedFile(rows.map(row => `${JSON.stringify(row)}\n`))],
+      });
+      expect(find('parseAndAggregateResult')).toMatchObject({
+        recordCount: 2,
+        diagnostics: {
+          acceptedCount: 2, rejectedCount: 3,
+          examples: [1, 2, 3].map(lineNumber => ({
+            fileIndex: 1, fileName: 'metrics.ndjson', lineNumber, code: 'invalid_core_counts',
+          })),
+        },
+        result: { users: { userSummaries: [{ total_user_initiated_interactions: 10 }] } },
+      });
+      expect(JSON.stringify(responses)).not.toContain('private-');
+    });
+
     it('retains all-invalid diagnostics even alongside a failed read, without keeping profile data', async () => {
       const { send, find, responses } = await loadWorker();
       await send({

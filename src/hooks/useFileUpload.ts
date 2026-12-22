@@ -17,6 +17,7 @@ const rejectionReasons: Record<MetricRejectionCode, string> = {
   invalid_totals_by_client: 'Check client and model entries, counts and token totals in totals_by_client',
   deprecated_loc_fields: 'Replace deprecated LOC fields with the current user-level export format',
   missing_loc_fields: 'Missing required LOC fields; use the current user-level export',
+  invalid_core_counts: 'Required activity counts must be present, and activity and LOC counts must be finite numbers',
   invalid_ai_credits_used: 'ai_credits_used must be a finite number or null',
   invalid_record_shape: 'Check nested fields against the user-level export format',
 };
