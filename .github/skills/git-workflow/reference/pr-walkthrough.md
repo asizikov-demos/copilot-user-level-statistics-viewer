@@ -84,6 +84,8 @@ return { resultType: p.resultType, content: p.content };
 - Include the artifact URL
   (`https://github.com/<owner>/<repo>/pull/<n>/artifacts/<number>`) in the
   handoff and tell reviewers to switch to **Preview**.
+- If an artifact shows real data or was published by mistake, delete it with
+  `gh api --method DELETE repos/<owner>/<repo>/pulls/<n>/artifacts/<number>`.
 
 ## Fallback
 
