@@ -25,7 +25,7 @@ describe('modelConfig', () => {
   });
 
   describe('known model catalog', () => {
-    // Pricing-table snapshot checked on 2026-12-19; context tiers share model identities.
+    // Pricing-table snapshot checked on 2026-12-22; context tiers share model identities.
     // https://docs.github.com/en/copilot/reference/copilot-billing/models-and-pricing
     it.each([
       ['GPT-5.3-Codex', 'Powerful', 'OpenAI'],
@@ -46,8 +46,10 @@ describe('modelConfig', () => {
       ['Claude Sonnet 4.6', 'Versatile', 'Anthropic'],
       ['Claude Opus 4.8', 'Powerful', 'Anthropic'],
       ['Claude Opus 5.5', 'Powerful', 'Anthropic'],
+      ['Claude Opus 5.6', 'Powerful', 'Anthropic'],
       ['Claude Sonnet 5', 'Versatile', 'Anthropic'],
       ['Claude Sonnet 5.5', 'Versatile', 'Anthropic'],
+      ['Claude Sonnet 5.6', 'Versatile', 'Anthropic'],
       ['Claude Opus 4.8 (fast mode) (preview)', 'Powerful', 'Anthropic'],
       ['Claude Fable 5', 'Powerful', 'Anthropic'],
       ['Claude Fable 5.1', 'Powerful', 'Anthropic'],
