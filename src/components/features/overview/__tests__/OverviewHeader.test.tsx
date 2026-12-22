@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
+import { render, screen, within } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import type {
   OverviewBillingMonth,
@@ -50,26 +51,15 @@ const model = makeModel({
 });
 
 describe('OverviewHeader', () => {
-  it('keeps the accessible daily activity list outside the atomic image role', async () => {
-    let renderer: ReactTestRenderer | undefined;
-    try {
-      await act(async () => {
-        renderer = create(<OverviewHeader model={model} enterpriseName="acme" />);
-      });
+  it('keeps the accessible daily activity list outside the atomic image role', () => {
+    render(<OverviewHeader model={model} enterpriseName="acme" />);
 
-      const image = renderer!.root.findByProps({ role: 'img' });
-      const list = renderer!.root.findByProps({ 'aria-label': 'Daily activity' });
-
-      expect(image.props['aria-label']).toContain('Peak of 700');
-      expect(list.type).toBe('ul');
-      expect(list.props.className).toBe('sr-only');
-      expect(list.findAllByType('li')).toHaveLength(model.days.length);
-      for (let ancestor = list.parent; ancestor; ancestor = ancestor.parent) {
-        expect(ancestor.props.role).not.toBe('img');
-      }
-    } finally {
-      await act(async () => { renderer?.unmount(); });
-    }
+    expect(screen.getByRole('img', { name: /Peak of 700/ })).toBeDefined();
+    const list = screen.getByRole('list', { name: 'Daily activity' });
+    expect(list.tagName).toBe('UL');
+    expect(list.classList.contains('sr-only')).toBe(true);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(model.days.length);
+    expect(list.closest('[role="img"]')).toBeNull();
   });
 
   it('shows the enterprise identity, window, users, and billing months', () => {

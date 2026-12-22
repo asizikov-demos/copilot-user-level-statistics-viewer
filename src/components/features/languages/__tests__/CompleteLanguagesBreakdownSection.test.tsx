@@ -1,8 +1,8 @@
-import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+// @vitest-environment jsdom
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { LanguageStats } from '../../../../domain/calculators/languageCalculator';
 import CompleteLanguagesBreakdownSection from '../sections/CompleteLanguagesBreakdownSection';
-import TablePagination from '../../../ui/TablePagination';
 
 function makeLanguage(language: string, overrides: Partial<LanguageStats> = {}): LanguageStats {
   return {
@@ -28,132 +28,111 @@ function makeLanguages(): LanguageStats[] {
   ];
 }
 
-async function withTable(languages: LanguageStats[], test: (root: ReactTestInstance) => Promise<void>) {
-  let renderer: ReactTestRenderer | undefined;
-  try {
-    await act(async () => {
-      renderer = create(<CompleteLanguagesBreakdownSection sectionId="breakdown" languages={languages} />);
-    });
-    await test(renderer!.root);
-  } finally {
-    await act(async () => { renderer?.unmount(); });
-  }
+function renderTable(languages: LanguageStats[]) {
+  return render(<CompleteLanguagesBreakdownSection sectionId="breakdown" languages={languages} />);
 }
 
-function textContent(node: ReactTestInstance | string): string {
-  return typeof node === 'string' ? node : node.children.map(textContent).join('');
+function click(label: string) {
+  fireEvent.click(screen.getByRole('button', { name: label }));
 }
 
-async function click(root: ReactTestInstance, label: string) {
-  const button = root.findAllByType('button').find(node => textContent(node) === label);
-  expect(button, `button ${label}`).toBeDefined();
-  await act(async () => { button!.props.onClick(); });
-}
-
-function rows(root: ReactTestInstance) {
-  return root.findByType('tbody').findAllByType('tr').map(row =>
-    row.findAllByType('td').map(cell => cell.findAllByType('div').length
-      ? cell.findByType('div').children.join('')
-      : cell.children.join(''))
-  );
+function rows() {
+  return screen.queryAllByRole('row').flatMap(row => {
+    const cells = within(row).queryAllByRole('cell');
+    return cells.length ? [cells.map(cell => cell.textContent?.trim())] : [];
+  });
 }
 
 describe('Complete Languages Breakdown view toggle', () => {
-  it('defaults to the unchanged Totals columns and switches to contextualized normalized values', async () => {
-    await withTable(makeLanguages(), async root => {
-      const totalsHeaders = root.findAllByType('th').map(header => header.findAllByType('button')[0]?.props.children[0] ?? header.props.children);
-      expect(totalsHeaders).toEqual([
-        'Language', 'Total Engagements', 'Generations', 'Acceptances', 'Unique Users',
-        'LOC Added', 'LOC Deleted', 'Suggested Add', 'Net LOC Impact', 'Acceptance Rate',
-      ]);
-      expect(root.findAllByType('button').find(button => textContent(button) === 'Totals')?.props['aria-pressed']).toBe(true);
-      expect(rows(root)[0].slice(0, 5)).toEqual(['typescript', '600', '600', '0', '150']);
-      await click(root, 'Normalized');
-      expect(root.findAllByType('th')).toHaveLength(5);
-      expect(rows(root)).toEqual([
-        ['kotlin', '50', '400', '8.0', '40%'],
-        ['typescript', '150', '600', '4.0', '60%'],
-      ]);
-      const copy = root.findAllByType('p').map(textContent).join(' ');
-      expect(copy).toContain('uploaded period');
-      expect(copy).toContain('zero-activity entries');
-      expect(copy).toContain('not weekly rates or productivity');
-      await click(root, 'Totals');
-      expect(rows(root)[0][0]).toBe('typescript');
-      expect(root.findAllByType('th')).toHaveLength(10);
-    });
+  it('defaults to the unchanged Totals columns and switches to contextualized normalized values', () => {
+    renderTable(makeLanguages());
+    const totalsHeaders = screen.getAllByRole('columnheader').map(header => header.textContent?.trim());
+    expect(totalsHeaders).toEqual([
+      'Language', 'Total Engagements', 'Generations', 'Acceptances', 'Unique Users',
+      'LOC Added', 'LOC Deleted', 'Suggested Add', 'Net LOC Impact', 'Acceptance Rate',
+    ]);
+    expect(screen.getByRole('button', { name: 'Totals' }).getAttribute('aria-pressed')).toBe('true');
+    expect(rows()[0].slice(0, 5)).toEqual(['typescript', '600', '600', '0', '150']);
+    click('Normalized');
+    expect(screen.getAllByRole('columnheader')).toHaveLength(5);
+    expect(rows()).toEqual([
+      ['kotlin', '50', '400', '8.0', '40%'],
+      ['typescript', '150', '600', '4.0', '60%'],
+    ]);
+    expect(screen.getByText(/uploaded period/).textContent).toContain('zero-activity entries');
+    expect(screen.getByText(/not weekly rates or productivity/)).toBeDefined();
+    click('Totals');
+    expect(rows()[0][0]).toBe('typescript');
+    expect(screen.getAllByRole('columnheader')).toHaveLength(10);
   });
 
-  it('sorts all normalized columns and retains independent sort selections on toggling', async () => {
-    await withTable(makeLanguages(), async root => {
-      await click(root, 'Language');
-      expect(rows(root)[0][0]).toBe('kotlin');
-      await click(root, 'Normalized');
-      for (const label of ['Observed Language Users', 'Generations', 'Share of Language Generations']) {
-        await click(root, label);
-        expect(rows(root)[0][0]).toBe('kotlin');
-        await click(root, label);
-        expect(rows(root)[0][0]).toBe('typescript');
-      }
-      await click(root, 'Generations / Observed User');
-      expect(rows(root)[0][0]).toBe('typescript');
-      await click(root, 'Generations / Observed User');
-      expect(rows(root)[0][0]).toBe('kotlin');
-      await click(root, 'Language');
-      await click(root, 'Language');
-      expect(rows(root)[0][0]).toBe('typescript');
-      await click(root, 'Totals');
-      expect(rows(root)[0][0]).toBe('kotlin');
-      await click(root, 'Normalized');
-      expect(rows(root)[0][0]).toBe('typescript');
-    });
+  it('sorts all normalized columns and retains independent sort selections on toggling', () => {
+    renderTable(makeLanguages());
+    click('Language');
+    expect(rows()[0][0]).toBe('kotlin');
+    click('Normalized');
+    for (const label of ['Observed Language Users', 'Generations', 'Share of Language Generations']) {
+      click(label);
+      expect(rows()[0][0]).toBe('kotlin');
+      click(label);
+      expect(rows()[0][0]).toBe('typescript');
+    }
+    click('Generations / Observed User');
+    expect(rows()[0][0]).toBe('typescript');
+    click('Generations / Observed User');
+    expect(rows()[0][0]).toBe('kotlin');
+    click('Language');
+    click('Language');
+    expect(rows()[0][0]).toBe('typescript');
+    click('Totals');
+    expect(rows()[0][0]).toBe('kotlin');
+    click('Normalized');
+    expect(rows()[0][0]).toBe('typescript');
   });
 
-  it('paginates languages without changing shares and resets on sorting and view changes', async () => {
+  it('paginates languages without changing shares and resets on sorting and view changes', () => {
     const languages = Array.from({ length: 12 }, (_, index) => makeLanguage(`language-${index}`, {
       totalGenerations: 10, totalEngagements: 10, uniqueUsers: 1, generationsPerUser: 10, generationShare: 1 / 12,
     }));
-    await withTable(languages, async root => {
-      expect(rows(root)).toHaveLength(10);
-      await click(root, 'Normalized');
-      expect(rows(root)).toHaveLength(10);
-      expect(rows(root).every(row => row[4] === '8.3%')).toBe(true);
-      await act(async () => { root.findByType(TablePagination).props.onPageChange(2); });
-      expect(rows(root)).toHaveLength(2);
-      expect(rows(root).every(row => row[4] === '8.3%')).toBe(true);
-      await click(root, 'Language');
-      expect(rows(root)).toHaveLength(10);
-      await act(async () => { root.findByType(TablePagination).props.onPageChange(2); });
-      expect(rows(root)).toHaveLength(2);
-      await click(root, 'Totals');
-      expect(rows(root)).toHaveLength(10);
-      expect(root.findAllByType('button').some(button => /Show All|Show Less/.test(textContent(button)))).toBe(false);
-    });
+    renderTable(languages);
+    expect(rows()).toHaveLength(10);
+    click('Normalized');
+    expect(rows()).toHaveLength(10);
+    expect(rows().every(row => row[4] === '8.3%')).toBe(true);
+    fireEvent.click(screen.getByRole('link', { name: 'Page 2' }));
+    expect(rows()).toHaveLength(2);
+    expect(rows().every(row => row[4] === '8.3%')).toBe(true);
+    click('Language');
+    expect(rows()).toHaveLength(10);
+    fireEvent.click(screen.getByRole('link', { name: 'Page 2' }));
+    expect(rows()).toHaveLength(2);
+    click('Totals');
+    expect(rows()).toHaveLength(10);
+    expect(screen.queryByRole('button', { name: /Show All|Show Less/ })).toBeNull();
   });
 
-  it('displays dashes for unavailable ratios and sorts them last in either direction', async () => {
+  it('displays dashes for unavailable ratios and sorts them last in either direction', () => {
     const languages = [...makeLanguages(), makeLanguage('unavailable')];
-    await withTable(languages, async root => {
-      await click(root, 'Normalized');
-      expect(rows(root)[2]).toEqual(['unavailable', '0', '0', '-', '-']);
-      await click(root, 'Generations / Observed User');
-      expect(rows(root)[2][0]).toBe('unavailable');
-      await click(root, 'Share of Language Generations');
-      expect(rows(root)[2][0]).toBe('unavailable');
-      await click(root, 'Share of Language Generations');
-      expect(rows(root)[2][0]).toBe('unavailable');
-    });
+    renderTable(languages);
+    click('Normalized');
+    expect(rows()[2]).toEqual(['unavailable', '0', '0', '-', '-']);
+    click('Generations / Observed User');
+    expect(rows()[2][0]).toBe('unavailable');
+    click('Share of Language Generations');
+    expect(rows()[2][0]).toBe('unavailable');
+    click('Share of Language Generations');
+    expect(rows()[2][0]).toBe('unavailable');
   });
 
-  it('renders real zero averages, zero-total shares, and the empty state', async () => {
-    await withTable([makeLanguage('zero', { uniqueUsers: 1, generationsPerUser: 0 })], async root => {
-      await click(root, 'Normalized');
-      expect(rows(root)).toEqual([['zero', '1', '0', '0.0', '-']]);
-    });
-    await withTable([], async root => {
-      await click(root, 'Normalized');
-      expect(rows(root)).toEqual([]);
-      expect(root.findAllByType('h4').some(node => node.children.join('') === 'No language data available')).toBe(true);
-    });
+  it('renders real zero averages, zero-total shares, and the empty state', () => {
+    const { unmount } = renderTable([makeLanguage('zero', { uniqueUsers: 1, generationsPerUser: 0 })]);
+    click('Normalized');
+    expect(rows()).toEqual([['zero', '1', '0', '0.0', '-']]);
+    unmount();
+
+    renderTable([]);
+    click('Normalized');
+    expect(rows()).toEqual([]);
+    expect(screen.getByRole('heading', { level: 4, name: 'No language data available' })).toBeDefined();
   });
 });

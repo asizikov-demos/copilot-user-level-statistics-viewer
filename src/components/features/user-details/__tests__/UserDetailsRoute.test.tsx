@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
-import { StrictMode, type ReactElement } from 'react';
+import { StrictMode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  act,
-  create,
-  type ReactTestRenderer,
-  type ReactTestInstance,
-} from 'react-test-renderer';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   makeAggregatedMetrics,
   makeUserSummary,
@@ -47,6 +42,7 @@ const mocks = vi.hoisted(() => {
       parseAndAggregate: vi.fn(),
       reset: vi.fn(),
     },
+    deliverDetails: vi.fn<(details: UserDetailedMetrics) => void>(),
     userDetailsView: vi.fn<(model: UserDetailsViewModel) => void>(),
   };
 });
@@ -69,6 +65,20 @@ vi.mock('../../../../state/MetricsWorkerContext', () => ({
   useMetricsWorker: () => mocks.workerOperations,
 }));
 
+vi.mock('../userDetailsRequest', async (importOriginal) => {
+  const { runUserDetailsRequest } = await importOriginal<typeof import('../userDetailsRequest')>();
+  return {
+    runUserDetailsRequest: (options: Parameters<typeof runUserDetailsRequest>[0]) =>
+      runUserDetailsRequest({
+        ...options,
+        onSuccess: (details) => {
+          mocks.deliverDetails(details);
+          options.onSuccess(details);
+        },
+      }),
+  };
+});
+
 vi.mock('../UserDetailsView', () => ({
   default: ({ model }: { model: UserDetailsViewModel }) => {
     mocks.userDetailsView(model);
@@ -89,8 +99,6 @@ function makeDataset() {
   });
 }
 
-let renderer: ReactTestRenderer | null = null;
-
 function deferred<T>(): Deferred<T> {
   let resolvePromise!: (value: T) => void;
   let rejectPromise!: (reason: Error) => void;
@@ -106,77 +114,15 @@ function deferred<T>(): Deferred<T> {
   };
 }
 
-async function mount(element: ReactElement = <UserDetailsRoute />) {
-  await act(async () => {
-    renderer = create(element);
-  });
-
-  if (!renderer) {
-    throw new Error('UserDetailsRoute test renderer was not created');
-  }
-  return renderer;
-}
-
-async function update(element: ReactElement = <UserDetailsRoute />) {
-  if (!renderer) {
-    throw new Error('UserDetailsRoute test renderer is not mounted');
-  }
-
-  await act(async () => {
-    renderer?.update(element);
-  });
-}
-
-async function settle() {
-  await act(async () => {
-    await Promise.resolve();
-    await Promise.resolve();
-  });
-}
-
-function textOf(nodes: ReactTestInstance[]): string[] {
-  return nodes.map((node) => node.children.join(''));
-}
-
-function textContent(node: ReactTestInstance | string): string {
-  return typeof node === 'string' ? node : node.children.map(textContent).join('');
-}
-
-function renderedText(route: ReactTestRenderer | null): string {
-  return route ? textContent(route.root) : '';
-}
-
-function findButton(route: ReactTestRenderer, label: string): ReactTestInstance {
-  const [button] = route.root.findAll((node) => node.type === 'button' && textContent(node) === label);
-  return button;
-}
-
 beforeEach(() => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
-  vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-    matches: false,
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  })));
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   mocks.currentView = VIEW_MODES.USER_DETAILS;
   mocks.selectedUser = { id: 1, login: 'testuser' };
   mocks.aggregatedMetrics = makeDataset();
 });
 
-afterEach(async () => {
-  if (renderer) {
-    await act(async () => {
-      renderer?.unmount();
-    });
-    renderer = null;
-  }
-  vi.unstubAllGlobals();
-});
-
 describe('UserDetailsRoute', () => {
-  it('does not access population summaries while the route is inactive', async () => {
+  it('does not access population summaries while the route is inactive', () => {
     mocks.currentView = VIEW_MODES.USERS;
     const dataset = makeDataset();
     Object.defineProperty(dataset.users, 'userSummaries', {
@@ -184,9 +130,9 @@ describe('UserDetailsRoute', () => {
     });
     mocks.aggregatedMetrics = dataset;
 
-    const route = await mount();
+    const { container } = render(<UserDetailsRoute />);
 
-    expect(route.toJSON()).toBeNull();
+    expect(container.firstChild).toBeNull();
     expect(mocks.computeUserDetails).not.toHaveBeenCalled();
   });
 
@@ -199,11 +145,10 @@ describe('UserDetailsRoute', () => {
     Object.defineProperty(dataset.users, 'userSummaries', { get: getSummaries });
     mocks.aggregatedMetrics = dataset;
 
-    await mount();
+    const { rerender } = render(<UserDetailsRoute />);
     const reads = getSummaries.mock.calls.length;
-    request.resolve(details);
-    await settle();
-    await update();
+    await act(async () => { request.resolve(details); });
+    rerender(<UserDetailsRoute />);
 
     expect(getSummaries).toHaveBeenCalledTimes(reads);
   });
@@ -211,15 +156,15 @@ describe('UserDetailsRoute', () => {
   it.each([
     { name: 'selection', selectedUser: null },
     { name: 'user summary', selectedUser: { id: 99, login: 'ghost' } },
-  ])('redirects a missing $name after render without starting a request', async ({ selectedUser }) => {
+  ])('redirects a missing $name after render without starting a request', ({ selectedUser }) => {
     mocks.selectedUser = selectedUser;
 
     renderToStaticMarkup(<UserDetailsRoute />);
     expect(mocks.navigateTo).not.toHaveBeenCalled();
 
-    const route = await mount();
+    const { container } = render(<UserDetailsRoute />);
 
-    expect(route.toJSON()).toBeNull();
+    expect(container.firstChild).toBeNull();
     expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS);
     expect(mocks.computeUserDetails).not.toHaveBeenCalled();
   });
@@ -228,15 +173,14 @@ describe('UserDetailsRoute', () => {
     const request = deferred<UserDetailedMetrics | null>();
     mocks.computeUserDetails.mockReturnValueOnce(request.promise);
 
-    const route = await mount();
+    render(<UserDetailsRoute />);
 
     expect(mocks.computeUserDetails).toHaveBeenCalledWith(1);
-    expect(textOf(route.root.findAllByType('p'))).toContain(
-      'Loading user details...'
-    );
+    expect(screen.getByText('Loading user details...')).toBeTruthy();
 
-    request.resolve(details);
-    await settle();
+    await act(async () => { request.resolve(details); });
+    expect(screen.getByText('testuser')).toBeTruthy();
+    expect(mocks.deliverDetails).toHaveBeenCalledWith(details);
 
     expect(mocks.userDetailsView).toHaveBeenCalledWith({
       userDetails: details,
@@ -253,28 +197,20 @@ describe('UserDetailsRoute', () => {
     mocks.computeUserDetails
       .mockReturnValueOnce(failedRequest.promise)
       .mockReturnValueOnce(retryRequest.promise);
-    const route = await mount();
+    render(<UserDetailsRoute />);
 
-    failedRequest.reject(new Error('Worker unavailable'));
-    await settle();
+    await act(async () => { failedRequest.reject(new Error('Worker unavailable')); });
+    expect(screen.getByText('Failed to load user details')).toBeTruthy();
+    expect(screen.getByText('Worker unavailable')).toBeTruthy();
 
-    expect(renderedText(route)).toContain('Failed to load user details');
-    expect(renderedText(route)).toContain('Worker unavailable');
-
-    const retryButton = findButton(route, 'Retry');
-    const backButton = findButton(route, 'Back to Users');
-    await act(async () => {
-      backButton.props.onClick();
-    });
+    // Primer renders both responsive copies of each banner action in jsdom.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Users' })[0]);
     expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS);
 
-    await act(async () => {
-      retryButton.props.onClick();
-    });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
     expect(mocks.computeUserDetails).toHaveBeenCalledTimes(2);
 
-    retryRequest.resolve(details);
-    await settle();
+    await act(async () => { retryRequest.resolve(details); });
     expect(mocks.userDetailsView).toHaveBeenCalledOnce();
   });
 
@@ -300,19 +236,18 @@ describe('UserDetailsRoute', () => {
     mocks.computeUserDetails
       .mockReturnValueOnce(originalRequest.promise)
       .mockReturnValueOnce(replacementRequest.promise);
-    await mount();
+    const { rerender } = render(<UserDetailsRoute />);
 
     apply();
-    await update();
+    rerender(<UserDetailsRoute />);
     expect(mocks.computeUserDetails).toHaveBeenNthCalledWith(2, expected.userId);
 
-    originalRequest.reject(new Error('Obsolete request'));
-    await settle();
-    expect(renderedText(renderer)).not.toContain('Obsolete request');
+    await act(async () => { originalRequest.reject(new Error('Obsolete request')); });
+    expect(screen.queryByText('Obsolete request')).toBeNull();
+    expect(screen.getByText('Loading user details...')).toBeTruthy();
     expect(mocks.userDetailsView).not.toHaveBeenCalled();
 
-    replacementRequest.resolve(details);
-    await settle();
+    await act(async () => { replacementRequest.resolve(details); });
     expect(mocks.userDetailsView).toHaveBeenCalledOnce();
     expect(mocks.userDetailsView).toHaveBeenCalledWith(
       expect.objectContaining(expected)
@@ -322,15 +257,15 @@ describe('UserDetailsRoute', () => {
   it('ignores request completion after unmount cleanup', async () => {
     const request = deferred<UserDetailedMetrics | null>();
     mocks.computeUserDetails.mockReturnValueOnce(request.promise);
-    const route = await mount();
+    const { container, unmount } = render(<UserDetailsRoute />);
 
-    await act(async () => {
-      route.unmount();
-    });
-    renderer = null;
-    request.resolve(details);
-    await settle();
+    expect(mocks.computeUserDetails).toHaveBeenCalledWith(1);
+    unmount();
+    await act(async () => { request.resolve(details); });
 
+    expect(container.firstChild).toBeNull();
+    // React ignores state updates after unmount; check that the request never delivers one.
+    expect(mocks.deliverDetails).not.toHaveBeenCalled();
     expect(mocks.userDetailsView).not.toHaveBeenCalled();
   });
 
@@ -344,17 +279,16 @@ describe('UserDetailsRoute', () => {
       </StrictMode>
     );
 
-    const route = await mount(strictRoute());
+    const { container, rerender } = render(strictRoute());
 
-    expect(route.toJSON()).toBeNull();
+    expect(container.firstChild).toBeNull();
     expect(mocks.computeUserDetails).not.toHaveBeenCalled();
 
     mocks.currentView = VIEW_MODES.USER_DETAILS;
-    await update(strictRoute());
+    rerender(strictRoute());
     expect(mocks.computeUserDetails).toHaveBeenCalledOnce();
 
-    activeRequest.resolve(details);
-    await settle();
+    await act(async () => { activeRequest.resolve(details); });
     expect(mocks.userDetailsView).toHaveBeenCalled();
   });
 });
