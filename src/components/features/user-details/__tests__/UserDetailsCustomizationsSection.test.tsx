@@ -86,8 +86,17 @@ describe('UserDetailsCustomizationsSection', () => {
     expectSelected('Client activity measure', 'Model requests');
     expect(screen.getAllByText('OpenCode').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('user-details-empty-state')).toBeNull();
-    model.userDetails.clientTraffic.summary.reportedRecords = 0;
-    rerender(renderProfile(model));
+    const { userDetails } = model;
+    rerender(renderProfile({
+      ...model,
+      userDetails: {
+        ...userDetails,
+        clientTraffic: {
+          ...userDetails.clientTraffic,
+          summary: { ...userDetails.clientTraffic.summary, reportedRecords: 0 },
+        },
+      },
+    }));
     expect(container.querySelector('#user-details-client-activity')).toBeNull();
   });
 
