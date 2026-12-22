@@ -13,6 +13,7 @@
     "benchmark:worker": "npm run build:worker -- --production && node --expose-gc scripts/benchmark-worker.mjs",
     "start": "next start",
     "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
