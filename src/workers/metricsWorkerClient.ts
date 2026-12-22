@@ -33,12 +33,21 @@ interface MetricsWorkerPort {
 
 type MetricsWorkerFactory = () => MetricsWorkerPort;
 
+export function getMetricsWorkerUrl(
+  version: string | undefined = process.env.NEXT_PUBLIC_METRICS_WORKER_VERSION
+): string {
+  if (!version) {
+    throw new Error('Metrics worker version is missing; build the worker before the app');
+  }
+  return `${getBasePath()}/workers/metricsWorker.js?v=${encodeURIComponent(version)}`;
+}
+
 function createBrowserWorker(): MetricsWorkerPort {
   if (typeof Worker === 'undefined') {
     throw new Error('Metrics worker is only available in the browser');
   }
 
-  return new Worker(`${getBasePath()}/workers/metricsWorker.js?protocol=5`);
+  return new Worker(getMetricsWorkerUrl());
 }
 
 export class MetricsWorkerClient {
