@@ -81,7 +81,7 @@ If no issues are found, say "No high-confidence correctness defects found." Disc
 
 ## What to Ignore
 
-- Style and formatting (ESLint and Prettier handle this).
+- Style and formatting (ESLint handles this).
 - Architectural suggestions or refactoring ideas.
 - TODOs unless they indicate broken or missing functionality.
 - Test coverage gaps (missing tests are fine — wrong assertions are not, see section 6).
