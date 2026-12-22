@@ -6,6 +6,7 @@ export type MetricRejectionCode =
   | 'invalid_totals_by_client'
   | 'deprecated_loc_fields'
   | 'missing_loc_fields'
+  | 'invalid_core_counts'
   | 'invalid_ai_credits_used'
   | 'invalid_record_shape';
 

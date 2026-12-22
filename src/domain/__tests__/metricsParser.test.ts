@@ -6,6 +6,7 @@ import {
   makeIdeTotal,
   makeLanguageFeatureTotal,
   makeLanguageModelTotal,
+  makeModelFeatureTotal,
 } from '../../__tests__/factories/metricTotals';
 import {
   parseMetricsLine,
@@ -322,6 +323,51 @@ describe('metricsParser', () => {
       } finally {
         warning.mockRestore();
       }
+    });
+
+    it.each(Object.keys(zeroInteractionMetrics))('rejects a string in root %s', field => {
+      expect(parseMetricsLineResult(JSON.stringify({ ...makeParserMetric(), [field]: '5' })))
+        .toEqual({ code: 'invalid_core_counts' });
+    });
+
+    it.each([null, true, [], {}])('rejects a nonnumeric root count: %j', count => {
+      expect(parseMetricsLineResult(JSON.stringify({ ...makeParserMetric(), loc_added_sum: count })))
+        .toEqual({ code: 'invalid_core_counts' });
+    });
+
+    it('rejects a JSON number that overflows to infinity', () => {
+      const line = makeParserMetricLine().replace('"loc_added_sum":100', '"loc_added_sum":1e309');
+      expect(parseMetricsLineResult(line)).toEqual({ code: 'invalid_core_counts' });
+    });
+
+    it('rejects missing activity counts and preserves the missing root LOC diagnostic', () => {
+      const metric = makeParserMetric();
+      expect(parseMetricsLineResult(JSON.stringify(omitMetricField(metric, 'user_initiated_interaction_count'))))
+        .toEqual({ code: 'invalid_core_counts' });
+      expect(parseMetricsLineResult(JSON.stringify(omitMetricField(metric, 'loc_added_sum'))))
+        .toEqual({ code: 'missing_loc_fields' });
+    });
+
+    it.each([
+      ['totals_by_ide', makeIdeTotal('vscode')],
+      ['totals_by_feature', makeFeatureTotal('code_completion')],
+      ['totals_by_model_feature', makeModelFeatureTotal('gpt-4.1', 'chat')],
+      ['totals_by_language_feature', makeLanguageFeatureTotal('ts', 'code_completion')],
+      ['totals_by_language_model', makeLanguageModelTotal('ts', 'gpt-4.1')],
+    ] as const)('rejects a reported null LOC count in %s', (field, row) => {
+      expect(parseMetricsLineResult(JSON.stringify({
+        ...makeParserMetric(), [field]: [{ ...row, loc_suggested_to_delete_sum: null }],
+      }))).toEqual({ code: 'invalid_core_counts' });
+    });
+
+    it('rejects a string App prompt count before deriving App IDE interactions', () => {
+      expect(parseMetricsLineResult(JSON.stringify({
+        ...makeParserMetric(),
+        totals_by_copilot_app: {
+          session_count: 1, request_count: 2, prompt_count: '5',
+          token_usage: { output_tokens_sum: 4, prompt_tokens_sum: 5, avg_tokens_per_request: 4.5 },
+        },
+      }))).toEqual({ code: 'invalid_core_counts' });
     });
 
     it('interns client, model, and selection-mode identifiers without altering traffic', () => {

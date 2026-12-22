@@ -7,8 +7,46 @@ import { resolveCopilotCloudAgentUsage } from './copilotCloudAgentUsage';
 import { isCopilotAppFeature } from './featureCategories';
 import { normalizeLanguage } from './languageNormalizer';
 
+const rootLocFields = [
+  'loc_added_sum',
+  'loc_deleted_sum',
+  'loc_suggested_to_add_sum',
+  'loc_suggested_to_delete_sum',
+] as const;
+
+const coreCountFields = [
+  'user_initiated_interaction_count',
+  'code_generation_activity_count',
+  'code_acceptance_activity_count',
+  ...rootLocFields,
+] as const;
+
+const coreBreakdownFields = [
+  'totals_by_ide',
+  'totals_by_feature',
+  'totals_by_model_feature',
+  'totals_by_language_feature',
+  'totals_by_language_model',
+] as const;
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function hasInvalidBreakdownCounts(totals: unknown): boolean {
+  if (!Array.isArray(totals)) return false;
+  for (const row of totals) {
+    if (!isRecord(row)) continue;
+    for (const field of coreCountFields) {
+      const value = row[field];
+      if (value !== undefined && !isFiniteNumber(value)) return true;
+    }
+  }
+  return false;
 }
 
 function isCount(value: unknown): value is number {
@@ -197,22 +235,25 @@ export function parseMetricsLineResult(line: string, pool?: StringPool): Metrics
     }
 
     // Basic presence validation for new required fields
-    const requiredRootFields: Array<keyof CopilotMetrics> = [
-      'loc_added_sum',
-      'loc_deleted_sum',
-      'loc_suggested_to_add_sum',
-      'loc_suggested_to_delete_sum'
-    ];
-    if (requiredRootFields.some(field => !(field in parsedRaw))) {
+    if (rootLocFields.some(field => !(field in parsedRaw))) {
       return { code: 'missing_loc_fields' };
     }
 
-    // We rely on upstream schema conformity; at runtime we only soft-validated key fields
+    if (
+      coreCountFields.some(field => !isFiniteNumber(parsedRaw[field]))
+      || coreBreakdownFields.some(field => hasInvalidBreakdownCounts(parsedRaw[field]))
+      // App prompts can become the core interaction count of a derived IDE row.
+      || (isRecord(copilotAppTotals) && !isFiniteNumber(copilotAppTotals.prompt_count))
+    ) {
+      return { code: 'invalid_core_counts' };
+    }
+
+    // The remaining fields rely on upstream schema conformity.
     const metric = parsedRaw as unknown as CopilotMetrics;
     const aiCreditsUsed = parsedRaw['ai_credits_used'];
     if (aiCreditsUsed === undefined || aiCreditsUsed === null) {
       metric.ai_credits_used = 0;
-    } else if (typeof aiCreditsUsed === 'number' && Number.isFinite(aiCreditsUsed)) {
+    } else if (isFiniteNumber(aiCreditsUsed)) {
       metric.ai_credits_used = aiCreditsUsed;
     } else {
       return { code: 'invalid_ai_credits_used' };
