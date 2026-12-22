@@ -33,9 +33,8 @@ without the required authorization.
    - Mention review feedback fixes in the description when the new commits
      address PR comments.
    - Keep an existing assessment block unchanged for unrelated body edits. If
-     the active assessment policy requires refreshing it, put it at the very
-     top, before `## Why`, and use only verified evidence and the actual PR head
-     revision.
+     the host's assessment policy requires refreshing it, follow that policy's
+     placement and use only verified evidence and the actual PR head revision.
 6. When updating the body, if it does not already contain a summary table, add
    one without removing the rest of the description.
 7. Do not add a routine validation or testing block when updating the PR body.

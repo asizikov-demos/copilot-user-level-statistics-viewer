@@ -3,7 +3,7 @@ name: git-workflow
 description: >
   Handles git workflow: creating branches, atomic commits with conventional prefixes,
   PR creation with structured summaries, keeping PR descriptions updated on follow-up pushes,
-  and post-merge cleanup.
+  Changes walkthroughs for visual PRs, and post-merge cleanup.
   Use when the user asks to commit, create a PR, push changes, or says a PR was merged.
 ---
 
@@ -21,6 +21,7 @@ Classify the requested workflow, then read only the matching reference file(s).
 | Create a new PR | `reference/pr-creation.md` and `reference/branch-and-commit.md` |
 | Push follow-up commits to an existing PR | `reference/pr-follow-up.md` and `reference/branch-and-commit.md` |
 | Update an existing PR without pushing commits | `reference/pr-follow-up.md` |
+| Publish or refresh a Changes walkthrough | `reference/pr-walkthrough.md` |
 | PR was merged or cleanup requested | `reference/post-merge-cleanup.md` |
 
 For "push changes" requests, check whether the current branch already has an
@@ -51,28 +52,6 @@ the user's request.
 
 ## Changes walkthrough for visual PRs
 
-For PRs with user-visible UI changes, publish a **Changes walkthrough** in the
-PR's native GitHub **Artifacts** tab after opening the PR. Show what's changed
-with screenshots or a short recording. Use only the bundled synthetic sample
-or generated synthetic data; never use or publish real report data, including
-in screenshots or recordings. Non-visual PRs don't need a walkthrough.
-
-Use GitHub MCP's PR artifact tools when exposed, or the
-[`gh pr-artifact` extension](https://github.com/github/gh-pr-artifact) as a
-fallback. For example:
-
-```sh
-gh pr-artifact publish "$PR_URL" --name 'Changes walkthrough' \
-  --body-file walkthrough.md --attach after.png
-```
-
-Open the artifact from the PR's **Artifacts** tab or run
-`gh pr-artifact list "$PR_URL"` and
-`gh pr-artifact view "$PR_URL" "$ARTIFACT_NUMBER"` using the walkthrough's
-number from the list. Verify that the walkthrough and its media are present
-for the current PR head; recheck after follow-up pushes and refresh it if
-stale or missing. Include the verified artifact URL in the handoff, or report
-what blocked publication or verification. A PR body or comment attachment or
-a GitHub Actions artifact does not count.
-
-[Example Changes walkthrough](https://github.com/asizikov-demos/copilot-user-level-statistics-viewer/pull/872/artifacts/1)
+PRs with user-visible UI changes need a **Changes walkthrough** in the PR's
+**Artifacts** tab, showing only synthetic data. Non-visual PRs don't need one.
+Follow `reference/pr-walkthrough.md`.

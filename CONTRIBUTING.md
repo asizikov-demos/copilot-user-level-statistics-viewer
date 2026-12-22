@@ -20,22 +20,22 @@ If you find a bug or have a feature request:
    ```bash
    git clone https://github.com/YOUR_USERNAME/copilot-user-level-statistics-viewer.git
    ```
-3. **Create a feature branch**:
+3. **Create a branch** with a category prefix (`feat/`, `fix/`, `refactor/`, `chore/`, ...):
    ```bash
-   git checkout -b feature/your-feature-name
+   git checkout -b feat/your-feature-name
    ```
 4. **Make your changes** following our code quality guidelines:
    - No unused variables (`@typescript-eslint/no-unused-vars`)
    - No explicit `any` types (`@typescript-eslint/no-explicit-any`)
    - Use proper TypeScript types
-   - Run `npm run build` before committing
-5. **Commit your changes**:
+   - Before committing, run the checks listed under **Pre-Commit Validation** in [AGENTS.md](AGENTS.md)
+5. **Commit your changes** using [Conventional Commits](https://www.conventionalcommits.org/):
    ```bash
    git commit -m "feat: add your feature description"
    ```
 6. **Push to your fork**:
    ```bash
-   git push origin feature/your-feature-name
+   git push origin feat/your-feature-name
    ```
 7. **Create a Pull Request** from your fork to the main repository
 
@@ -43,5 +43,4 @@ If you find a bug or have a feature request:
 
 - Follow the existing code style and patterns
 - Add TypeScript types for all new code
-- Test your changes locally with `npm run build`
 - Update documentation if needed

@@ -4,7 +4,12 @@ Use this reference when creating branches or commits.
 
 ## Branch naming
 
-Create descriptive branch names using category prefixes:
+If the session already has a dedicated branch, such as a GitHub Copilot app
+worktree session, commit to that branch and do not create another. Rename it
+only with the host's branch-rename tool (for example `rename_branch`), never
+with `git branch -m`.
+
+Otherwise, create a descriptive branch name with a category prefix:
 
 - `feat/short-description` - new features
 - `fix/short-description` - bug fixes

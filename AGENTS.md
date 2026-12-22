@@ -33,6 +33,7 @@ Stop `npm run dev` before running `npm run build` because both use `.next`.
 - **Post-merge cleanup** (user says "merged", "pr merged", or similar) — execute immediately, no confirmation needed
 - **Branch cleanup and rebasing** — execute immediately
 - **Branch creation, commits, and PR creation** — only after the Commit Gate below is satisfied
+- **Procedures** for branches, commits, PRs, and visual walkthroughs live in the `git-workflow` skill (`.github/skills/git-workflow/SKILL.md`). In an app worktree session, stay on the session's branch.
 
 ### Commit Gate
 
