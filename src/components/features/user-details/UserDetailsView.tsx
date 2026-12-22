@@ -41,7 +41,7 @@ import {
 import type { CompositionEntry } from '../../charts/utils/compositionChart';
 import { isActiveAutoModeFeature } from '../../../domain/autoMode';
 import { isCliFeature } from '../../../domain/featureCategories';
-import { USER_DETAILS_SECTIONS } from './userDetailsSections';
+import { USER_DETAILS_SECTION } from './userDetailsSections';
 import { selectDayReportingQuality } from '../../../read-models/userDetails';
 
 registerChartJS();
@@ -249,21 +249,21 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
     || presentationSummary.modelActivity.rows.length > 0;
   const showCloudAgentsUsage = usedCodingAgent || usedCodeReview;
   const dailyAiCreditsData = presentationSummary.dailyAiCredits;
-  const [
-    overviewSection,
-    summarySection,
-    aiCreditsSection,
-    customizationsSection,
-    pullRequestsSection,
-    combinedImpactSection,
-    impactBreakdownSection,
-    agentActivitySection,
-    thirdPartyAgentActivitySection,
-    clientActivitySection,
-    featureActivitySection,
-    languageActivitySection,
-    modelActivitySection,
-  ] = USER_DETAILS_SECTIONS;
+  const {
+    overview: overviewSection,
+    summary: summarySection,
+    aiCredits: aiCreditsSection,
+    customizations: customizationsSection,
+    pullRequests: pullRequestsSection,
+    combinedImpact: combinedImpactSection,
+    impactBreakdown: impactBreakdownSection,
+    agentActivity: agentActivitySection,
+    thirdPartyAgentActivity: thirdPartyAgentActivitySection,
+    clientActivity: clientActivitySection,
+    featureActivity: featureActivitySection,
+    languageActivity: languageActivitySection,
+    modelActivity: modelActivitySection,
+  } = USER_DETAILS_SECTION;
 
   return (
     <ViewPanel

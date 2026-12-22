@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { makeMetric } from '../../__tests__/factories/metrics';
 import { aggregateMetrics } from '../../domain/metricsAggregator';
 import type { WorkerRequest, WorkerResponse } from '../types';
-import { MetricsWorkerClient } from '../metricsWorkerClient';
+import { getMetricsWorkerUrl, MetricsWorkerClient } from '../metricsWorkerClient';
 
 class MockWorker {
   onmessage: ((event: MessageEvent<WorkerResponse>) => void) | null = null;
@@ -299,5 +299,15 @@ describe('MetricsWorkerClient', () => {
 
     workers[0].respond({ type: 'userDetailsResult', id: 'req-1', result: null });
     await request;
+  });
+});
+
+describe('getMetricsWorkerUrl', () => {
+  it('versions the worker URL with the build-time worker hash', () => {
+    expect(getMetricsWorkerUrl('abc123')).toBe('/workers/metricsWorker.js?v=abc123');
+  });
+
+  it('refuses to load a worker without a build-time version', () => {
+    expect(() => getMetricsWorkerUrl('')).toThrow('Metrics worker version is missing');
   });
 });
