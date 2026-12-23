@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeIDEInsights } from '../ideInsights';
 import type { IDEStatsData } from '../../types/metrics';
+import { makeIdeStats } from '../../__tests__/factories/aggregatedMetrics';
 
 function makeIDE(
   ide: string,
@@ -9,8 +10,7 @@ function makeIDE(
   totalAcceptances: number,
   cliOverlapUsers = 0,
 ): IDEStatsData {
-  return {
-    ide,
+  return makeIdeStats(ide, {
     uniqueUsers,
     cliOverlapUsers,
     totalEngagements: uniqueUsers * 10,
@@ -20,7 +20,7 @@ function makeIDE(
     locDeleted: uniqueUsers * 20,
     locSuggestedToAdd: totalGenerations * 5,
     locSuggestedToDelete: totalGenerations * 1,
-  };
+  });
 }
 
 describe('computeIDEInsights', () => {

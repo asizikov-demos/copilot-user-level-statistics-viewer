@@ -1,6 +1,6 @@
 import { aggregateMetrics } from '../../domain/metricsAggregator';
 import type { AggregatedMetrics } from '../../types/aggregatedMetrics';
-import type { UserSummary } from '../../types/metrics';
+import type { IDEStatsData, UserSummary } from '../../types/metrics';
 
 type AggregatedMetricsOverrides = {
   [Slice in keyof AggregatedMetrics]?: Partial<AggregatedMetrics[Slice]>;
@@ -108,6 +108,22 @@ export function makeUserSummary(overrides: Partial<UserSummary> = {}): UserSumma
     used_copilot_coding_agent: false,
     used_copilot_code_review_active: false,
     used_copilot_code_review_passive: false,
+    ...overrides,
+  };
+}
+
+export function makeIdeStats(ide: string, overrides: Partial<IDEStatsData> = {}): IDEStatsData {
+  return {
+    ide,
+    uniqueUsers: 0,
+    cliOverlapUsers: 0,
+    totalEngagements: 0,
+    totalGenerations: 0,
+    totalAcceptances: 0,
+    locAdded: 0,
+    locDeleted: 0,
+    locSuggestedToAdd: 0,
+    locSuggestedToDelete: 0,
     ...overrides,
   };
 }

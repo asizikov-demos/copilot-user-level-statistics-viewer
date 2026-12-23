@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { IDEStatsData } from '../../../types/metrics';
 import IDEDistributionChart from '../IDEDistributionChart';
 import { ideColors } from '../utils/chartColors';
+import { makeIdeStats } from '../../../__tests__/factories/aggregatedMetrics';
 
 const { doughnut } = vi.hoisted(() => ({ doughnut: vi.fn<(props: { data: ChartData<'doughnut'> }) => void>() }));
 vi.mock('react-chartjs-2', () => ({
@@ -13,18 +14,7 @@ vi.mock('react-chartjs-2', () => ({
   },
 }));
 
-const clientStats = (ide: string, uniqueUsers: number): IDEStatsData => ({
-  ide,
-  uniqueUsers,
-  cliOverlapUsers: 0,
-  totalEngagements: 0,
-  totalGenerations: 0,
-  totalAcceptances: 0,
-  locAdded: 0,
-  locDeleted: 0,
-  locSuggestedToAdd: 0,
-  locSuggestedToDelete: 0,
-});
+const clientStats = (ide: string, uniqueUsers: number): IDEStatsData => makeIdeStats(ide, { uniqueUsers });
 
 describe('IDEDistributionChart', () => {
   beforeEach(() => doughnut.mockClear());
