@@ -55,7 +55,7 @@ repository's compiler version:
 
 ```sh
 gh aw compile ui-consistency-review
-node --test .github/workflows/__tests__/ui-consistency-review.node.mjs
+npm run test:ui-review
 ```
 
 Do not edit the generated YAML. Before enabling automatic reviews, calibrate
