@@ -6,7 +6,7 @@ import { BaseStyles, ThemeProvider } from '@primer/react';
 import { getAnchoredPosition } from '@primer/behaviors';
 import ActivityCalendar from '../ActivityCalendar';
 import CalendarReportingCard from '../CalendarReportingCard';
-import { makeUserDay } from '../../__tests__/helpers/userDetailsFixtures';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
 import { computeActivityCalendar } from '../../../../../domain/calculators/activityCalendarCalculator';
 import { computeUserReportingQuality } from '../../../../../domain/calculators/reportingQualityCalculator';
 

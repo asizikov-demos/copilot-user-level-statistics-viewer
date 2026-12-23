@@ -11,8 +11,8 @@ import { computeUserReportingQuality } from '../../../../../domain/calculators/r
 import {
   makeCustomizationDaySummary,
   makeCustomizationItem,
-  makeUserDay,
 } from '../../__tests__/helpers/userDetailsFixtures';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
 
 vi.mock('../DayImpactCard', () => ({
   default: () => <div>Impact card</div>,

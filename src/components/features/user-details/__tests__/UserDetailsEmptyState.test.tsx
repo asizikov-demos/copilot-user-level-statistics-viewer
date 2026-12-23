@@ -4,13 +4,13 @@ import { within } from '@testing-library/dom';
 import { describe, expect, it, vi } from 'vitest';
 import { NavigationProvider } from '../../../../state/NavigationContext';
 import { makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
-import { makeMetric } from '../../../../__tests__/factories/metrics';
+import { makeMetric, makeUserDay } from '../../../../__tests__/factories/metrics';
 import { aggregateMetrics } from '../../../../domain/metricsAggregator';
 import { computeSingleUserDetailedMetrics } from '../../../../domain/calculators/userDetailCalculator';
 import type { UserDetailedMetrics } from '../../../../types/aggregatedMetrics';
 import type { CopilotMetrics, UserSummary } from '../../../../types/metrics';
 import UserDetailsView from '../UserDetailsView';
-import { makeUserDay, makeUserDetails, makeUserDetailsViewModel } from './helpers/userDetailsFixtures';
+import { makeUserDetails, makeUserDetailsViewModel } from './helpers/userDetailsFixtures';
 
 vi.mock('react-chartjs-2', () => ({
   Chart: () => null,
