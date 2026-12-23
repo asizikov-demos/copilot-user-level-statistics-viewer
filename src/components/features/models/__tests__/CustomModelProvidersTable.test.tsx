@@ -44,12 +44,14 @@ describe('CustomModelProvidersTable', () => {
     const modelRows = within(details).getAllByRole('row').slice(1);
     expect(modelRows.map(modelRow => within(modelRow).getAllByRole('cell').map(cell => cell.textContent)))
       .toEqual([['claude-opus-5-5', '11', '36.7%', '1'], ['claude-sonnet-5-5', '4', '13.3%', '2']]);
+    // Model icons are decorative (aria-hidden), so the Anthropic logo is identified by its path data.
     expect(modelRows[0].querySelector('svg path')?.getAttribute('d')).toMatch(/^M17.3041/);
 
     fireEvent.click(screen.getByRole('button', { name: /^Local_LLM/ }));
     expect(screen.getByText('smart-router')).toBeTruthy();
     expect(within(screen.getByRole('region', { name: 'Local_LLM models' })).queryByText(/^Showing /)).toBeNull();
-    expect(screen.getByText('smart-router').closest('td')?.querySelector('.octicon-ai-model')).toBeTruthy();
+    // The decorative fallback octicon is only identifiable by its Primer octicon class.
+    expect(screen.getByText('smart-router').closest('td')?.querySelector('svg.octicon-ai-model')).toBeTruthy();
     expect(screen.getByText('claude-opus-5-5')).toBeTruthy();
     fireEvent.click(button);
     expect(screen.queryByRole('region', { name: 'Foundry Anthropic models' })).toBeNull();
@@ -98,6 +100,7 @@ describe('CustomModelProvidersTable', () => {
   it('renders the provider card immediately before Local BYOK in Model Details', () => {
     const model = selectModelDetailsReadModel(makeAggregatedMetrics());
     const { container } = render(<ModelDetailsView model={model} />);
+    // Section ids are in-page navigation targets; no role exposes them.
     const section = container.querySelector('#model-custom-providers');
     expect(section?.nextElementSibling?.id).toBe('model-local-byok');
     expect(section?.previousElementSibling?.id).toBe('model-usage-auto');

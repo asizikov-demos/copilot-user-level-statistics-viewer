@@ -1,5 +1,7 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import type {
   SurfaceCohortSummary,
   SurfaceProductivitySummary,
@@ -43,6 +45,13 @@ const summaries: SurfaceProductivitySummary[] = [
   },
 ];
 
+afterEach(cleanup);
+
+// LOC direction is conveyed only by color; data-tone is the sole non-class signal for it.
+function tonesOf(text: string): (string | null)[] {
+  return [...new Set(within(screen.getByRole('table')).getAllByText(text).map(el => el.getAttribute('data-tone')))];
+}
+
 const cohorts: SurfaceCohortSummary[] = [
   {
     cohort: 'ideOnly',
@@ -72,29 +81,26 @@ const cohorts: SurfaceCohortSummary[] = [
 
 describe('surface productivity tables', () => {
   it('renders every surface with signed LOC totals and per-user averages', () => {
-    const markup = renderToStaticMarkup(
-      <SurfaceComparisonTable summaries={summaries} />
-    );
+    render(<SurfaceComparisonTable summaries={summaries} />);
 
     for (const surface of ['IDE', 'CLI', 'Copilot App']) {
-      expect(markup).toContain(surface);
+      expect(screen.getByRole('rowheader', { name: new RegExp(`^${surface}`) })).toBeTruthy();
     }
-    expect(markup).toContain('(80%)');
-    expect(markup).toContain('data-tone="positive">+1,200');
-    expect(markup).toContain('data-tone="negative">-200');
-    expect(markup).toContain('data-tone="positive">+100');
-    expect(markup).toContain('data-tone="negative">-16.7');
-    expect(markup).toContain('data-tone="positive">+25');
-    expect(markup).toContain('data-tone="negative">-4.2');
+    const ideRow = screen.getByRole('rowheader', { name: /^IDE/ }).closest('tr')!;
+    expect(within(ideRow).getByText('(80%)')).toBeTruthy();
+    expect(tonesOf('+1,200')).toEqual(['positive']);
+    expect(tonesOf('-200')).toEqual(['negative']);
+    expect(tonesOf('+100')).toEqual(['positive']);
+    expect(tonesOf('-16.7')).toEqual(['negative']);
+    expect(tonesOf('+25')).toEqual(['positive']);
+    expect(tonesOf('-4.2')).toEqual(['negative']);
   });
 
   it('keeps multi-surface users visible without attributing their outcome to one surface', () => {
-    const markup = renderToStaticMarkup(
-      <CohortContextTable cohorts={cohorts} />
-    );
+    render(<CohortContextTable cohorts={cohorts} />);
 
-    expect(markup).toContain('Multiple surfaces');
-    expect(markup).toContain('do not attribute');
-    expect(markup).toContain('Copilot App only');
+    expect(screen.getByRole('rowheader', { name: 'Multiple surfaces' })).toBeTruthy();
+    expect(screen.getByText(/do not attribute/)).toBeTruthy();
+    expect(screen.getByRole('rowheader', { name: 'Copilot App only' })).toBeTruthy();
   });
 });

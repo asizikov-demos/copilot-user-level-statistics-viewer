@@ -1,5 +1,7 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { aggregateMetrics } from '../../../../domain/metricsAggregator';
 import { makeMetric } from '../../../../__tests__/factories/metrics';
 import { makeCliTotals, makeModelFeatureTotal } from '../../../../__tests__/factories/metricTotals';
@@ -7,9 +9,11 @@ import { selectCopilotAppAdoptionReadModel } from '../../../../read-models/copil
 import CopilotAppAdoptionView from '../CopilotAppAdoptionView';
 
 vi.mock('react-chartjs-2', () => ({
-  Bar: () => <div data-chart="bar" />,
-  Chart: () => <div data-chart="mixed" />,
+  Bar: () => <div role="img" aria-label="Mock bar chart" />,
+  Chart: () => <div role="img" aria-label="Mock mixed chart" />,
 }));
+
+afterEach(cleanup);
 
 describe('CopilotAppAdoptionView', () => {
   it('renders all five App charts and matching section anchors without CLI labels', () => {
@@ -20,7 +24,7 @@ describe('CopilotAppAdoptionView', () => {
         totals_by_model_feature: [makeModelFeatureTotal('gpt-4.1', 'copilot_app', 3)],
       }),
     ]).aggregated;
-    const html = renderToStaticMarkup(
+    const { container } = render(
       <CopilotAppAdoptionView model={selectCopilotAppAdoptionReadModel(metrics)} />
     );
 
@@ -32,12 +36,13 @@ describe('CopilotAppAdoptionView', () => {
       'Daily Copilot App Token Usage',
       'Copilot App Models Daily Usage',
     ]) {
-      expect(html).toContain(title);
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy();
     }
     for (const id of ['app-adoption-trend', 'app-daily-users', 'app-daily-sessions', 'app-daily-tokens', 'app-models-usage']) {
-      expect(html).toContain(`id="${id}"`);
+      // Section ids are in-page navigation targets; no role exposes them.
+      expect(container.querySelector(`[id="${id}"]`)).not.toBeNull();
     }
-    expect(html).not.toContain('CLI');
-    expect(html.match(/data-chart=/g)).toHaveLength(5);
+    expect(container.textContent).not.toContain('CLI');
+    expect(screen.getAllByRole('img', { name: /^Mock (bar|mixed) chart$/ })).toHaveLength(5);
   });
 });

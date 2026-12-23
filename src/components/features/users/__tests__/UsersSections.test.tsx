@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { renderToStaticMarkup } from 'react-dom/server';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserSummary } from '../../../../types/metrics';
@@ -98,17 +97,16 @@ describe('Users feature sections', () => {
       }),
     ];
 
-    const markup = renderToStaticMarkup(
-      <UsersSummarySection sectionId="users-summary" users={users} />
-    );
+    render(<UsersSummarySection sectionId="users-summary" users={users} />);
 
     for (const rail of ['Chat', 'Completions', 'Agent mode', 'Code review', 'CLI']) {
-      expect(markup).toContain(rail);
+      expect(screen.getByText(rail)).toBeTruthy();
+      expect(screen.getByRole('progressbar', { name: `${rail} adoption` })).toBeTruthy();
     }
-    expect(markup).toContain('>2<');
-    expect(markup.match(/>1</g)?.length).toBeGreaterThanOrEqual(5);
-    expect(markup.match(/users · 50%/g)?.length).toBe(5);
-    expect(markup.match(/role="progressbar"/g)?.length).toBe(5);
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.getAllByText('1').length).toBeGreaterThanOrEqual(5);
+    expect(screen.getAllByText('users · 50%')).toHaveLength(5);
+    expect(screen.getAllByRole('progressbar')).toHaveLength(5);
   });
 
   it('filters traffic-only clients and deduplicates overlapping client options', () => {
@@ -238,10 +236,11 @@ describe('Users feature sections', () => {
     expect(window.location.hash).toBe('');
 
     cleanup();
-    const { container } = renderTable([]);
+    renderTable([]);
     expect(screen.getByText('No user data available')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(container.querySelector('footer')).toBeNull();
+    // TableCard footers have no landmark role inside a section, so query the semantic element.
+    expect(screen.getByRole('region', { name: 'Users' }).querySelector('footer')).toBeNull();
   });
 
   it('resets pagination when selecting additional feature filters', () => {
@@ -307,14 +306,15 @@ describe('Users feature sections', () => {
 
   it('keeps controls and the single-page range inside the card without navigation', () => {
     const onUserClick = vi.fn();
-    const { container } = renderTable([makeUser()], onUserClick);
+    renderTable([makeUser()], onUserClick);
     const card = screen.getByRole('region', { name: 'Users' });
 
     expect(within(card).getByLabelText('Search by user login')).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Clients used All clients' })).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Feature used All features' })).toBeTruthy();
-    expect(container.querySelector('header')?.textContent).toContain('Click a row for user details.');
-    expect(container.querySelector('footer')?.textContent).toContain('Showing 1-1 of 1 users');
+    // TableCard header/footer have no landmark role inside a section, so query the semantic elements.
+    expect(card.querySelector('header')?.textContent).toContain('Click a row for user details.');
+    expect(card.querySelector('footer')?.textContent).toContain('Showing 1-1 of 1 users');
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
     fireEvent.click(within(card).getByText('octocat'));
     expect(onUserClick).toHaveBeenCalledWith('octocat', 1);
@@ -323,7 +323,8 @@ describe('Users feature sections', () => {
   it('uses table container width for secondary activity and feature columns', () => {
     const { container } = renderTable([makeUser()]);
 
-    expect(container.querySelector('#users-table')?.classList.contains('@container/users')).toBe(true);
+    // Responsive column visibility is driven purely by container-query classes; nothing else observable in jsdom.
+    expect(container.querySelector('[id="users-table"]')?.classList.contains('@container/users')).toBe(true);
     const table = screen.getByRole('table');
     const headers = within(table).getAllByRole('columnheader');
     const cells = within(table).getAllByRole('cell');
@@ -342,7 +343,7 @@ describe('Users feature sections', () => {
   });
 
   it('orders users by days active descending and omits the interactions column', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <UsersTableSection
         sectionId="users-table"
         users={[
@@ -354,10 +355,15 @@ describe('Users feature sections', () => {
       />
     );
 
-    const order = ['daily-regular', 'weekly-visitor', 'busy-chatter'].map(login => markup.indexOf(login));
-    expect(order.every(index => index >= 0)).toBe(true);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
-    expect(markup).not.toMatch(/interactions/i);
+    const [, tableBody] = within(screen.getByRole('table')).getAllByRole('rowgroup');
+    const rows = within(tableBody).getAllByRole('row');
+    expect(rows.map(row => row.textContent)).toEqual([
+      expect.stringContaining('daily-regular'),
+      expect.stringContaining('weekly-visitor'),
+      expect.stringContaining('busy-chatter'),
+    ]);
+    expect(screen.queryByRole('columnheader', { name: /interactions/i })).toBeNull();
+    expect(container.textContent).not.toMatch(/interactions/i);
   });
 
   it('combines client and feature filters and clears them', async () => {
@@ -479,6 +485,7 @@ describe('Users feature sections', () => {
     renderTable([makeUser({ clients_used: ['vscode', 'jetbrains', 'copilot_cli'] })]);
     const ideAnchor = screen.getByRole('button', { name: 'Clients used All clients' });
     fireEvent.click(ideAnchor);
+    // IDE icons are decorative (aria-hidden), so their presence is checked structurally.
     for (const name of ['VS Code', 'JetBrains', 'Copilot CLI']) {
       expect(screen.getByRole('option', { name }).querySelector('svg')).not.toBeNull();
     }

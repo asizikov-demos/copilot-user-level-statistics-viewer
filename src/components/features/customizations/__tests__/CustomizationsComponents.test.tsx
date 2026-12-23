@@ -8,7 +8,7 @@ import { CustomizationsSummaryCards } from '../CustomizationsOverview';
 import ExplorerTable from '../ExplorerTable';
 
 vi.mock('react-chartjs-2', () => ({
-  Bar: () => <div data-testid="daily-activity-chart" />,
+  Bar: () => <div role="img" aria-label="Daily activity chart" />,
 }));
 
 function makeModel(): CustomizationsReadModel {
@@ -68,6 +68,7 @@ describe('customizations components', () => {
     expect(screen.getAllByRole('progressbar')).toHaveLength(5);
     const skillsProgress = screen.getByRole('progressbar', { name: 'Skills adoption' });
     expect(skillsProgress.getAttribute('aria-valuenow')).toBe('50');
+    // The fill color must match the chart palette; the CSS custom property is the only place it surfaces.
     expect(skillsProgress.style.getPropertyValue('--progress-bg')).toBe(chartColors.blue.solid);
   });
 
@@ -84,22 +85,24 @@ describe('customizations components', () => {
   });
 
   it('places controls and a single-page range in the card and keeps empty results inside it', () => {
-    const { container } = render(<ExplorerTable model={makeModel()} />);
+    render(<ExplorerTable model={makeModel()} />);
     const card = screen.getByRole('region', { name: 'Explorer' });
+    // TableCard footers have no landmark role inside a section, so query the semantic element.
+    const footer = () => card.querySelector('footer');
 
     expect(within(card).getByLabelText('Search by name')).toBeTruthy();
     expect(within(card).getByRole('button', { name: 'Type All types' })).toBeTruthy();
-    expect(container.querySelector('footer')?.textContent).toContain('Showing 1-1 of 1 items');
+    expect(footer()?.textContent).toContain('Showing 1-1 of 1 items');
     expect(screen.queryByRole('navigation', { name: 'Pagination' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Search by name'), { target: { value: 'missing' } });
     expect(within(card).getByText('No items match the filters')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
-    expect(container.querySelector('footer')).toBeNull();
+    expect(footer()).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(screen.getByText('named-skill')).toBeTruthy();
-    expect(container.querySelector('footer')?.textContent).toContain('Showing 1-1 of 1 items');
+    expect(footer()?.textContent).toContain('Showing 1-1 of 1 items');
   });
 
   it('preserves 20-row paging, sorting, expansion, and type filtering', () => {
@@ -118,14 +121,14 @@ describe('customizations components', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(21);
     expect(screen.getByText('Showing 1-20 of 21 items')).toBeTruthy();
     fireEvent.click(screen.getByText('skill-20'));
-    expect(screen.getByTestId('daily-activity-chart')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Daily activity chart' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('link', { name: 'Next Page' }));
     expect(screen.getByText('Showing 21-21 of 21 items')).toBeTruthy();
     expect(screen.getByText('skill-00')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Name/ }));
     expect(screen.getByText('Showing 1-20 of 21 items')).toBeTruthy();
-    expect(screen.queryByTestId('daily-activity-chart')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Daily activity chart' })).toBeNull();
     expect(within(screen.getByRole('table')).getAllByRole('row')[1].textContent).toContain('skill-20');
     fireEvent.click(screen.getByRole('button', { name: /Name/ }));
     expect(within(screen.getByRole('table')).getAllByRole('row')[1].textContent).toContain('skill-00');
@@ -135,6 +138,7 @@ describe('customizations components', () => {
     for (const label of ['All types', 'Skills', 'Custom agents', 'MCP servers', 'Slash commands', 'Plugins']) {
       expect(screen.getByRole('menuitemradio', { name: label }).querySelector('svg')).not.toBeNull();
     }
+    // Menu icons are decorative; the Primer octicon class is the only way to tell which icon renders.
     expect(screen.getByRole('menuitemradio', { name: 'MCP servers' }).querySelector('svg.octicon-mcp')).not.toBeNull();
     expect(screen.queryByRole('combobox', { name: 'Filter types...' })).toBeNull();
     expect(screen.getAllByRole('menuitemradio')).toHaveLength(6);
@@ -148,11 +152,11 @@ describe('customizations components', () => {
     fireEvent.click(screen.getByText('skill-20'));
     rerender(<ExplorerTable model={model} />);
     expect(screen.getByText('Showing 21-21 of 21 items')).toBeTruthy();
-    expect(screen.getByTestId('daily-activity-chart')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Daily activity chart' })).toBeTruthy();
 
     rerender(<ExplorerTable model={{ ...model }} />);
     expect(screen.getByText('Showing 1-20 of 21 items')).toBeTruthy();
-    expect(screen.queryByTestId('daily-activity-chart')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Daily activity chart' })).toBeNull();
 
     fireEvent.click(screen.getByRole('link', { name: 'Next Page' }));
     fireEvent.change(screen.getByLabelText('Search by name'), { target: { value: 'skill-20' } });

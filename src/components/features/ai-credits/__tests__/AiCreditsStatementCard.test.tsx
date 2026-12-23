@@ -1,7 +1,11 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import AiCreditsStatementCard from '../AiCreditsStatementCard';
 import type { AiCreditsStatement } from '../../../../read-models/aiCreditsStatement';
+
+afterEach(cleanup);
 
 const statement: AiCreditsStatement = {
   activeUsers: 1248,
@@ -20,22 +24,23 @@ const statement: AiCreditsStatement = {
 
 describe('AiCreditsStatementCard', () => {
   it('shows monthly credits, estimated spend, and the top 10% concentration when credits exist', () => {
-    const html = renderToStaticMarkup(<AiCreditsStatementCard statement={statement} />);
+    render(<AiCreditsStatementCard statement={statement} />);
+    const card = within(screen.getByRole('region', { name: 'AI credits statement' }));
 
-    expect(html).toContain('Aug 197.8K · Sep 223.4K');
-    expect(html).toContain('$3.38');
-    expect(html).toContain('$4,212.00');
-    expect(html).toContain('Top 10% of users');
-    expect(html).toContain('58%');
-    expect(html).not.toContain('No AI credit consumption was recorded');
+    expect(card.getByText('Aug 197.8K · Sep 223.4K')).toBeTruthy();
+    expect(card.getByRole('cell', { name: '$3.38' })).toBeTruthy();
+    expect(within(card.getByRole('row', { name: /Estimated AI spend/ })).getByRole('cell', { name: '$4,212.00' })).toBeTruthy();
+    expect(card.getByText('Top 10% of users')).toBeTruthy();
+    expect(card.getByText('58%')).toBeTruthy();
+    expect(card.queryByText(/No AI credit consumption was recorded/)).toBeNull();
   });
 
   it('shows an empty note instead of the concentration bar without credits', () => {
-    const html = renderToStaticMarkup(
+    render(
       <AiCreditsStatementCard statement={{ ...statement, totalAiCreditsUsed: 0, topDecile: null }} />
     );
 
-    expect(html).toContain('No AI credit consumption was recorded');
-    expect(html).not.toContain('Top 10% of users');
+    expect(screen.getByText(/No AI credit consumption was recorded/)).toBeTruthy();
+    expect(screen.queryByText('Top 10% of users')).toBeNull();
   });
 });
