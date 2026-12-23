@@ -1,4 +1,3 @@
-#!/usr/bin/env ts-node
 /* eslint-disable no-console */
 
 import { readFile, writeFile } from 'node:fs/promises';
@@ -224,7 +223,7 @@ const NOUNS_B = [
 ];
 
 function usage(): void {
-  console.log('Usage: data-utils/anonymize-report.ts <input.ndjson> [output.ndjson]');
+  console.log('Usage: npm run anonymize:report -- <input.ndjson> [output.ndjson]');
 }
 
 function pick(list: string[]): string {
