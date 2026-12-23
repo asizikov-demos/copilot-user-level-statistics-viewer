@@ -15,6 +15,71 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          # The pull request's merge commit and its first parent, the base it is compared with.
+          fetch-depth: 2
       - uses: githubnext/projections@cad59273e0d78e465035c1435d7c6c5ab4921b46 # v0.5.0
         with:
           version: v0.5.0
+
+      - name: Check for dependency changes
+        id: dependencies
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD -- package.json package-lock.json)
+          if [[ -n "$files" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "package.json and package-lock.json are unchanged; skipping the comparison."
+          fi
+
+      # The comparison is a review aid, so a failure is reported without failing the job.
+      - name: Compare dependencies with the base
+        id: compare
+        if: steps.dependencies.outputs.changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mkdir "$RUNNER_TEMP/dependency-comparison"
+          projections compare -p workspace-dependencies HEAD^1..HEAD \
+            --html "$RUNNER_TEMP/dependency-comparison/dependency-comparison.html" \
+            --png "$RUNNER_TEMP/dependency-comparison/dependency-comparison.png"
+
+      - name: Upload comparison report
+        id: report
+        if: steps.compare.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/dependency-comparison/dependency-comparison.html
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload comparison image
+        id: image
+        if: steps.compare.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/dependency-comparison/dependency-comparison.png
+          archive: false
+          if-no-files-found: error
+
+      - name: Summarize comparison
+        if: steps.dependencies.outputs.changed == 'true'
+        env:
+          OUTCOME: ${{ steps.compare.outcome }}
+          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+          IMAGE_URL: ${{ steps.image.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Dependency comparison"
+            echo
+            if [[ "$OUTCOME" == "success" ]]; then
+              echo "[Interactive report]($REPORT_URL) · [Image]($IMAGE_URL)"
+              echo
+              echo "Compares base \`$(git rev-parse --short HEAD^1)\` with merge commit \`$(git rev-parse --short HEAD)\`."
+            else
+              echo "The comparison failed. See the **Compare dependencies with the base** step's log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$OUTCOME" != "success" ]]; then
+            echo "::warning title=Dependency comparison::The dependency comparison failed, so no report was uploaded."
+          fi
