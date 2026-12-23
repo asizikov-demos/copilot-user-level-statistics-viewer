@@ -1,5 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChartData } from 'chart.js';
 import { makeAggregatedMetrics } from '../../../__tests__/factories/aggregatedMetrics';
 import ModelSelectionModeCharts from '../ModelSelectionModeCharts';
@@ -15,7 +16,10 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 describe('ModelSelectionModeCharts', () => {
-  beforeEach(() => doughnut.mockClear());
+  afterEach(() => {
+    cleanup();
+    doughnut.mockClear();
+  });
 
   it('renders three request breakdowns with category values, shares, and coverage', () => {
     const data = makeAggregatedMetrics().models.selectionModeRequests;
@@ -27,7 +31,7 @@ describe('ModelSelectionModeCharts', () => {
       mode.categories[2].requestCount = 6;
     });
 
-    const markup = renderToStaticMarkup(<ModelSelectionModeCharts data={data} />);
+    render(<ModelSelectionModeCharts data={data} />);
 
     expect(doughnut).toHaveBeenCalledTimes(3);
     expect(doughnut.mock.calls.map(([{ data }]) => ({
@@ -36,27 +40,27 @@ describe('ModelSelectionModeCharts', () => {
       labels: ['Powerful', 'Lightweight'], values: [6, 2],
     })));
     for (const label of ['User selected model types', 'Auto model types', 'Product selected model types']) {
-      expect(markup).toContain(`aria-label="${label}"`);
+      expect(screen.getByRole('list', { name: label })).toBeTruthy();
     }
-    expect(markup).toContain('75.0%');
-    expect(markup).toContain('25.0%');
-    expect(markup).toContain('8 of 10 uploaded user-day records');
-    expect(markup).toContain('7 requests with other, unknown, or unrecognized selection modes are excluded');
-    expect(markup).toContain('requests');
+    expect(screen.getAllByText('75.0%')).toHaveLength(3);
+    expect(screen.getAllByText('25.0%')).toHaveLength(3);
+    expect(screen.getByText(/8 of 10 uploaded user-day records/)).toBeTruthy();
+    expect(screen.getByText(/7 requests with other, unknown, or unrecognized selection modes are excluded/)).toBeTruthy();
+    expect(screen.getAllByText(/requests/).length).toBeGreaterThan(0);
   });
 
   it('distinguishes unavailable traffic from reported modes without requests', () => {
     const data = makeAggregatedMetrics().models.selectionModeRequests;
-    const unavailable = renderToStaticMarkup(<ModelSelectionModeCharts data={data} />);
-    expect(unavailable).toContain('Client model traffic not reported');
+    const { rerender } = render(<ModelSelectionModeCharts data={data} />);
+    expect(screen.getAllByText(/Client model traffic not reported/)).not.toHaveLength(0);
 
     data.reportedRecords = 1;
     data.recordCount = 1;
-    const empty = renderToStaticMarkup(<ModelSelectionModeCharts data={data} />);
-    expect(empty).toContain('No user selected model requests reported');
-    expect(empty).toContain('No auto model requests reported');
-    expect(empty).toContain('No product selected model requests reported');
-    expect(empty).not.toContain('Client model traffic not reported');
+    rerender(<ModelSelectionModeCharts data={{ ...data }} />);
+    expect(screen.getByText(/No user selected model requests reported/)).toBeTruthy();
+    expect(screen.getByText(/No auto model requests reported/)).toBeTruthy();
+    expect(screen.getByText(/No product selected model requests reported/)).toBeTruthy();
+    expect(screen.queryByText(/Client model traffic not reported/)).toBeNull();
     expect(doughnut).not.toHaveBeenCalled();
   });
 
@@ -70,13 +74,14 @@ describe('ModelSelectionModeCharts', () => {
       { category: 'Uncategorized', requestCount: 2 },
     ];
 
-    const markup = renderToStaticMarkup(<ModelSelectionModeCharts data={data} />);
+    render(<ModelSelectionModeCharts data={data} />);
 
     expect(doughnut).toHaveBeenCalledTimes(1);
     expect(doughnut.mock.lastCall![0].data.labels).toEqual(['Code Review Model', 'Uncategorized']);
     expect(doughnut.mock.lastCall![0].data.datasets[0].data).toEqual([10, 2]);
-    expect(markup).toContain('Code Review Model');
-    expect(markup).toContain('Uncategorized');
+    const legend = screen.getByRole('list', { name: 'Product selected model types' });
+    expect(within(legend).getByText('Code Review Model')).toBeTruthy();
+    expect(within(legend).getByText('Uncategorized')).toBeTruthy();
   });
 
   it('renders image generation requests with a category color and their own share', () => {
@@ -88,13 +93,13 @@ describe('ModelSelectionModeCharts', () => {
       { category: 'Powerful', requestCount: 2 },
     ];
 
-    const markup = renderToStaticMarkup(<ModelSelectionModeCharts data={data} />);
+    render(<ModelSelectionModeCharts data={data} />);
 
     expect(doughnut).toHaveBeenCalledTimes(1);
     const chart = doughnut.mock.lastCall![0].data;
     expect(chart.labels).toEqual(['Image Generation', 'Powerful']);
     expect(chart.datasets[0].data).toEqual([6, 2]);
     expect(chart.datasets[0].backgroundColor).toEqual([expect.any(String), expect.any(String)]);
-    expect(markup).toContain('75.0%');
+    expect(screen.getByText('75.0%')).toBeTruthy();
   });
 });

@@ -78,6 +78,7 @@ describe('ModelsUsageChart', () => {
     );
 
     expect(datasetLabels()).toEqual(['GPT-4.1', 'Claude Sonnet 4.5', 'my-provider/some-model', 'custom-model']);
+    // Vendor marks are decorative (aria-hidden) SVGs, so each is identified by its path data.
     fireEvent.click(screen.getByRole('button', { name: 'Model vendor: All Vendors' }));
     expect(screen.getAllByRole('menuitemradio').map(item => item.textContent)).toEqual([
       'All Vendors',
@@ -89,7 +90,7 @@ describe('ModelsUsageChart', () => {
     expect(screen.getByRole('menuitemradio', { name: 'All Vendors' }).getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('menuitemradio', { name: 'OpenAI' }).querySelector('path[d^="M22.2819"]')).toBeTruthy();
     expect(screen.getByRole('menuitemradio', { name: 'Anthropic' }).querySelector('path[d^="M17.3041"]')).toBeTruthy();
-    expect(screen.getByRole('menuitemradio', { name: 'Unattributed' }).querySelector('.octicon-ai-model')).toBeTruthy();
+    expect(screen.getByRole('menuitemradio', { name: 'Unattributed' }).querySelector('path[d^="M10.628 7.25"]')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Anthropic' }));
     expect(datasetLabels()).toEqual(['Claude Sonnet 4.5']);

@@ -1,6 +1,7 @@
-import { renderToStaticMarkup } from 'react-dom/server';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
 import type { ChartData } from 'chart.js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ModelVendorUsageEntry } from '../../../types/metrics';
 import ModelVendorDistributionChart from '../ModelVendorDistributionChart';
 
@@ -19,21 +20,22 @@ const entries: ModelVendorUsageEntry[] = [
 const dates = ['2026-01-15', '2026-01-16'];
 
 describe('ModelVendorDistributionChart', () => {
-  beforeEach(() => bar.mockClear());
+  afterEach(() => {
+    cleanup();
+    bar.mockClear();
+  });
 
   it('renders the attribution summary excluding unattributed usage', () => {
-    const markup = renderToStaticMarkup(
-      <ModelVendorDistributionChart entries={entries} dates={dates} totalInteractions={10} />,
-    );
+    render(<ModelVendorDistributionChart entries={entries} dates={dates} totalInteractions={10} />);
 
-    expect(markup).toContain('Model Vendor Distribution');
-    expect(markup).toContain('Vendors Used');
-    expect(markup).toContain('80%');
-    expect(markup).toContain('Usage Attributed');
+    expect(screen.getByRole('heading', { name: 'Model Vendor Distribution' })).toBeTruthy();
+    expect(screen.getByText('Vendors Used')).toBeTruthy();
+    expect(screen.getByText('80%')).toBeTruthy();
+    expect(screen.getByText('Usage Attributed')).toBeTruthy();
   });
 
   it('renders one series per vendor with zero for days without vendor usage', () => {
-    renderToStaticMarkup(<ModelVendorDistributionChart entries={entries} dates={dates} totalInteractions={10} />);
+    render(<ModelVendorDistributionChart entries={entries} dates={dates} totalInteractions={10} />);
 
     expect(bar.mock.lastCall![0].data.datasets.map(({ label, data }) => ({ label, data }))).toEqual([
       { label: 'OpenAI', data: [5, 3] },
@@ -42,11 +44,9 @@ describe('ModelVendorDistributionChart', () => {
   });
 
   it('renders the empty state without vendor data', () => {
-    const markup = renderToStaticMarkup(
-      <ModelVendorDistributionChart entries={[]} dates={dates} totalInteractions={0} />,
-    );
+    render(<ModelVendorDistributionChart entries={[]} dates={dates} totalInteractions={0} />);
 
-    expect(markup).toContain('No model vendor usage data available');
+    expect(screen.getByText('No model vendor usage data available')).toBeTruthy();
     expect(bar).not.toHaveBeenCalled();
   });
 });

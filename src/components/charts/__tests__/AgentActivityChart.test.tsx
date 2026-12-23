@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ChartData, ChartOptions, TooltipItem } from 'chart.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -44,16 +43,16 @@ describe('AgentActivityChart', () => {
   const heading = () => screen.getByRole('heading', { level: 3 }).textContent;
 
   it('defaults to the sessions view with every reported surface and a missing-data note', () => {
-    const markup = renderToStaticMarkup(<AgentActivityChart data={allSurfaces} {...range} />);
+    renderChart(allSurfaces);
 
-    expect(markup).toContain('Daily agent sessions');
-    expect(markup).toContain('Missing values are not zero');
-    expect(markup).not.toContain('Total Requests');
+    expect(heading()).toBe('Daily agent sessions');
+    expect(screen.getByText(/Missing values are not zero/)).toBeTruthy();
+    expect(screen.queryByText(/Total Requests/)).toBeNull();
     expect(lastBar()['aria-label']).toBe('Daily agent sessions: Copilot CLI, Copilot App, VS Code Agents window.');
   });
 
   it('renders missing report days as gaps and reported zeros as zero', () => {
-    renderToStaticMarkup(<AgentActivityChart data={allSurfaces} {...range} />);
+    renderChart(allSurfaces);
 
     expect(lastBar().data.datasets.map(dataset => dataset.data)).toEqual([
       [3, null, 0],
@@ -67,17 +66,15 @@ describe('AgentActivityChart', () => {
     ['app', 'Copilot App'],
     ['vscodeAgents', 'VS Code Agents window'],
   ] as const)('shows only the reported surface: %s', (surface, label) => {
-    renderToStaticMarkup(
-      <AgentActivityChart data={makeAgentActivity([{ date: '2024-01-15', [surface]: agentCounts(0) }])} {...range} />,
-    );
+    renderChart(makeAgentActivity([{ date: '2024-01-15', [surface]: agentCounts(0) }]));
 
     expect(lastBar()['aria-label']).toBe(`Daily agent sessions: ${label}.`);
   });
 
   it('hides wholly unreported activity', () => {
-    expect(renderToStaticMarkup(
-      <AgentActivityChart data={makeAgentActivity([{ date: '2024-01-15' }])} {...range} />,
-    )).toBe('');
+    const { container } = render(<AgentActivityChart data={makeAgentActivity([{ date: '2024-01-15' }])} {...range} />);
+
+    expect(container.firstChild).toBeNull();
     expect(bar).not.toHaveBeenCalled();
   });
 
@@ -115,7 +112,7 @@ describe('AgentActivityChart', () => {
   });
 
   it('uses surface-specific tooltip lines and only includes requests for CLI and App', () => {
-    renderToStaticMarkup(<AgentActivityChart data={allSurfaces} {...range} />);
+    renderChart(allSurfaces);
     const label = lastBar().options.plugins!.tooltip!.callbacks!.label!;
     const tooltip = {} as ThisParameterType<typeof label>;
     const item = (datasetIndex: number) => ({ datasetIndex, dataIndex: 0 }) as TooltipItem<'bar'>;

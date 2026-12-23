@@ -67,8 +67,9 @@ describe('DailyIDEUsersChart', () => {
       role: 'img',
       'aria-label': 'Daily IDE Users for Copilot CLI: Jan 15, 0 users; Jan 16, 2 users; Jan 17, 0 users.',
     }));
-    expect(screen.getAllByText('Copilot CLI').filter(node => node.tagName === 'SPAN' && node.className.includes('font-medium')))
-      .toHaveLength(1);
+    // The legend label has no role or name of its own; it is the only "Copilot CLI" text outside the select.
+    expect(screen.getAllByText('Copilot CLI').filter(node => !node.closest('button'))).toHaveLength(1);
+    expect(screen.queryByText('VS Code')).toBeNull();
   });
 
   it('falls back to the most popular client when the selection disappears', () => {

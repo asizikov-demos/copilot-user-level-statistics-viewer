@@ -1,21 +1,33 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render } from '@testing-library/react';
+import { CopilotIcon, MarkGithubIcon, TerminalIcon, type Icon as OcticonIcon } from '@primer/octicons-react';
+import type { ReactElement } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { IDE_METADATA_BY_KEY } from '../../../utils/ideMetadata';
 import { getIDEIcon } from '../IDEIcons';
 
+// Client icons are decorative (aria-hidden SVGs or alt="" images), so they are inspected as rendered graphics.
+const renderMark = (ui: ReactElement) => render(ui).container.firstElementChild as Element;
+const pathData = (mark: Element) => Array.from(mark.querySelectorAll('path'), path => path.getAttribute('d'));
+
 describe('client icons', () => {
+  afterEach(cleanup);
+
   it.each([16, 24] as const)('renders all registered marks at %ipx without size overrides', size => {
     for (const client of Object.keys(IDE_METADATA_BY_KEY)) {
       const Icon = getIDEIcon(client);
-      const markup = renderToStaticMarkup(<Icon size={size} />);
-      expect(markup, client).toContain(`width="${size}"`);
-      expect(markup, client).toContain(`height="${size}"`);
-      expect(markup, client).not.toMatch(/class="[^"]*\b[wh]-5\b/);
-      if (markup.includes('<svg')) {
-        expect(markup, client).toContain('aria-hidden="true"');
+      const mark = renderMark(<Icon size={size} />);
+      expect(mark.getAttribute('width'), client).toBe(`${size}`);
+      expect(mark.getAttribute('height'), client).toBe(`${size}`);
+      // Tailwind sizing classes would override the requested size, so their absence is the behaviour.
+      expect(mark.getAttribute('class') ?? '', client).not.toMatch(/\b[wh]-5\b/);
+      if (mark.tagName.toLowerCase() === 'svg') {
+        expect(mark.getAttribute('aria-hidden'), client).toBe('true');
       } else {
-        expect(markup, client).toContain('alt=""');
+        expect(mark.tagName.toLowerCase(), client).toBe('img');
+        expect(mark.getAttribute('alt'), client).toBe('');
       }
+      cleanup();
     }
   });
 
@@ -23,24 +35,29 @@ describe('client icons', () => {
     'backs %s badge cutouts with white instead of the page background',
     client => {
       const Icon = getIDEIcon(client);
-      expect(renderToStaticMarkup(<Icon />)).toMatch(/<rect [^>]*fill="#fff"><\/rect><path [^>]*fill="#000">/);
+      const backing = renderMark(<Icon />).querySelector('rect');
+      expect(backing?.getAttribute('fill')).toBe('#fff');
+      expect(backing?.nextElementSibling?.tagName.toLowerCase()).toBe('path');
+      expect(backing?.nextElementSibling?.getAttribute('fill')).toBe('#000');
     },
   );
 
   it('uses compact native Octicons for Copilot, GitHub and the generic fallback', () => {
-    for (const [client, iconClass] of [
-      ['copilot_cli', 'octicon-copilot'],
-      ['copilot_app', 'octicon-copilot'],
-      ['github_web', 'octicon-mark-github'],
-      ['unknown-client', 'octicon-terminal'],
-    ]) {
+    for (const [client, Octicon] of [
+      ['copilot_cli', CopilotIcon],
+      ['copilot_app', CopilotIcon],
+      ['github_web', MarkGithubIcon],
+      ['unknown-client', TerminalIcon],
+    ] as const satisfies ReadonlyArray<readonly [string, OcticonIcon]>) {
       const Icon = getIDEIcon(client);
-      const markup = renderToStaticMarkup(<Icon />);
-      expect(markup).toContain(iconClass);
-      expect(markup).toContain('width="16"');
-      expect(markup).toContain('viewBox="0 0 16 16"');
+      const mark = renderMark(<Icon />);
+      const expected = renderMark(<Octicon />);
+      expect(pathData(mark), client).toEqual(pathData(expected));
+      expect(mark.getAttribute('width'), client).toBe('16');
+      expect(mark.getAttribute('viewBox'), client).toBe('0 0 16 16');
+      cleanup();
     }
     const CliIcon = getIDEIcon('copilot_cli');
-    expect(renderToStaticMarkup(<CliIcon />)).toContain('fill="#6E40C9"');
+    expect(renderMark(<CliIcon />).getAttribute('fill')).toBe('#6E40C9');
   });
 });
