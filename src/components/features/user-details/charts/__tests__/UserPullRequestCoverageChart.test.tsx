@@ -1,5 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChartData } from 'chart.js';
 import UserPullRequestCoverageChart from '../UserPullRequestCoverageChart';
 import type { DailyPullRequestCounts } from '../../../../../types/metrics';
@@ -19,10 +20,12 @@ function day(date: string, merged: number, mergedReviewedByCopilot: number): Dai
   };
 }
 
+afterEach(cleanup);
+
 describe('UserPullRequestCoverageChart', () => {
   it('sums merged PRs into Monday-based weeks and keeps unreported weeks distinct from reported zeros', () => {
     // 2026-12-02 is a Wednesday; the range spans a partial first week, two full weeks, and a partial last week.
-    renderToStaticMarkup(
+    render(
       <UserPullRequestCoverageChart
         reportStartDay="2026-12-02"
         reportEndDay="2026-12-22"

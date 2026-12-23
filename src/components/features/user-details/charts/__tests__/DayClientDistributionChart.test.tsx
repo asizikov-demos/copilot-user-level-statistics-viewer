@@ -1,5 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserDayData } from '../../../../../types/metrics';
 import { makeUserDay } from '../../../../../__tests__/factories/metrics';
 import { makeIdeTotal } from '../../../../../__tests__/factories/metricTotals';
@@ -20,11 +21,13 @@ const ideTotals = (ide: string, interactions: number, assumedInteractions = 0) =
 
 const dayWith = (totalsByIde: ReturnType<typeof ideTotals>[]): UserDayData => makeUserDay({ totals_by_ide: totalsByIde });
 
+afterEach(cleanup);
+
 describe('DayClientDistributionChart', () => {
   beforeEach(() => compositionChart.mockClear());
 
   it('draws a doughnut of recorded and assumed interactions per client, including Copilot CLI', () => {
-    renderToStaticMarkup(
+    render(
       <DayClientDistributionChart
         dayMetrics={dayWith([ideTotals('jetbrains', 4), ideTotals('vscode', 2, 8), ideTotals('intellij', 0)])}
         cliInteractionCount={6}
@@ -46,11 +49,11 @@ describe('DayClientDistributionChart', () => {
   });
 
   it('shows the empty state when no client has interactions', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <DayClientDistributionChart dayMetrics={dayWith([ideTotals('vscode', 0)])} cliInteractionCount={0} />,
     );
 
-    expect(markup).toContain('No client activity recorded');
+    expect(screen.getByRole('heading', { name: 'No client activity recorded' })).toBeTruthy();
     expect(compositionChart).not.toHaveBeenCalled();
   });
 
@@ -64,7 +67,7 @@ describe('DayClientDistributionChart', () => {
       ...dayWith([ideTotals('vscode', 99)]),
       totals_by_client: [traffic('opencode', 100), traffic('opencode', 76), traffic('copilot_cli', 0)],
     };
-    renderToStaticMarkup(
+    render(
       <DayClientDistributionChart dayMetrics={day} cliInteractionCount={50} measure="requests" />,
     );
     expect(compositionChart.mock.lastCall?.[0]).toMatchObject({

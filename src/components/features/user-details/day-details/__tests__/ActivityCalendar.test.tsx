@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { BaseStyles, ThemeProvider } from '@primer/react';
@@ -16,7 +15,7 @@ vi.mock('@primer/behaviors', async importOriginal => {
 });
 
 function renderCalendar() {
-  return renderToStaticMarkup(
+  return render(
     <ActivityCalendar
       activity={computeActivityCalendar([
         makeUserDay({ day: '2024-01-01', user_initiated_interaction_count: 0 }),
@@ -35,14 +34,13 @@ function renderCalendar() {
   );
 }
 
-function dayCellClass(markup: string, label: string): string {
-  const cell = new RegExp(`<div class="([^"]*)"[^>]*aria-label="${label}"`).exec(markup);
-  return cell?.[1] ?? '';
+// Day colors are the behaviour under test: Primer contribution/neutral tokens have no accessible equivalent.
+function dayCellClass(label: string): string {
+  return screen.getByRole('button', { name: label }).className;
 }
 
-function idleDayCellClass(markup: string, label: string): string {
-  const cell = new RegExp(`<div class="([^"]*)"[^>]*aria-label="${label}"`).exec(markup);
-  return cell?.[1] ?? '';
+function allDayCellClasses(): string {
+  return screen.getAllByRole('button').map(cell => cell.className).join(' ');
 }
 
 describe('ActivityCalendar', () => {
@@ -58,11 +56,14 @@ describe('ActivityCalendar', () => {
   });
 
   it('fills its grid cell and separates the heading with a card-header divider', () => {
-    const markup = renderCalendar();
+    renderCalendar();
 
-    expect(markup).toMatch(/<div class="[^"]*h-full[^"]*">/);
-    expect(markup).toMatch(/<header class="[^"]*border-b[^"]*" role="presentation">/);
-    expect(markup).toContain('<h3 class="m-0');
+    const heading = screen.getByRole('heading', { level: 3, name: /^Activity Calendar/ });
+    const header = heading.parentElement!;
+    // Grid fill and card-header divider are layout behaviour with no accessible equivalent.
+    expect(header.parentElement!.classList.contains('h-full')).toBe(true);
+    expect(header.classList.contains('border-b')).toBe(true);
+    expect(heading.classList.contains('m-0')).toBe(true);
   });
 
   it('repositions the open card when hovering or focusing another date', async () => {
@@ -88,16 +89,17 @@ describe('ActivityCalendar', () => {
     const day = makeUserDay({ client_telemetry_present: null, usage_metrics_requirements: {
       met: ['vscode'], unmet: ['vscode/copilot-chat'], unknown: ['1.138.0:'],
     } });
-    const markup = renderToStaticMarkup(<CalendarReportingCard day={day.day} quality={computeUserReportingQuality([day]).daily[0]} />);
-    expect(markup).toContain('Telemetry status not reported');
-    expect(markup).toContain('1 below minimum · 1 unknown');
-    expect(markup).toContain('vscode/copilot-chat');
-    expect(markup).toContain('1.138.0:');
-    expect(markup).not.toContain('Client telemetry received');
-    const calendar = renderToStaticMarkup(<ActivityCalendar days={[day]} activity={computeActivityCalendar([day])}
+    render(<CalendarReportingCard day={day.day} quality={computeUserReportingQuality([day]).daily[0]} />);
+    expect(screen.getByText('Telemetry status not reported')).toBeTruthy();
+    expect(screen.getByText('1 below minimum · 1 unknown')).toBeTruthy();
+    expect(screen.getByText('vscode/copilot-chat')).toBeTruthy();
+    expect(screen.getByText('1.138.0:')).toBeTruthy();
+    expect(screen.queryByText(/Client telemetry received/)).toBeNull();
+    cleanup();
+    render(<ActivityCalendar days={[day]} activity={computeActivityCalendar([day])}
       reportingQuality={computeUserReportingQuality([day])} reportStartDay="2024-01-01" reportEndDay="2024-01-31" onDayClick={vi.fn()} />);
-    expect(calendar).toContain('Telemetry status was not reported for this upload.');
-    expect(calendar).not.toContain('Server-side telemetry only · 0');
+    expect(screen.getByText('Telemetry status was not reported for this upload.')).toBeTruthy();
+    expect(screen.queryByText(/Server-side telemetry only · 0/)).toBeNull();
   });
   it('overlays only explicit missing status and reports distinct uploaded-day coverage without changing intensity', () => {
     const days = [
@@ -111,6 +113,7 @@ describe('ActivityCalendar', () => {
       reportingQuality={computeUserReportingQuality(days)} reportStartDay="2024-01-01"
       reportEndDay="2024-01-07" onDayClick={vi.fn()} />);
     expect(screen.getAllByTestId('server-only-day')).toHaveLength(1);
+    // Intensity is a color token; no accessible attribute expresses it.
     expect(screen.getByRole('button', { name: 'Jan 1' }).className).toContain('--contribution-default-bgColor-0');
     expect(screen.getByText('Server-side telemetry only · 1 day')).toBeTruthy();
     expect(screen.getByText(/Status available for 2 of 4 uploaded days/)).toBeTruthy();
@@ -164,7 +167,7 @@ describe('ActivityCalendar', () => {
     process.env.TZ = 'America/Los_Angeles';
 
     try {
-      const markup = renderToStaticMarkup(
+      render(
         <ActivityCalendar
           activity={computeActivityCalendar([])}
           days={[]}
@@ -173,10 +176,10 @@ describe('ActivityCalendar', () => {
           onDayClick={() => {}}
         />,
       );
-      const firstWeek = markup.split('<div class="grid grid-cols-7">')[2];
-      const firstDayCell = firstWeek?.split('>1</div>')[0] ?? '';
-
-      expect(firstDayCell.match(/h-8 text-xs flex/g) ?? []).toHaveLength(1);
+      // 2024-01-01 is a Monday, so it must sit in the first (Mon) column with no leading placeholder.
+      const jan1 = screen.getByRole('button', { name: 'Jan 1' });
+      const weekdayHeaders = [...screen.getByText('Mon').parentElement!.children].map(cell => cell.textContent);
+      expect(weekdayHeaders[[...jan1.parentElement!.children].indexOf(jan1)]).toBe('Mon');
     } finally {
       if (originalTimezone === undefined) {
         delete process.env.TZ;
@@ -187,25 +190,28 @@ describe('ActivityCalendar', () => {
   });
 
   it('colors active days with Primer contribution graph tokens', () => {
-    const markup = renderCalendar();
+    renderCalendar();
 
-    expect(dayCellClass(markup, 'Jan 1')).toContain('bg-[var(--contribution-default-bgColor-0)]');
-    expect(dayCellClass(markup, 'Jan 2')).toContain('bg-[var(--contribution-default-bgColor-1)]');
-    expect(dayCellClass(markup, 'Jan 3')).toContain('bg-[var(--contribution-default-bgColor-4)]');
-    expect(dayCellClass(markup, 'Jan 3')).toContain('text-[var(--fgColor-onEmphasis)]');
-    expect(markup).not.toMatch(/bg-green-\d+/);
+    expect(dayCellClass('Jan 1')).toContain('bg-[var(--contribution-default-bgColor-0)]');
+    expect(dayCellClass('Jan 2')).toContain('bg-[var(--contribution-default-bgColor-1)]');
+    expect(dayCellClass('Jan 3')).toContain('bg-[var(--contribution-default-bgColor-4)]');
+    expect(dayCellClass('Jan 3')).toContain('text-[var(--fgColor-onEmphasis)]');
+    expect(allDayCellClasses()).not.toMatch(/bg-green-\d+/);
   });
 
   it('renders a legend for all five contribution levels', () => {
-    const markup = renderCalendar();
+    renderCalendar();
 
-    for (let level = 0; level <= 4; level += 1) {
-      expect(markup).toContain(`bg-[var(--contribution-default-bgColor-${level})] border-[var(--contribution-default-borderColor-${level})]`);
-    }
+    // Legend swatches have no accessible name, so their token colors are the only observable behaviour.
+    const swatches = [...screen.getByText('Less activity').nextElementSibling!.children];
+    expect(swatches).toHaveLength(5);
+    swatches.forEach((swatch, level) => {
+      expect(swatch.className).toContain(`bg-[var(--contribution-default-bgColor-${level})] border-[var(--contribution-default-borderColor-${level})]`);
+    });
   });
 
   it('alternates neutral token tints for idle days across months', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <ActivityCalendar
         activity={computeActivityCalendar([makeUserDay({ day: '2024-02-15', user_initiated_interaction_count: 3 })])}
         days={[makeUserDay({ day: '2024-02-15', user_initiated_interaction_count: 3 })]}
@@ -215,10 +221,10 @@ describe('ActivityCalendar', () => {
       />,
     );
 
-    expect(idleDayCellClass(markup, 'Jan 30')).toContain('bg-muted');
-    expect(idleDayCellClass(markup, 'Feb 2')).toContain('bg-default');
-    expect(idleDayCellClass(markup, 'Mar 2')).toContain('bg-muted');
-    expect(markup).not.toMatch(/bg-(slate|sky|amber|rose|emerald|violet)-\d+/);
+    expect(dayCellClass('Jan 30')).toContain('bg-muted');
+    expect(dayCellClass('Feb 2')).toContain('bg-default');
+    expect(dayCellClass('Mar 2')).toContain('bg-muted');
+    expect(allDayCellClasses()).not.toMatch(/bg-(slate|sky|amber|rose|emerald|violet)-\d+/);
   });
 
   it('colors traffic-only days and aligns active days without new tooltip content', () => {
@@ -230,14 +236,14 @@ describe('ActivityCalendar', () => {
       }] }),
       makeUserDay({ day: '2024-01-02' }),
     ];
-    const markup = renderToStaticMarkup(<ActivityCalendar
+    render(<ActivityCalendar
       days={days} activity={computeActivityCalendar(days)}
       reportStartDay="2024-01-01" reportEndDay="2024-01-03" onDayClick={() => {}}
     />);
-    expect(dayCellClass(markup, 'Jan 1')).toContain('bg-[var(--contribution-default-bgColor-1)]');
-    expect(dayCellClass(markup, 'Jan 2')).toContain('bg-[var(--contribution-default-bgColor-0)]');
-    expect(markup).toContain('1 active day');
-    expect(markup).not.toContain('20 requests');
-    expect(markup).not.toContain('reported sessions');
+    expect(dayCellClass('Jan 1')).toContain('bg-[var(--contribution-default-bgColor-1)]');
+    expect(dayCellClass('Jan 2')).toContain('bg-[var(--contribution-default-bgColor-0)]');
+    expect(screen.getByRole('heading', { name: /· 1 active day$/ })).toBeTruthy();
+    expect(screen.queryByText(/20 requests/)).toBeNull();
+    expect(screen.queryByText(/reported sessions/)).toBeNull();
   });
 });

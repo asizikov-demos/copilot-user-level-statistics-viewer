@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionChartProps } from '../../../../charts/CompositionChart';
@@ -44,7 +43,7 @@ describe('UserSummaryChart', () => {
     const ideDistribution = [{ label: 'VS Code', value: 12, color: 'rgb(0, 0, 1)' }];
     const modelDistribution = [{ label: 'gpt-5', value: 7, color: 'rgb(0, 0, 2)' }];
 
-    const markup = renderToStaticMarkup(
+    render(
       <UserSummaryChart
         {...features}
         ideDistribution={ideDistribution}
@@ -53,11 +52,11 @@ describe('UserSummaryChart', () => {
       />,
     );
 
-    expect(markup).toContain('Chat');
-    expect(markup).toContain('Clients');
-    expect(markup).toContain('Models');
-    expect(markup).toContain('Languages');
-    expect(markup.match(/No data available/g)).toHaveLength(1);
+    expect(screen.getByText('Chat')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Languages' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { name: 'No data available' })).toHaveLength(1);
     expect(compositionChart.mock.calls.map(([props]) => props)).toEqual([
       {
         variant: 'doughnut',
@@ -78,7 +77,7 @@ describe('UserSummaryChart', () => {
 
   it('draws all three doughnuts without empty states when distributions have data', () => {
     const entries = [{ label: 'Reported', value: 1, color: 'rgb(0, 0, 1)' }];
-    const markup = renderToStaticMarkup(
+    render(
       <UserSummaryChart
         {...features}
         ideDistribution={entries}
@@ -88,12 +87,12 @@ describe('UserSummaryChart', () => {
     );
 
     expect(compositionChart).toHaveBeenCalledTimes(3);
-    expect(markup).not.toContain('No data available');
+    expect(screen.queryByRole('heading', { name: 'No data available' })).toBeNull();
   });
 
   it('keeps the summary unboxed and gives each doughnut its own white card', () => {
     const entries = [{ label: 'Reported', value: 1, color: 'rgb(0, 0, 1)' }];
-    const { container } = render(
+    render(
       <UserSummaryChart
         {...features}
         ideDistribution={entries}
@@ -101,9 +100,10 @@ describe('UserSummaryChart', () => {
         modelDistribution={entries}
       />,
     );
-    const summary = container.querySelector('[aria-label="User usage summary"]');
+    const summary = screen.getByRole('region', { name: 'User usage summary' });
 
     expect(summary).toBeTruthy();
+    // Card chrome is the behaviour under test: no summary background, compact header on each doughnut card.
     expect(summary?.className).not.toContain('bg-default');
     const cards = summary?.querySelectorAll('[data-component="ChartContainer"]');
     expect(cards).toHaveLength(3);
@@ -113,11 +113,11 @@ describe('UserSummaryChart', () => {
 
   it('labels the fallback model composition as requests', () => {
     const entries = [{ label: 'GPT-4o', value: 176, color: 'rgb(0, 0, 1)' }];
-    const markup = renderToStaticMarkup(
+    render(
       <UserSummaryChart {...features} modelRequestDistribution={entries} />,
     );
-    expect(markup).toContain('Models');
-    expect(markup).toContain('Requests by model');
+    expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
+    expect(screen.getByText('Requests by model')).toBeTruthy();
     expect(compositionChart.mock.lastCall?.[0]).toMatchObject({
       entries, unit: 'requests', label: 'Requests by model',
     });
@@ -126,12 +126,12 @@ describe('UserSummaryChart', () => {
 
   it('labels the fallback client composition as requests without changing the model measure', () => {
     const entries = [{ label: 'OpenCode', value: 176, color: 'rgb(0, 0, 1)' }];
-    const markup = renderToStaticMarkup(
+    render(
       <UserSummaryChart {...features} clientRequestDistribution={entries} />,
     );
-    expect(markup).toContain('Clients');
-    expect(markup).toContain('Requests by client');
-    expect(markup).toContain('Models');
+    expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy();
+    expect(screen.getByText('Requests by client')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
     expect(compositionChart.mock.lastCall?.[0]).toMatchObject({
       entries, unit: 'requests', label: 'Requests by client',
     });
@@ -206,7 +206,7 @@ describe('UserSummaryChart', () => {
       { label: 'Other', value: Infinity, color: 'rgb(0, 0, 2)' },
     ]],
   ])('shows all tile titles and empty states for %s distributions', (_name, entries) => {
-    const markup = renderToStaticMarkup(
+    render(
       <UserSummaryChart
         {...features}
         ideDistribution={entries}
@@ -215,21 +215,21 @@ describe('UserSummaryChart', () => {
       />,
     );
 
-    expect(markup).toContain('Features used:');
-    expect(markup).toContain('Clients');
-    expect(markup).toContain('Languages');
-    expect(markup).toContain('Models');
-    expect(markup.match(/No data available/g)).toHaveLength(3);
+    expect(screen.getByText('Features used:')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Languages' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
+    expect(screen.getAllByRole('heading', { name: 'No data available' })).toHaveLength(3);
     expect(compositionChart).not.toHaveBeenCalled();
   });
 
   it('shows Local BYOK without mislabeling the user as completion-only', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <UserSummaryChart {...features} usedLocalByok />
     );
 
-    expect(markup).toContain('Local BYOK');
-    expect(markup).not.toContain('Completion Only');
+    expect(screen.getByText('Local BYOK')).toBeTruthy();
+    expect(screen.queryByText(/Completion Only/)).toBeNull();
   });
 
   it('uses the modal feature row while preserving summary labels and the completion-only fallback', () => {

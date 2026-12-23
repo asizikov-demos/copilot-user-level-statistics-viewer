@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { StrictMode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   makeAggregatedMetrics,
   makeUserSummary,
@@ -121,6 +121,8 @@ beforeEach(() => {
   mocks.aggregatedMetrics = makeDataset();
 });
 
+afterEach(cleanup);
+
 describe('UserDetailsRoute', () => {
   it('does not access population summaries while the route is inactive', () => {
     mocks.currentView = VIEW_MODES.USERS;
@@ -159,6 +161,7 @@ describe('UserDetailsRoute', () => {
   ])('redirects a missing $name after render without starting a request', ({ selectedUser }) => {
     mocks.selectedUser = selectedUser;
 
+    // Server rendering runs no effects, proving the redirect is not triggered during render.
     renderToStaticMarkup(<UserDetailsRoute />);
     expect(mocks.navigateTo).not.toHaveBeenCalled();
 

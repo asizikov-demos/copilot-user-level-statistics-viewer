@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { ChartOptions, TooltipItem } from 'chart.js';
 import UserActivityByLanguageAndFeatureChart, { buildLanguageBarChartData } from '../UserActivityByLanguageAndFeatureChart';
 import { getLanguageColor } from '../../../../charts/utils/chartColors';
@@ -54,9 +55,11 @@ function makeLanguageEntry(
   };
 }
 
+afterEach(cleanup);
+
 describe('UserActivityByLanguageAndFeatureChart data construction', () => {
   it('filters zero values from the tooltip without hiding nonzero values', () => {
-    renderToStaticMarkup(createElement(UserActivityByLanguageAndFeatureChart, {
+    render(createElement(UserActivityByLanguageAndFeatureChart, {
       languageFeatureAggregates: [],
       days: [],
       reportStartDay: '2024-01-01',

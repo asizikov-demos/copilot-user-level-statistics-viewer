@@ -1,8 +1,11 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import { makeUserDay } from '../../../../../__tests__/factories/metrics';
 import { makeFeatureTotal, makeIdeTotal } from '../../../../../__tests__/factories/metricTotals';
 import ClientActivityChart from './helpers/PreparedClientActivityChart';
+
+afterEach(cleanup);
 
 describe('ClientActivityChart', () => {
   it.each([false, true])('sorts clients by displayed interactions with CLI present: %s', (includeCli) => {
@@ -17,7 +20,7 @@ describe('ClientActivityChart', () => {
       totals_by_ide: ideAggregates,
       totals_by_feature: includeCli ? [makeFeatureTotal('copilot_cli', 30)] : [],
     });
-    const markup = renderToStaticMarkup(
+    render(
       <ClientActivityChart
         ideAggregates={ideAggregates}
         days={[day]}
@@ -25,11 +28,11 @@ describe('ClientActivityChart', () => {
         reportEndDay={day.day}
       />,
     );
-    const table = markup.match(/<table\b[\s\S]*?<\/table>/)?.[0] ?? '';
-    const names = [...table.matchAll(/<span>([^<]+)<\/span>/g)].map(match => match[1]);
+    const table = within(screen.getByRole('table'));
+    const names = table.getAllByRole('row').slice(1).map(row => within(row).getAllByRole('cell')[0].textContent);
 
-    expect(table).toContain('>Client</th>');
-    expect(table).not.toContain('>IDE</th>');
+    expect(table.getByRole('columnheader', { name: 'Client' })).toBeTruthy();
+    expect(table.queryByRole('columnheader', { name: 'IDE' })).toBeNull();
     expect(names).toEqual(includeCli
       ? ['VS Code', 'Copilot CLI', 'JetBrains', 'Copilot App']
       : ['VS Code', 'JetBrains', 'Copilot App']);

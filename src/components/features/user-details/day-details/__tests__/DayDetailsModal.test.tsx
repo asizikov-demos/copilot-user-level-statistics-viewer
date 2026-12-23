@@ -53,7 +53,17 @@ function renderDay(dayMetrics?: UserDayData, extraProps: { userLogin?: string } 
       {...extraProps}
     />,
   ));
-  return document.body.innerHTML;
+}
+
+function headingCard(name: string) {
+  return within(screen.getByRole('heading', { name }).parentElement!);
+}
+
+// <dt> takes no accessible name from content, so find the term by text and read its paired <dd>.
+function definitionFor(term: string) {
+  const termElement = screen.getByText(term);
+  expect(termElement.tagName).toBe('DT');
+  return termElement.nextElementSibling?.textContent;
 }
 
 function formatDialogDate(day: string) {
@@ -350,6 +360,7 @@ describe('DayDetailsModal', () => {
       expect(screen.getByRole('dialog', { name: formatDialogDate('2024-01-15') })).toBe(dialog);
       const descriptionId = dialog.getAttribute('aria-describedby');
       expect(descriptionId && document.getElementById(descriptionId)?.textContent).toMatch(/User: octocat.*AI cost:/);
+      // Guards against a custom dimmed backdrop; Primer's Dialog owns the backdrop and no role exposes it.
       expect(document.body.innerHTML).not.toContain('bg-black/50');
     });
 
@@ -408,7 +419,7 @@ describe('DayDetailsModal', () => {
     });
 
     it('renders the given day with navigation controls', () => {
-      const markup = renderDay(makeUserDay({
+      renderDay(makeUserDay({
         day: '2024-01-16',
         cliCustomizations: [{
           ...makeCustomizationDaySummary('skill', 2),
@@ -416,31 +427,32 @@ describe('DayDetailsModal', () => {
         }],
       }));
 
-      expect(markup).toContain('>2 reported invocations</span>');
-      expect(markup).toContain('Previous day');
-      expect(markup).toContain('Next day');
+      expect(screen.getByText('2 reported invocations')).toBeTruthy();
+      // Without the layout mocks from the dialog-behavior suite, JSDOM reports the dialog content as hidden.
+      expect(screen.getByRole('button', { name: /^Previous day/, hidden: true })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /^Next day/, hidden: true })).toBeTruthy();
     });
 
     it('shows the no-record state when the day has no metrics', () => {
-      const markup = renderDay();
+      renderDay();
 
-      expect(markup).toContain('No activity recorded');
-      expect(markup).not.toContain('id="day-details-cli-customizations"');
+      expect(screen.getByRole('heading', { name: 'No activity recorded' })).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Customizations' })).toBeNull();
     });
 
     it('omits optional sections for payloads without newer fields', () => {
-      const markup = renderDay(makeUserDay());
+      renderDay(makeUserDay());
 
-      expect(markup).toContain('Impact card');
+      expect(screen.getByText('Impact card')).toBeTruthy();
+      expect(screen.queryByRole('region', { name: 'Customizations' })).toBeNull();
       for (const absent of [
-        'id="day-details-cli-customizations"',
-        'VS Code Agents window',
-        'Activity by Feature',
-        'Activity by Client',
-        'Activity by Language',
-        'Client distribution',
+        /VS Code Agents window/,
+        /Activity by Feature/,
+        /Activity by Client/,
+        /Activity by Language/,
+        /Client distribution/,
       ]) {
-        expect(markup).not.toContain(absent);
+        expect(screen.queryByText(absent)).toBeNull();
       }
     });
 
@@ -449,15 +461,15 @@ describe('DayDetailsModal', () => {
       { used_local_byok: false, showsFeature: false },
       { showsFeature: false },
     ])('shows Local BYOK only when the day flag is true: %j', ({ showsFeature, ...fields }) => {
-      const markup = renderDay(makeUserDay(fields));
+      renderDay(makeUserDay(fields));
 
-      expect(markup.includes('Local BYOK')).toBe(showsFeature);
+      expect(screen.queryByText('Local BYOK') !== null).toBe(showsFeature);
     });
   });
 
   describe('customizations', () => {
     it('shows collapsed day-local distinct counts per category', () => {
-      const markup = renderDay(makeUserDay({
+      renderDay(makeUserDay({
         cliCustomizations: [
           { ...makeCustomizationDaySummary('skill', 65, [makeCustomizationItem('other', 19)]), observedInteractions: 19 },
           { ...makeCustomizationDaySummary('custom_agent', 1, [makeCustomizationItem('daily-reviewer', 7)]), observedInteractions: 7 },
@@ -466,25 +478,25 @@ describe('DayDetailsModal', () => {
         ],
       }));
 
-      expect(markup).toContain('id="day-details-cli-customizations"');
-      expect(markup).toContain('Reported invocations, agent starts, and MCP connection attempts by item.');
+      const section = within(screen.getByRole('region', { name: 'Customizations' }));
+      expect(section.getByText('Reported invocations, agent starts, and MCP connection attempts by item.')).toBeTruthy();
       for (const title of ['Skills', 'Custom agents', 'MCP servers', 'Slash commands']) {
-        expect(markup).toContain(title);
+        expect(section.getAllByText(title).length).toBeGreaterThan(0);
       }
       for (const countLabel of [
         '19 reported invocations',
         '7 reported starts',
         '12 reported connection attempts',
         '3 reported invocations',
-      ]) expect(markup).toContain(`>${countLabel}</span>`);
-      expect(markup.match(/aria-expanded="false"/g)).toHaveLength(4);
-      expect(markup).not.toContain('role="region" aria-label="Skills reported items"');
-      expect(markup).not.toContain('CLI Customizations');
-      expect(markup).not.toContain('Average distinct items');
+      ]) expect(section.getByText(countLabel)).toBeTruthy();
+      expect(section.getAllByRole('button', { expanded: false })).toHaveLength(4);
+      expect(screen.queryByRole('region', { name: 'Skills reported items' })).toBeNull();
+      expect(screen.queryByText(/CLI Customizations/)).toBeNull();
+      expect(screen.queryByText(/Average distinct items/)).toBeNull();
     });
 
     it('renders reported zero counts and omits missing categories', () => {
-      const markup = renderDay(makeUserDay({
+      renderDay(makeUserDay({
         cliCustomizations: [
           { ...makeCustomizationDaySummary('custom_agent', 0), observedInteractions: 0 },
           {
@@ -495,73 +507,71 @@ describe('DayDetailsModal', () => {
           makeCustomizationDaySummary('slash_cmd', null),
         ],
       }));
-      const reportedItemsMarkup = markup.slice(markup.indexOf('>Reported items</h3>'));
+      const reportedItems = within(screen.getByRole('heading', { name: 'Reported items' }).parentElement!.parentElement!);
 
-      expect(reportedItemsMarkup).toContain('>0 reported starts</span>');
-      expect(reportedItemsMarkup).toContain('>2 reported invocations</span>');
-      expect(reportedItemsMarkup).not.toContain('MCP servers');
-      expect(reportedItemsMarkup).not.toContain('Slash commands');
-      expect(reportedItemsMarkup).not.toContain('Not reported');
-      expect(markup.match(/aria-expanded="false"/g)).toHaveLength(1);
+      expect(reportedItems.getByText('0 reported starts')).toBeTruthy();
+      expect(reportedItems.getByText('2 reported invocations')).toBeTruthy();
+      expect(reportedItems.queryByText(/MCP servers/)).toBeNull();
+      expect(reportedItems.queryByText(/Slash commands/)).toBeNull();
+      expect(reportedItems.queryByText(/Not reported/)).toBeNull();
+      expect(within(screen.getByRole('region', { name: 'Customizations' })).getAllByRole('button', { expanded: false })).toHaveLength(1);
     });
   });
 
   describe('VS Code Agents', () => {
     it.each([
-      { used_vscode_agent: true, totals_by_vscode_agent: { session_count: 2, total_user_messages: 7 }, expected: ['Yes', '>2<', '>7<'] },
-      { used_vscode_agent: false, totals_by_vscode_agent: { session_count: 0, total_user_messages: 0 }, expected: ['No', '>0<'] },
+      { used_vscode_agent: true, totals_by_vscode_agent: { session_count: 2, total_user_messages: 7 }, expected: ['Yes', '2', '7'] },
+      { used_vscode_agent: false, totals_by_vscode_agent: { session_count: 0, total_user_messages: 0 }, expected: ['No', '0', '0'] },
     ])('shows reported day metrics: %j', ({ expected, ...fields }) => {
-      const markup = renderDay(makeUserDay(fields));
+      renderDay(makeUserDay(fields));
 
-      expect(markup).toContain('Dedicated Agents-window activity');
-      expect(markup).toContain('Used VS Code Agents window');
-      for (const value of expected) expect(markup).toContain(value);
-      expect(markup).not.toContain('IDE Agent');
+      expect(screen.getByText(/Dedicated Agents-window activity/)).toBeTruthy();
+      expect(['Used VS Code Agents window', 'Sessions', 'User messages'].map(definitionFor)).toEqual(expected);
+      expect(screen.queryByText(/IDE Agent/)).toBeNull();
     });
 
     it('omits missing fields but preserves reported zeros', () => {
-      const markup = renderDay(makeUserDay({
+      renderDay(makeUserDay({
         totals_by_vscode_agent: { session_count: 0, total_user_messages: null },
       }));
 
-      expect(markup).toContain('VS Code Agents window');
-      expect(markup).toContain('Sessions');
-      expect(markup).toContain('>0<');
-      expect(markup).not.toContain('Used VS Code Agents window');
-      expect(markup).not.toContain('User messages');
-      expect(screen.getByText('VS Code Agents window').closest('div')?.textContent).not.toContain('Not reported');
+      const card = headingCard('VS Code Agents window');
+      expect(definitionFor('Sessions')).toBe('0');
+      expect(card.queryByText('Used VS Code Agents window')).toBeNull();
+      expect(card.queryByText(/User messages/)).toBeNull();
+      expect(card.queryByText(/Not reported/)).toBeNull();
     });
   });
 
   describe('activity tables', () => {
     it('keeps feature, language and client tables when rows report zero values', () => {
-      const markup = renderDay(makeUserDay({
+      renderDay(makeUserDay({
         totals_by_feature: [makeFeatureTotal('code_completion')],
         totals_by_language_model: [makeLanguageModelTotal('typescript', 'test-model')],
         totals_by_ide: [makeIdeTotal('vscode')],
       }));
 
-      expect(markup).toContain('Activity by Feature');
-      expect(markup).toContain('Activity by Language &amp; Model');
-      expect(markup).toContain('typescript');
-      expect(markup).toContain('Activity by Client');
-      expect(markup).not.toContain('Client distribution');
+      expect(screen.getByRole('heading', { name: 'Activity by Feature' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Activity by Language & Model' })).toBeTruthy();
+      expect(screen.getByRole('cell', { name: 'typescript' })).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Activity by Client' })).toBeTruthy();
+      expect(screen.queryByText('Client distribution')).toBeNull();
     });
   });
 
   describe('client-specific activity', () => {
     it('keeps reported-zero CLI rows without an empty client chart or usage pill', () => {
-      const markup = renderDay(makeUserDay({
+      renderDay(makeUserDay({
         totals_by_cli: {
           session_count: 0, request_count: 0, prompt_count: 0,
           token_usage: { prompt_tokens_sum: 0, output_tokens_sum: 0, avg_tokens_per_request: 0 },
         },
       }));
 
-      expect(markup).toContain('Activity by Client');
-      expect(markup).toContain('<span>Copilot CLI</span>');
-      expect(markup).not.toContain('Client distribution');
-      expect(markup).not.toContain('Features used:');
+      expect(screen.getByRole('heading', { name: 'Activity by Client' })).toBeTruthy();
+      expect(screen.getByRole('cell', { name: 'Copilot CLI' })).toBeTruthy();
+      expect(screen.queryByText('Client distribution')).toBeNull();
+      expect(screen.queryByText('Features used:')).toBeNull();
     });
 
     it('does not infer the App pill or usage card from LOC alone without a normalized usage flag', () => {
@@ -614,19 +624,19 @@ describe('DayDetailsModal', () => {
       ['Output tokens', '49,838'],
       ['Avg tokens / request', '138,654.9'],
     ])('shows Copilot App usage %s', (label, value) => {
-      const markup = renderDay(copilotAppDay, { userLogin: 'octocat' });
+      renderDay(copilotAppDay, { userLogin: 'octocat' });
 
-      expect(markup).toContain('Copilot App Usage');
-      expect(markup).toContain(label);
-      expect(markup).toContain(`>${value}<`);
+      // The usage tiles are plain label/value pairs without term/definition semantics.
+      expect(headingCard('Copilot App Usage').getByText(label).nextElementSibling?.textContent).toBe(value);
     });
 
     it('lists Copilot App separately from IDE clients', () => {
-      const markup = renderDay(copilotAppDay, { userLogin: 'octocat' });
+      renderDay(copilotAppDay, { userLogin: 'octocat' });
 
-      expect(markup).toContain('Session and token totals reported by totals_by_copilot_app for this day.');
-      expect(markup).toContain('vscode-copilot v1.2.3');
-      expect(markup).not.toContain('<span>Copilot App</span>');
+      expect(screen.getByText('Session and token totals reported by totals_by_copilot_app for this day.')).toBeTruthy();
+      expect(screen.getByText(/vscode-copilot v1\.2\.3/)).toBeTruthy();
+      expect(screen.getByRole('cell', { name: 'VS Code' })).toBeTruthy();
+      expect(screen.queryByRole('cell', { name: 'Copilot App' })).toBeNull();
     });
   });
 });
