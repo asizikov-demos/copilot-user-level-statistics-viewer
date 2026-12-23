@@ -51,6 +51,9 @@ gh aw version                     # Must report v1.0.1
 gh aw compile
 ```
 
+Review the generated changes and preserve `merge=ours` for `.github/workflows/*.lock.yml`
+in `.gitattributes`; `gh aw compile` can rewrite that entry.
+
 If the version differs, reinstall the extension at that version. `gh extension upgrade`
 and `gh extension install --force` install the latest release instead, even with `--pin`.
 
@@ -64,6 +67,4 @@ it handles expiration of workflow-created issues and pull requests.
 
 All of these workflows use the documented [`sonnet` model alias](https://github.github.com/gh-aw/reference/model-tables/)
 to resolve an available model from the live Copilot catalog rather than pinning an unavailable model ID.
-Model Sync enables [Copilot SDK mode](https://github.github.com/gh-aw/reference/engines/copilot/)
-for its proxy-aware `web-fetch` tool and lets the SDK select the resolved model's wire API.
 Account policies can still restrict model availability.
