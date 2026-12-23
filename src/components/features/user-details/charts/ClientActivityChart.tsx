@@ -81,7 +81,7 @@ const locValue = (row: ClientRow) => row.activity ? (
       {row.activity.loc_added_sum >= 0 ? '+' : ''}{row.activity.loc_added_sum.toLocaleString()}
     </span>
     {' / '}
-    <span className="text-danger">-{Math.abs(row.activity.loc_deleted_sum).toLocaleString()}</span>
+    <span className="text-danger">{row.activity.loc_deleted_sum === 0 ? '' : '-'}{Math.abs(row.activity.loc_deleted_sum).toLocaleString()}</span>
   </>
 ) : 'Not reported';
 

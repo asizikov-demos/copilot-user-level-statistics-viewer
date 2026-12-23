@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { TooltipItem } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { registerChartJS } from '../../../charts/utils/chartSetup';
-import { createStackedBarChartOptions } from '../../../charts/utils/chartOptions';
+import { createStackedBarChartOptions, hasNonZeroBarValue } from '../../../charts/utils/chartOptions';
 import { createBarDataset } from '../../../charts/utils/chartStyles';
 import { createStackedTotalFooter } from '../../../charts/utils/tooltipFooters';
 import { getSequentialColor } from '../../../charts/utils/chartColors';
@@ -51,6 +51,7 @@ export default function LanguageDailyChart({ chartData, variant }: LanguageDaily
   const options = createStackedBarChartOptions({
     xAxisLabel: 'Date',
     yAxisLabel: isGenerations ? 'Generations' : 'Lines of Code',
+    tooltipFilter: hasNonZeroBarValue,
     tooltipLabelCallback: (context: TooltipItem<'bar'>) => {
       const value = context.parsed.y || 0;
       const unit = isGenerations ? 'generations' : 'LOC';

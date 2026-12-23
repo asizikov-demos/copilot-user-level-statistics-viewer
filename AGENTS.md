@@ -9,7 +9,7 @@ Next.js App Router SPA with TypeScript, Tailwind, and Chart.js. Static export on
 - Import, worker, state, report window, or layer ownership: [Architecture](docs/architecture.md).
 - Metric behavior: [Adoption and impact](docs/adoption-and-impact.md), [clients and reporting quality](docs/client-metrics.md), [users and day details](docs/user-profiles.md), or [models and Fusion](docs/model-metrics.md).
 - Primer, theming, navigation, tables, or UI tests: [UI guide](docs/ui-guide.md). For chart changes, read the [chart instructions](.github/instructions/charts.instructions.md).
-- Workflow or deployment changes: [CI workflows](docs/ci-workflows.md), [advisory UI review](docs/ui-consistency-review.md), or [deployment](docs/deployment.md).
+- Workflow or deployment changes: [CI workflows](docs/ci-workflows.md) or [deployment](docs/deployment.md).
 
 ## Critical Architecture Constraint
 
