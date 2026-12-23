@@ -38,4 +38,22 @@ describe('ClientActivityChart', () => {
       : ['VS Code', 'JetBrains', 'Copilot App']);
     expect(ideAggregates).toEqual(originalAggregates);
   });
+
+  it.each([
+    [0, '+12 / 0'],
+    [3, '+12 / -3'],
+  ])('shows %s deleted lines as "%s"', (deleted, expected) => {
+    const activity = makeIdeTotal('vscode', 1, { loc_added_sum: 12, loc_deleted_sum: deleted });
+    const day = makeUserDay({ totals_by_ide: [activity] });
+    render(
+      <ClientActivityChart
+        ideAggregates={[activity]}
+        days={[day]}
+        reportStartDay={day.day}
+        reportEndDay={day.day}
+      />,
+    );
+
+    expect(screen.getByRole('cell', { name: expected })).toBeTruthy();
+  });
 });
