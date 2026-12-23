@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { makeMetric } from '../../../../../__tests__/factories/metrics';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
 import { AppThemeProvider, useAppTheme } from '../../../../../state/AppThemeProvider';
 import { resetChartThemeCache } from '../../../../charts/utils/chartTheme';
 import ClientActivityChart from './helpers/PreparedClientActivityChart';
@@ -28,13 +28,9 @@ const totals = {
   code_acceptance_activity_count: 1, loc_added_sum: 1, loc_deleted_sum: 0,
   loc_suggested_to_add_sum: 1, loc_suggested_to_delete_sum: 0,
 };
-const day = {
-  ...makeMetric(),
-  used_copilot_code_review_active: false,
-  used_copilot_code_review_passive: false,
+const day = makeUserDay({
   totals_by_ide: [{ ...totals, ide: 'vscode' }, { ...totals, ide: 'azure_devops' }],
-  totals_by_feature: [],
-};
+});
 const props = () => bar.mock.calls.at(-1)?.[0];
 
 function ThemeToggle() {

@@ -8,8 +8,8 @@ import {
   computeCliFeatureTotals,
   computeCliDayTotals,
 } from '../cliUsageCalculator';
-import { makeMetric } from '../../../__tests__/factories/metrics';
-import type { CopilotMetrics, UserDayData } from '../../../types/metrics';
+import { makeMetric, makeUserDay } from '../../../__tests__/factories/metrics';
+import type { CopilotMetrics } from '../../../types/metrics';
 
 function makeCliMetric(
   cli: { sessionCount: number; requestCount: number; promptCount: number; outputTokens: number; promptTokens: number },
@@ -32,33 +32,10 @@ function makeCliMetric(
   });
 }
 
-function makeUserDayData(overrides: Partial<UserDayData> = {}): UserDayData {
-  return {
-    day: '2024-01-15',
-    user_initiated_interaction_count: 0,
-    code_generation_activity_count: 0,
-    code_acceptance_activity_count: 0,
-    loc_added_sum: 0,
-    loc_deleted_sum: 0,
-    loc_suggested_to_add_sum: 0,
-    loc_suggested_to_delete_sum: 0,
-    ai_credits_used: 0,
-    used_copilot_coding_agent: false,
-    used_copilot_code_review_active: false,
-    used_copilot_code_review_passive: false,
-    totals_by_feature: [],
-    totals_by_ide: [],
-    totals_by_language_feature: [],
-    totals_by_language_model: [],
-    totals_by_model_feature: [],
-    ...overrides,
-  };
-}
-
 describe('cliUsageCalculator', () => {
   describe('computeCliFeatureTotals', () => {
     it('should aggregate only CLI feature totals including suggested LOC fields', () => {
-      const day = makeUserDayData({
+      const day = makeUserDay({
         totals_by_feature: [
           {
             feature: 'copilot_cli',
@@ -99,7 +76,7 @@ describe('cliUsageCalculator', () => {
 
   describe('computeCliDayTotals', () => {
     it('should fallback to prompt count when cli feature interactions are zero', () => {
-      const day = makeUserDayData({
+      const day = makeUserDay({
         totals_by_feature: [{
           feature: 'code_completions',
           user_initiated_interaction_count: 0,
@@ -130,7 +107,7 @@ describe('cliUsageCalculator', () => {
     });
 
     it('should use cli feature interactions when present', () => {
-      const day = makeUserDayData({
+      const day = makeUserDay({
         totals_by_feature: [{
           feature: 'copilot_cli',
           user_initiated_interaction_count: 5,

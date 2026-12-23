@@ -7,10 +7,11 @@ import UserActivityByModelAndFeatureChart, { buildModelBarChartData } from '../U
 import { getSequentialColor } from '../../../../charts/utils/chartColors';
 import { formatShortDate } from '../../../../../utils/formatters';
 import { getTotalUserInitiatedInteractionCount } from '../../../../../domain/assumedInteractions';
-import type { UserDayData } from '../../../../../types/metrics';
 import type { ClientTrafficMetrics } from '../../../../../types/clientTraffic';
 import { computeUserModelActivity } from '../../../../../domain/calculators/userPresentationCalculator';
 import { chooseOption, expectSelected } from '../../../../../__tests__/helpers/simpleSelect';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
+import { makeModelFeatureTotal } from '../../../../../__tests__/factories/metricTotals';
 
 const captureOptions = vi.hoisted(() => vi.fn());
 const captureData = vi.hoisted(() => vi.fn());
@@ -23,46 +24,6 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 afterEach(() => { cleanup(); captureOptions.mockClear(); captureData.mockClear(); });
-
-function makeUserDayData(overrides: Partial<UserDayData> = {}): UserDayData {
-  return {
-    day: '2024-01-15',
-    user_initiated_interaction_count: 0,
-    code_generation_activity_count: 0,
-    code_acceptance_activity_count: 0,
-    loc_added_sum: 0,
-    loc_deleted_sum: 0,
-    loc_suggested_to_add_sum: 0,
-    loc_suggested_to_delete_sum: 0,
-    ai_credits_used: 0,
-    used_copilot_coding_agent: false,
-    used_copilot_code_review_active: false,
-    used_copilot_code_review_passive: false,
-    totals_by_feature: [],
-    totals_by_ide: [],
-    totals_by_language_feature: [],
-    totals_by_language_model: [],
-    totals_by_model_feature: [],
-    ...overrides,
-  };
-}
-
-function makeModelEntry(
-  model: string,
-  user_initiated_interaction_count: number,
-): UserDayData['totals_by_model_feature'][number] {
-  return {
-    model,
-    feature: 'code_completion',
-    user_initiated_interaction_count,
-    code_generation_activity_count: 0,
-    code_acceptance_activity_count: 0,
-    loc_added_sum: 0,
-    loc_deleted_sum: 0,
-    loc_suggested_to_add_sum: 0,
-    loc_suggested_to_delete_sum: 0,
-  };
-}
 
 function makeTraffic(): ClientTrafficMetrics {
   const counts = { requestCount: 3, promptTokens: 100, outputTokens: 20, avgTokensPerRequest: 40, activeUsers: 1 };
@@ -86,12 +47,12 @@ function makeTraffic(): ClientTrafficMetrics {
 describe('model activity sources', () => {
   const label = 'Model activity data source';
   function preparedChart(interactions = 0, traffic = makeTraffic(), userId = 1, hasTelemetry = true) {
-    const entry = makeModelEntry('gpt-4o', interactions);
+    const entry = makeModelFeatureTotal('gpt-4o', 'code_completion', interactions);
     return (
       <UserActivityByModelAndFeatureChart
         key={userId}
         modelFeatureAggregates={hasTelemetry ? [{ ...entry, assumed_user_initiated_interaction_count: 0 }] : []}
-        days={hasTelemetry ? [makeUserDayData({ totals_by_model_feature: [entry] })] : []}
+        days={hasTelemetry ? [makeUserDay({ totals_by_model_feature: [entry] })] : []}
         modelActivity={computeUserModelActivity({
           clientTraffic: traffic, reportStartDay: '2024-01-15', reportEndDay: '2024-01-17',
         })}
@@ -147,13 +108,13 @@ describe('model activity sources', () => {
   });
 
   it.each(['unknown', ''])('prefers positive client telemetry even when model %j is not charted', model => {
-    const entry = makeModelEntry(model, 5);
+    const entry = makeModelFeatureTotal(model, 'code_completion', 5);
     const chart = preparedChart();
     render(
       <UserActivityByModelAndFeatureChart
         {...chart.props}
         modelFeatureAggregates={[{ ...entry, assumed_user_initiated_interaction_count: 0 }]}
-        days={[makeUserDayData({ totals_by_model_feature: [entry] })]}
+        days={[makeUserDay({ totals_by_model_feature: [entry] })]}
       />,
     );
     expectSelected(label, 'Client-side telemetry');
@@ -171,11 +132,11 @@ describe('model activity sources', () => {
 
 describe('UserActivityByModelAndFeatureChart data construction', () => {
   it('excludes zero values from the tooltip while retaining nonzero values', () => {
-    const entry = makeModelEntry('gpt-4o', 5);
+    const entry = makeModelFeatureTotal('gpt-4o', 'code_completion', 5);
     render(
       <UserActivityByModelAndFeatureChart
         modelFeatureAggregates={[]}
-        days={[makeUserDayData({ totals_by_model_feature: [entry] })]}
+        days={[makeUserDay({ totals_by_model_feature: [entry] })]}
         reportStartDay="2024-01-15"
         reportEndDay="2024-01-15"
       />,
@@ -193,8 +154,8 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
 
   it('pads the full report range with zero-interaction days for missing dates', () => {
     const days = [
-      makeUserDayData({ day: '2024-01-01', totals_by_model_feature: [makeModelEntry('gpt-4o', 7)] }),
-      makeUserDayData({ day: '2024-01-03', totals_by_model_feature: [makeModelEntry('gpt-4o', 4)] }),
+      makeUserDay({ day: '2024-01-01', totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 7)] }),
+      makeUserDay({ day: '2024-01-03', totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 4)] }),
     ];
 
     const result = buildModelBarChartData(days, '2024-01-01', '2024-01-03');
@@ -214,8 +175,8 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
       ['unknown', 'Unknown Model'],
       ['', 'Unknown Model'],
     ])('displays %j as %s without CSS capitalization', (model, displayName) => {
-      const entry = makeModelEntry(model, 5);
-      const days = [makeUserDayData({ totals_by_model_feature: [entry] })];
+      const entry = makeModelFeatureTotal(model, 'code_completion', 5);
+      const days = [makeUserDay({ totals_by_model_feature: [entry] })];
       render(
         <UserActivityByModelAndFeatureChart
           modelFeatureAggregates={[{ ...entry, assumed_user_initiated_interaction_count: 0 }]}
@@ -242,12 +203,12 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
 
   it('excludes "unknown" and empty-string model names', () => {
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
         totals_by_model_feature: [
-          makeModelEntry('gpt-4o', 5),
-          makeModelEntry('unknown', 3),
-          makeModelEntry('', 1),
+          makeModelFeatureTotal('gpt-4o', 'code_completion', 5),
+          makeModelFeatureTotal('unknown', 'code_completion', 3),
+          makeModelFeatureTotal('', 'code_completion', 1),
         ],
       }),
     ];
@@ -259,7 +220,7 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
 
   it('filters out datasets where every day has zero interactions', () => {
     const days = [
-      makeUserDayData({ day: '2024-01-01', totals_by_model_feature: [makeModelEntry('gpt-4o', 5)] }),
+      makeUserDay({ day: '2024-01-01', totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 5)] }),
     ];
 
     const result = buildModelBarChartData(days, '2024-01-01', '2024-01-02');
@@ -270,9 +231,9 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
 
   it('formats model labels for display', () => {
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
-        totals_by_model_feature: [makeModelEntry('claude-3.7-sonnet', 5)],
+        totals_by_model_feature: [makeModelFeatureTotal('claude-3.7-sonnet', 'code_completion', 5)],
       }),
     ];
 
@@ -283,7 +244,7 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
 
   it('uses getTotalUserInitiatedInteractionCount for interaction totals', () => {
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
         totals_by_model_feature: [{
           model: 'gpt-4o',
@@ -309,11 +270,11 @@ describe('UserActivityByModelAndFeatureChart data construction', () => {
 
   it('uses shared sequential colors from chartColors', () => {
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
         totals_by_model_feature: [
-          makeModelEntry('claude-3', 2),
-          makeModelEntry('gpt-4o', 1),
+          makeModelFeatureTotal('claude-3', 'code_completion', 2),
+          makeModelFeatureTotal('gpt-4o', 'code_completion', 1),
         ],
       }),
     ];
