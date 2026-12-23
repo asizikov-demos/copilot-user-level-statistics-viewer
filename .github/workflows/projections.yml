@@ -83,3 +83,24 @@ jobs:
           if [[ "$OUTCOME" != "success" ]]; then
             echo "::warning title=Dependency comparison::The dependency comparison failed, so no report was uploaded."
           fi
+
+      - name: TEMPORARY Artifacts tab probe
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          command -v projections google-chrome || true
+          for body in \
+            "{\"name\":\"TEST CI probe\",\"type\":\"generic\",\"body\":\"probe\",\"commit_oid\":\"$HEAD_SHA\"}" \
+            "{\"name\":\"TEST CI probe\",\"body\":\"probe\"}"; do
+            echo "== POST"
+            curl -sS -i -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR/artifacts" -d "$body" \
+              | grep -iE '^HTTP|accepted|x-oauth|^\s*[{}"]' || true
+          done
+          echo "== GET"
+          curl -sS -i -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR/artifacts" \
+            | grep -iE '^HTTP|accepted|^\s*[]{}"[]' || true
