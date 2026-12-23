@@ -84,15 +84,3 @@ jobs:
           if [[ "$OUTCOME" != "success" ]]; then
             echo "::warning title=Dependency comparison::The dependency comparison failed, so no report was uploaded."
           fi
-
-      - name: TEMPORARY Artifacts tab probe
-        if: always() && github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/pulls/$PR/artifacts/TEST-CI-probe"
-          curl -sS -i -X PUT -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
-            "$url" -d "{\"body\":\"probe\",\"commit_oid\":\"$HEAD_SHA\"}" \
-            | grep -iE '^HTTP|^x-accepted|^\s*[{}"]' || true
