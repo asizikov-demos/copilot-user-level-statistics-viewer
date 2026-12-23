@@ -6,9 +6,10 @@ previous comment. It does not change code, submit a blocking review, or create
 issues. Do not add its jobs as required branch-protection checks.
 
 Automatic reviews run for same-repository PRs when opened, updated, reopened, or
-marked ready for review. Drafts and changes outside source/UI configuration and
-dependencies skip the agent. Source filtering is intentionally broad so shared
-TypeScript helpers and UI additions inside existing files are not missed.
+marked ready for review. The agent is skipped for drafts and for PRs that change
+neither production files under `src/app` or `src/components` nor UI dependencies.
+TypeScript helpers inside those two folders count; helpers elsewhere, such as
+`src/utils`, do not trigger a review on their own.
 Execution is restricted to actors with write, maintain, or admin access.
 
 ## Review an older PR
@@ -23,10 +24,11 @@ gh workflow run ui-consistency-review.lock.yml \
   -f pr=https://github.com/asizikov-demos/copilot-user-level-statistics-viewer/pull/762
 ```
 
-Manual runs bypass draft/state/relevance filtering, but still reject fork PRs
-and cross-repository URLs. **They publish a real comment**, including on historical
-PRs; they are not dry runs. Historical reviews compare the PR's changes and
-base-revision reuse candidates under today's trusted default-branch policies.
+Manual runs also accept draft, closed, and merged PRs, but still skip PRs without
+relevant UI changes and reject fork PRs and cross-repository URLs. **They publish
+a real comment**, including on historical PRs; they are not dry runs. Historical
+reviews compare the PR's changes and base-revision reuse candidates under today's
+trusted default-branch policies.
 Later changes to the PR head supersede an in-flight review: a guard job re-reads the PR head before publication and skips the comment if it moved.
 
 ## Scope and limitations
