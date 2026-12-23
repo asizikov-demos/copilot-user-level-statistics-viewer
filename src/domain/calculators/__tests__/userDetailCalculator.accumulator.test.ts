@@ -3,16 +3,25 @@ import {
   createUserDetailAccumulator,
   computeSingleUserDetailedMetrics,
 } from '../userDetailCalculator';
-import { accumulateUserDays, featureTotals, ideTotals, languageFeatureTotals, modelFeatureTotals, userDetails } from './helpers/userDetailFixtures';
+import {
+  accumulateUserDays,
+  userDetails,
+} from './helpers/userDetailFixtures';
+import {
+  makeFeatureTotal,
+  makeIdeTotal,
+  makeLanguageFeatureTotal,
+  makeModelFeatureTotal,
+} from '../../../__tests__/factories/metricTotals';
 
 describe('userDetailCalculator accumulator and totals', () => {
   it('rebuilds independent period aggregates from retained days without mutating them', () => {
     const days = [0, 1].map(index => ({
       day: `2024-01-${15 + index}`,
-      totals_by_feature: [featureTotals('code_completion', { code_generation_activity_count: 3 })],
-      totals_by_ide: [ideTotals('vscode', { code_generation_activity_count: 3 })],
-      totals_by_language_feature: [languageFeatureTotals('typescript', 'code_completion', { loc_added_sum: 5 })],
-      totals_by_model_feature: [modelFeatureTotals('gpt-4o', 'code_completion', { code_generation_activity_count: 3 })],
+      totals_by_feature: [makeFeatureTotal('code_completion', 0, { code_generation_activity_count: 3 })],
+      totals_by_ide: [makeIdeTotal('vscode', 0, { code_generation_activity_count: 3 })],
+      totals_by_language_feature: [makeLanguageFeatureTotal('typescript', 'code_completion', { loc_added_sum: 5 })],
+      totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 0, { code_generation_activity_count: 3 })],
     }));
     const accumulator = accumulateUserDays(days);
     const retainedDays = structuredClone(accumulator.users.get(1)!.days);
@@ -51,7 +60,7 @@ describe('userDetailCalculator accumulator and totals', () => {
     { model: 'Claude Opus 4.6 (fast mode)', count: 7 },
   ])('counts requests for model "$model" in the neutral total', ({ model, count }) => {
     const acc = accumulateUserDays([{
-      totals_by_model_feature: [modelFeatureTotals(model, 'code_completion', { user_initiated_interaction_count: count })],
+      totals_by_model_feature: [makeModelFeatureTotal(model, 'code_completion', count)],
     }]);
     expect(acc.users.get(1)!.totalModelRequests).toBe(count);
   });
@@ -59,8 +68,8 @@ describe('userDetailCalculator accumulator and totals', () => {
   it('exposes the neutral total model requests in the user detail payload', () => {
     const details = userDetails([{
       totals_by_model_feature: [
-        modelFeatureTotals('gpt-4o', 'code_completion', { user_initiated_interaction_count: 20 }),
-        modelFeatureTotals('unknown', 'code_completion', { user_initiated_interaction_count: 5 }),
+        makeModelFeatureTotal('gpt-4o', 'code_completion', 20),
+        makeModelFeatureTotal('unknown', 'code_completion', 5),
       ],
     }]);
     expect(details.totalModelRequests).toBe(25);

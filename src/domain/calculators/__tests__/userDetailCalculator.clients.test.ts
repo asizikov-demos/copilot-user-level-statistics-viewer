@@ -3,10 +3,12 @@ import { computeSingleUserDetailedMetrics } from '../userDetailCalculator';
 import {
   accumulateUserDays,
   cliTotals,
-  featureTotals,
-  ideTotals,
   userDetails,
 } from './helpers/userDetailFixtures';
+import {
+  makeFeatureTotal,
+  makeIdeTotal,
+} from '../../../__tests__/factories/metricTotals';
 
 const clientTotals = (sessions: number, prompts: number, requests: number) =>
   cliTotals({ session_count: sessions, prompt_count: prompts, request_count: requests });
@@ -14,7 +16,7 @@ const clientTotals = (sessions: number, prompts: number, requests: number) =>
 describe('userDetailCalculator IDE and client aggregates', () => {
   it('builds IDE aggregates from a single metric', () => {
     const details = userDetails([{
-      totals_by_ide: [ideTotals('vscode', { user_initiated_interaction_count: 50, loc_added_sum: 300 })],
+      totals_by_ide: [makeIdeTotal('vscode', 50, { loc_added_sum: 300 })],
     }]);
     expect(details.ideAggregates).toEqual([
       expect.objectContaining({ ide: 'vscode', user_initiated_interaction_count: 50, loc_added_sum: 300 }),
@@ -24,7 +26,7 @@ describe('userDetailCalculator IDE and client aggregates', () => {
 
   it('records plugin versions reported on IDE totals', () => {
     const details = userDetails([{
-      totals_by_ide: [ideTotals('vscode', {
+      totals_by_ide: [makeIdeTotal('vscode', 0, {
         last_known_plugin_version: { plugin: 'copilot', plugin_version: '1.5.0', sampled_at: '2024-01-15T09:00:00Z' },
       })],
     }]);
@@ -35,8 +37,8 @@ describe('userDetailCalculator IDE and client aggregates', () => {
 
   it('sums the same IDE across multiple days while keeping each day', () => {
     const details = userDetails([
-      { day: '2024-01-10', totals_by_ide: [ideTotals('vscode', { user_initiated_interaction_count: 10, loc_added_sum: 50 })] },
-      { day: '2024-01-20', totals_by_ide: [ideTotals('vscode', { user_initiated_interaction_count: 20, loc_added_sum: 100 })] },
+      { day: '2024-01-10', totals_by_ide: [makeIdeTotal('vscode', 10, { loc_added_sum: 50 })] },
+      { day: '2024-01-20', totals_by_ide: [makeIdeTotal('vscode', 20, { loc_added_sum: 100 })] },
     ]);
     expect(details.ideAggregates).toEqual([
       expect.objectContaining({ ide: 'vscode', user_initiated_interaction_count: 30, loc_added_sum: 150 }),
@@ -46,10 +48,10 @@ describe('userDetailCalculator IDE and client aggregates', () => {
 
   it('allocates assumed completion interactions to IDE client aggregates', () => {
     const details = userDetails([{
-      totals_by_feature: [featureTotals('code_completion', { code_generation_activity_count: 44 })],
+      totals_by_feature: [makeFeatureTotal('code_completion', 0, { code_generation_activity_count: 44 })],
       totals_by_ide: [
-        ideTotals('vscode', { code_generation_activity_count: 30 }),
-        ideTotals('jetbrains', { code_generation_activity_count: 14 }),
+        makeIdeTotal('vscode', 0, { code_generation_activity_count: 30 }),
+        makeIdeTotal('jetbrains', 0, { code_generation_activity_count: 14 }),
       ],
     }]);
     const assumed = (ide: string) =>
@@ -62,11 +64,11 @@ describe('userDetailCalculator IDE and client aggregates', () => {
   it('retains plugin versions without collecting historical IDE telemetry risks for profiles', () => {
     const ideVersion = (ide_version: string) => ({ ide_version, sampled_at: '2026-10-07T00:00:00Z' });
     const acc = accumulateUserDays([
-      { totals_by_ide: [ideTotals('vscode', {
+      { totals_by_ide: [makeIdeTotal('vscode', 0, {
         last_known_ide_version: ideVersion('1.138.0'),
         last_known_plugin_version: { plugin: 'copilot', plugin_version: '1.5.0', sampled_at: '2026-10-07T00:00:00Z' },
       })] },
-      { totals_by_ide: [ideTotals('vscode', {
+      { totals_by_ide: [makeIdeTotal('vscode', 0, {
         last_known_ide_version: ideVersion('1.139.0'),
         last_known_plugin_version: { plugin: 'copilot', plugin_version: '1.6.0', sampled_at: '2026-10-08T00:00:00Z' },
       })] },
@@ -87,7 +89,7 @@ describe('userDetailCalculator IDE and client aggregates', () => {
         day: '2024-01-16',
         totals_by_cli: clientTotals(3, 7, 13),
         totals_by_vscode_agent: { session_count: 1, total_user_messages: 1 },
-        totals_by_feature: [featureTotals('vscode_agent', { user_initiated_interaction_count: 500 })],
+        totals_by_feature: [makeFeatureTotal('vscode_agent', 500)],
       },
       { day: '2024-01-17', totals_by_cli: clientTotals(2, 3, 12), used_copilot_app: true, used_agent: true },
       { user_id: 2, totals_by_copilot_app: clientTotals(100, 200, 300) },

@@ -1,43 +1,22 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import type { UserDayData } from '../../../../../types/metrics';
-import { makeMetric } from '../../../../../__tests__/factories/metrics';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
+import { makeFeatureTotal, makeIdeTotal } from '../../../../../__tests__/factories/metricTotals';
 import ClientActivityChart from './helpers/PreparedClientActivityChart';
-
-const activity = {
-  user_initiated_interaction_count: 0,
-  code_generation_activity_count: 0,
-  code_acceptance_activity_count: 0,
-  loc_added_sum: 0,
-  loc_deleted_sum: 0,
-  loc_suggested_to_add_sum: 0,
-  loc_suggested_to_delete_sum: 0,
-};
 
 describe('ClientActivityChart', () => {
   it.each([false, true])('sorts clients by displayed interactions with CLI present: %s', (includeCli) => {
     const ideAggregates = [
-      { ...activity, ide: 'copilot_app' },
-      { ...activity, ide: 'intellij', user_initiated_interaction_count: 20 },
-      {
-        ...activity,
-        ide: 'vscode',
-        user_initiated_interaction_count: 10,
-        assumed_user_initiated_interaction_count: 40,
-      },
+      makeIdeTotal('copilot_app'),
+      makeIdeTotal('intellij', 20),
+      makeIdeTotal('vscode', 10, { assumed_user_initiated_interaction_count: 40 }),
     ];
     const originalAggregates = structuredClone(ideAggregates);
-    const day: UserDayData = {
-      ...makeMetric(),
+    const day = makeUserDay({
       used_copilot_app: true,
-      used_copilot_coding_agent: false,
-      used_copilot_code_review_active: false,
-      used_copilot_code_review_passive: false,
       totals_by_ide: ideAggregates,
-      totals_by_feature: includeCli
-        ? [{ ...activity, feature: 'copilot_cli', user_initiated_interaction_count: 30 }]
-        : [],
-    };
+      totals_by_feature: includeCli ? [makeFeatureTotal('copilot_cli', 30)] : [],
+    });
     const markup = renderToStaticMarkup(
       <ClientActivityChart
         ideAggregates={ideAggregates}

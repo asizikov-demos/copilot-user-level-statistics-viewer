@@ -1,10 +1,12 @@
-import type { CopilotMetrics } from '../../types/metrics';
+import type { CopilotMetrics, UserDayData } from '../../types/metrics';
 
-export type IdeTotal = CopilotMetrics['totals_by_ide'][number];
-export type FeatureTotal = CopilotMetrics['totals_by_feature'][number];
+// Rows fit both raw records and UserDayData, which adds assumed interaction counts.
+export type IdeTotal = CopilotMetrics['totals_by_ide'][number] & UserDayData['totals_by_ide'][number];
+export type FeatureTotal = CopilotMetrics['totals_by_feature'][number] & UserDayData['totals_by_feature'][number];
 export type LanguageFeatureTotal = CopilotMetrics['totals_by_language_feature'][number];
 export type LanguageModelTotal = CopilotMetrics['totals_by_language_model'][number];
-export type ModelFeatureTotal = CopilotMetrics['totals_by_model_feature'][number];
+export type ModelFeatureTotal = CopilotMetrics['totals_by_model_feature'][number]
+  & UserDayData['totals_by_model_feature'][number];
 export type CliTotals = NonNullable<CopilotMetrics['totals_by_cli']>;
 
 const zeroActivity = {

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { computeActivityCalendar } from '../activityCalendarCalculator';
-import { makeUserDay } from '../../../components/features/user-details/__tests__/helpers/userDetailsFixtures';
 import { aggregateMetrics } from '../../metricsAggregator';
-import { makeMetric } from '../../../__tests__/factories/metrics';
+import { makeMetric, makeUserDay } from '../../../__tests__/factories/metrics';
 import { computeSingleUserDetailedMetrics } from '../userDetailCalculator';
 import { computeUserReportingQuality } from '../reportingQualityCalculator';
 

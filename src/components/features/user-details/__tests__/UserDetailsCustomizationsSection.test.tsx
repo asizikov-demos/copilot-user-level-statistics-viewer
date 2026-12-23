@@ -15,10 +15,10 @@ import {
   makeCustomizationDaySummary,
   makeCustomizationItem,
   makeCustomizationSummary,
-  makeUserDay,
   makeUserDetails,
   makeUserDetailsViewModel,
 } from './helpers/userDetailsFixtures';
+import { makeUserDay } from '../../../../__tests__/factories/metrics';
 
 const { compositionChart, dayDetailsModal } = vi.hoisted(() => ({
   compositionChart: vi.fn<(props: CompositionChartProps) => void>(),

@@ -5,14 +5,19 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserDayData } from '../../../../../types/metrics';
 import DayDetailsModal from '../DayDetailsModal';
-import { makeCliTotals, makeFeatureTotal } from '../../../../../__tests__/factories/metricTotals';
+import {
+  makeCliTotals,
+  makeFeatureTotal,
+  makeIdeTotal,
+  makeLanguageModelTotal,
+} from '../../../../../__tests__/factories/metricTotals';
 import { chooseOption, expectSelected, getSelect } from '../../../../../__tests__/helpers/simpleSelect';
 import { computeUserReportingQuality } from '../../../../../domain/calculators/reportingQualityCalculator';
 import {
   makeCustomizationDaySummary,
   makeCustomizationItem,
-  makeUserDay,
 } from '../../__tests__/helpers/userDetailsFixtures';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
 
 vi.mock('../DayImpactCard', () => ({
   default: () => <div>Impact card</div>,
@@ -25,21 +30,6 @@ vi.mock('../DayFeatureBreakdown', () => ({
 vi.mock('../../charts/DayClientDistributionChart', () => ({
   default: () => <div>Client distribution</div>,
 }));
-
-type IdeTotal = UserDayData['totals_by_ide'][number];
-
-const ZERO_TOTALS = {
-  code_generation_activity_count: 0,
-  code_acceptance_activity_count: 0,
-  loc_added_sum: 0,
-  loc_deleted_sum: 0,
-  loc_suggested_to_add_sum: 0,
-  loc_suggested_to_delete_sum: 0,
-};
-
-function makeIdeTotal(ide: string, overrides: Partial<IdeTotal> = {}): IdeTotal {
-  return { ...ZERO_TOTALS, ide, user_initiated_interaction_count: 0, ...overrides };
-}
 
 function withTheme(children: React.ReactNode) {
   return (
@@ -228,10 +218,9 @@ describe('DayDetailsModal', () => {
       const model = client.totals_by_model[0];
       const day = makeUserDay({
         totals_by_ide: Array.from({ length: 6 }, (_, index) =>
-          makeIdeTotal(`client-${index}`, { user_initiated_interaction_count: 1 })),
-        totals_by_language_model: Array.from({ length: 11 }, (_, index) => ({
-          ...ZERO_TOTALS, language: `language-${index}`, model: 'gpt-4o', code_generation_activity_count: 1,
-        })),
+          makeIdeTotal(`client-${index}`, 1)),
+        totals_by_language_model: Array.from({ length: 11 }, (_, index) =>
+          makeLanguageModelTotal(`language-${index}`, 'gpt-4o', { code_generation_activity_count: 1 })),
         totals_by_client: Array.from({ length: 6 }, (_, index) => ({
           ...client, client: `client-${index}`,
           totals_by_model: index === 0
@@ -281,8 +270,8 @@ describe('DayDetailsModal', () => {
     it('prefers existing positive legacy data but retains request views', () => {
       renderDay({
         ...requestDay,
-        totals_by_ide: [makeIdeTotal('vscode', { assumed_user_initiated_interaction_count: 7 })],
-        totals_by_language_model: [{ ...ZERO_TOTALS, language: 'typescript', model: 'legacy-model', code_generation_activity_count: 3 }],
+        totals_by_ide: [makeIdeTotal('vscode', 0, { assumed_user_initiated_interaction_count: 7 })],
+        totals_by_language_model: [makeLanguageModelTotal('typescript', 'legacy-model', { code_generation_activity_count: 3 })],
       });
       expectSelected('Day client measure', 'Legacy activity');
       expectSelected('Day model measure', 'Legacy activity');
@@ -300,9 +289,9 @@ describe('DayDetailsModal', () => {
       ['', 'Unknown Model'],
     ])('uses the canonical display name for legacy model %s', (model, displayName) => {
       renderDay(makeUserDay({
-        totals_by_language_model: [{
-          ...ZERO_TOTALS, language: 'typescript', model, code_generation_activity_count: 1,
-        }],
+        totals_by_language_model: [
+          makeLanguageModelTotal('typescript', model, { code_generation_activity_count: 1 }),
+        ],
       }));
       const cell = screen.getByRole('cell', { name: displayName });
       expect(cell.querySelector('[aria-hidden="true"] svg')).toBeTruthy();
@@ -311,7 +300,7 @@ describe('DayDetailsModal', () => {
     it('falls back from zero-only legacy data and defaults all-zero data to legacy', () => {
       const zeroLegacy = {
         totals_by_ide: [makeIdeTotal('vscode')],
-        totals_by_language_model: [{ ...ZERO_TOTALS, language: 'typescript', model: 'legacy-model' }],
+        totals_by_language_model: [makeLanguageModelTotal('typescript', 'legacy-model')],
       };
       const { rerender } = render(withTheme(
         <DayDetailsModal isOpen onClose={vi.fn()} date={requestDay.day} dayMetrics={{ ...requestDay, ...zeroLegacy }} />,
@@ -547,8 +536,8 @@ describe('DayDetailsModal', () => {
   describe('activity tables', () => {
     it('keeps feature, language and client tables when rows report zero values', () => {
       const markup = renderDay(makeUserDay({
-        totals_by_feature: [{ ...ZERO_TOTALS, feature: 'code_completion', user_initiated_interaction_count: 0 }],
-        totals_by_language_model: [{ ...ZERO_TOTALS, language: 'typescript', model: 'test-model' }],
+        totals_by_feature: [makeFeatureTotal('code_completion')],
+        totals_by_language_model: [makeLanguageModelTotal('typescript', 'test-model')],
         totals_by_ide: [makeIdeTotal('vscode')],
       }));
 
@@ -579,7 +568,7 @@ describe('DayDetailsModal', () => {
       renderDay(makeUserDay({
         totals_by_copilot_app: makeCliTotals(),
         totals_by_feature: [makeFeatureTotal('copilot_app', 0, { loc_added_sum: 3 })],
-        totals_by_ide: [makeIdeTotal('copilot_app', { loc_added_sum: 3 })],
+        totals_by_ide: [makeIdeTotal('copilot_app', 0, { loc_added_sum: 3 })],
       }));
       expect(screen.queryByText('Copilot App')).toBeNull();
       expect(screen.queryByText('Copilot App Usage')).toBeNull();
@@ -587,7 +576,7 @@ describe('DayDetailsModal', () => {
 
     it('shows the App pill for assumed IDE interactions without inventing dedicated totals', () => {
       renderDay(makeUserDay({
-        totals_by_ide: [makeIdeTotal('copilot_app', { assumed_user_initiated_interaction_count: 2 })],
+        totals_by_ide: [makeIdeTotal('copilot_app', 0, { assumed_user_initiated_interaction_count: 2 })],
       }));
       expect(screen.getByText('Copilot App')).toBeTruthy();
       expect(screen.queryByText('Copilot App Usage')).toBeNull();
@@ -606,9 +595,8 @@ describe('DayDetailsModal', () => {
         },
       },
       totals_by_ide: [
-        makeIdeTotal('copilot_app', { user_initiated_interaction_count: 90 }),
-        makeIdeTotal('vscode', {
-          user_initiated_interaction_count: 3,
+        makeIdeTotal('copilot_app', 90),
+        makeIdeTotal('vscode', 3, {
           last_known_plugin_version: {
             sampled_at: '2024-01-15T00:00:00Z',
             plugin: 'vscode-copilot',

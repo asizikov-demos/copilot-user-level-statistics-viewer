@@ -1,4 +1,4 @@
-import type { CopilotMetrics } from '../../types/metrics';
+import type { CopilotMetrics, UserDayData } from '../../types/metrics';
 
 /**
  * Creates a valid {@link CopilotMetrics} record with sensible zero/false defaults.
@@ -43,4 +43,29 @@ export function makeMetric(overrides: Partial<CopilotMetrics> = {}): CopilotMetr
 
 export function makeMetricLine(overrides: Partial<CopilotMetrics> = {}): string {
   return JSON.stringify(makeMetric(overrides));
+}
+
+/** Creates a {@link UserDayData} row with zero/false defaults on the same day as {@link makeMetric}. */
+export function makeUserDay(overrides: Partial<UserDayData> = {}): UserDayData {
+  return {
+    day: '2024-01-15',
+    user_initiated_interaction_count: 0,
+    code_generation_activity_count: 0,
+    code_acceptance_activity_count: 0,
+    loc_added_sum: 0,
+    loc_deleted_sum: 0,
+    loc_suggested_to_add_sum: 0,
+    loc_suggested_to_delete_sum: 0,
+    ai_credits_used: 0,
+    used_copilot_app: false,
+    used_copilot_coding_agent: false,
+    used_copilot_code_review_active: false,
+    used_copilot_code_review_passive: false,
+    totals_by_feature: [],
+    totals_by_ide: [],
+    totals_by_language_feature: [],
+    totals_by_language_model: [],
+    totals_by_model_feature: [],
+    ...overrides,
+  };
 }

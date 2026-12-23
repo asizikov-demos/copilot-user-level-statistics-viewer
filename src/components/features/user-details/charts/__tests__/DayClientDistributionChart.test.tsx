@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserDayData } from '../../../../../types/metrics';
-import { makeMetric } from '../../../../../__tests__/factories/metrics';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
+import { makeIdeTotal } from '../../../../../__tests__/factories/metricTotals';
 import { ideColors } from '../../../../charts/utils/chartColors';
 import type { CompositionChartProps } from '../../../../charts/CompositionChart';
 import DayClientDistributionChart from '../DayClientDistributionChart';
@@ -14,26 +15,10 @@ vi.mock('../../../../charts/CompositionChart', () => ({
   },
 }));
 
-const ideTotals = (ide: string, interactions: number, assumedInteractions = 0) => ({
-  ide,
-  user_initiated_interaction_count: interactions,
-  assumed_user_initiated_interaction_count: assumedInteractions,
-  code_generation_activity_count: 0,
-  code_acceptance_activity_count: 0,
-  loc_added_sum: 0,
-  loc_deleted_sum: 0,
-  loc_suggested_to_add_sum: 0,
-  loc_suggested_to_delete_sum: 0,
-});
+const ideTotals = (ide: string, interactions: number, assumedInteractions = 0) =>
+  makeIdeTotal(ide, interactions, { assumed_user_initiated_interaction_count: assumedInteractions });
 
-const dayWith = (totalsByIde: ReturnType<typeof ideTotals>[]): UserDayData => ({
-  ...makeMetric(),
-  used_copilot_app: false,
-  used_copilot_coding_agent: false,
-  used_copilot_code_review_active: false,
-  used_copilot_code_review_passive: false,
-  totals_by_ide: totalsByIde,
-});
+const dayWith = (totalsByIde: ReturnType<typeof ideTotals>[]): UserDayData => makeUserDay({ totals_by_ide: totalsByIde });
 
 describe('DayClientDistributionChart', () => {
   beforeEach(() => compositionChart.mockClear());

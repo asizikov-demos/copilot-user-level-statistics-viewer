@@ -3,9 +3,9 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ClientTrafficMetrics, ClientTrafficSummary } from '../../../../../types/clientTraffic';
-import type { UserDayData } from '../../../../../types/metrics';
 import ClientActivityChart from './helpers/PreparedClientActivityChart';
-import { makeMetric } from '../../../../../__tests__/factories/metrics';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
+import { makeIdeTotal } from '../../../../../__tests__/factories/metricTotals';
 import { chooseOption, expectSelected, querySelect } from '../../../../../__tests__/helpers/simpleSelect';
 import { createDailyReportRangeChartConfig } from '../../../../charts/utils/dailyBarChart';
 
@@ -104,17 +104,10 @@ describe('ClientActivityChart traffic', () => {
     ['assumed IDE interactions', 'assumed'],
     ['CLI prompts', 'cli'],
   ])('prefers %s over positive sessions and requests', (_label, source) => {
-    const activity = {
-      ide: 'vscode', user_initiated_interaction_count: source === 'ide' ? 7 : 0,
+    const activity = makeIdeTotal('vscode', source === 'ide' ? 7 : 0, {
       assumed_user_initiated_interaction_count: source === 'assumed' ? 7 : 0,
-      code_generation_activity_count: 0, code_acceptance_activity_count: 0,
-      loc_added_sum: 0, loc_deleted_sum: 0,
-      loc_suggested_to_add_sum: 0, loc_suggested_to_delete_sum: 0,
-    };
-    const day: UserDayData = {
-      ...makeMetric(),
-      used_copilot_app: false, used_copilot_coding_agent: false,
-      used_copilot_code_review_active: false, used_copilot_code_review_passive: false,
+    });
+    const day = makeUserDay({
       day: '2026-10-23',
       totals_by_ide: source === 'cli' ? [] : [activity],
       ...(source === 'cli' ? {
@@ -123,7 +116,7 @@ describe('ClientActivityChart traffic', () => {
           token_usage: { prompt_tokens_sum: 20, output_tokens_sum: 10, avg_tokens_per_request: 3 },
         },
       } : {}),
-    };
+    });
     render(
       <ClientActivityChart
         traffic={traffic([client('opencode', 5)])}
@@ -242,7 +235,7 @@ describe('ClientActivityChart traffic', () => {
       <ClientActivityChart
         traffic={traffic([client('copilot_cli', 5), client('opencode', 0), client('github_web', 2), client('github_mobile', 1)])}
         ideAggregates={[activity, { ...activity, ide: 'vscode' }]}
-        days={[{ ...makeMetric(), used_copilot_coding_agent: false, used_copilot_code_review_active: false, used_copilot_code_review_passive: false, day: '2026-10-22', totals_by_ide: [activity], totals_by_feature: [] }]}
+        days={[makeUserDay({ day: '2026-10-22', totals_by_ide: [activity] })]}
         reportStartDay="2026-10-22" reportEndDay="2026-10-24"
       />,
     );
