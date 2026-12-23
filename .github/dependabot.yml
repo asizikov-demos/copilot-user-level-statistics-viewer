@@ -1,8 +1,17 @@
 version: 2
 updates:
-  - package-ecosystem: "npm" 
+  - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
     cooldown:
       default-days: 7
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    exclude-paths:
+      # Regenerate gh-aw workflows from their Markdown sources instead.
+      - ".github/workflows/*.lock.yml"
