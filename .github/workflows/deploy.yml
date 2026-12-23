@@ -174,7 +174,7 @@ jobs:
 
       - name: Sign in to Azure via OIDC
         if: steps.revision.outputs.current == 'true'
-        uses: azure/login@v2.3.1
+        uses: azure/login@v3.1.0
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
