@@ -11,10 +11,144 @@ permissions:
 jobs:
   projections:
     runs-on: ubuntu-latest
+    outputs:
+      image-id: ${{ steps.image.outputs.artifact-id }}
+      base-sha: ${{ steps.dependencies.outputs.base-sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
+          # The pull request's merge commit and its first parent, the base it is compared with.
+          fetch-depth: 2
       - uses: githubnext/projections@cad59273e0d78e465035c1435d7c6c5ab4921b46 # v0.5.0
         with:
           version: v0.5.0
+
+      - name: Check for dependency changes
+        id: dependencies
+        if: github.event_name == 'pull_request'
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD -- package.json package-lock.json)
+          if [[ -n "$files" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "base-sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+          else
+            echo "package.json and package-lock.json are unchanged; skipping the comparison."
+          fi
+
+      # The comparison is a review aid, so a failure is reported without failing the job.
+      - name: Compare dependencies with the base
+        id: compare
+        if: steps.dependencies.outputs.changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          mkdir "$RUNNER_TEMP/dependency-comparison"
+          # The action installs the CLI here but does not add it to PATH.
+          "$RUNNER_TEMP/projections-cli/bin/projections" compare -p workspace-dependencies HEAD^1..HEAD \
+            --html "$RUNNER_TEMP/dependency-comparison/dependency-comparison.html" \
+            --png "$RUNNER_TEMP/dependency-comparison/dependency-comparison.png"
+
+      - name: Upload comparison report
+        id: report
+        if: steps.compare.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/dependency-comparison/dependency-comparison.html
+          archive: false
+          if-no-files-found: error
+
+      - name: Upload comparison image
+        id: image
+        if: steps.compare.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/dependency-comparison/dependency-comparison.png
+          archive: false
+          if-no-files-found: error
+
+      - name: Summarize comparison
+        if: steps.dependencies.outputs.changed == 'true'
+        env:
+          OUTCOME: ${{ steps.compare.outcome }}
+          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
+          IMAGE_URL: ${{ steps.image.outputs.artifact-url }}
+        run: |
+          {
+            echo "## Dependency comparison"
+            echo
+            if [[ "$OUTCOME" == "success" ]]; then
+              echo "[Interactive report]($REPORT_URL) · [Image]($IMAGE_URL)"
+              echo
+              echo "Compares base \`$(git rev-parse --short HEAD^1)\` with merge commit \`$(git rev-parse --short HEAD)\`."
+            else
+              echo "The comparison failed. See the **Compare dependencies with the base** step's log."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$OUTCOME" != "success" ]]; then
+            echo "::warning title=Dependency comparison::The dependency comparison failed, so no report was uploaded."
+          fi
+
+  # Kept separate so that only this job can write to the pull request. It must not
+  # check out or run anything from the pull request.
+  publish-comparison:
+    needs: projections
+    # Pull requests from forks only get a read-only token.
+    if: >-
+      github.event_name == 'pull_request' &&
+      needs.projections.outputs.image-id != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Download comparison image
+        id: download
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.projections.outputs.image-id }}
+          path: ${{ runner.temp }}/dependency-comparison
+
+      # The interactive report needs a web worker, which does not start in the tab's preview,
+      # so this publishes a static page instead. The fixed artifact name makes later
+      # pushes update the same artifact.
+      - name: Publish to the pull request's Artifacts tab
+        id: publish
+        if: steps.download.outcome == 'success'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ needs.projections.outputs.base-sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cd "$RUNNER_TEMP/dependency-comparison"
+          base64 -w0 dependency-comparison.png > image.txt
+          # @html escapes every interpolated value.
+          jq -n --rawfile image image.txt '
+            @html "<!doctype html>
+            <html lang=\"en\">
+            <meta charset=\"utf-8\">
+            <title>Dependency comparison</title>
+            <style>
+              body { margin: 24px; background: #fff; color: #1f2328; font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+              img { max-width: 100%; height: auto; }
+            </style>
+            <h1>Dependency comparison</h1>
+            <p>Compares base <code>\(env.BASE_SHA)</code> with merge commit <code>\(env.GITHUB_SHA)</code>,
+            for pull request head <code>\(env.HEAD_SHA)</code>.</p>
+            <p>This picture is static. The interactive report is linked from the summary of the workflow run:<br>
+            <a href=\"\(env.RUN_URL)\" target=\"_blank\" rel=\"noopener\">\(env.RUN_URL)</a><br>
+            GitHub blocks links in this preview, so copy the address if it does not open.</p>
+            <img src=\"data:image/png;base64,\($image)\" alt=\"Graph of the packages that differ between the base and this pull request\">
+            </html>" |
+            {type: "embedded_html", body: ., commit_oid: env.HEAD_SHA}' > request.json
+          gh api --method PUT "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/artifacts/dependency-comparison" \
+            --input request.json --jq '"Published artifact \(.number) for \(.commit_oid)"'
+
+      - name: Report a publishing failure
+        if: steps.publish.outcome != 'success'
+        run: echo "::warning title=Dependency comparison::The comparison was not published to the Artifacts tab. It is still available from this workflow run."

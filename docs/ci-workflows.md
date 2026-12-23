@@ -3,9 +3,26 @@
 ## Dependency projections
 
 The **Projections** workflow uploads a `projections` artifact and writes a job
-summary for pull requests and pushes to `main`. Follow the
-`projections compare --ci` command in the summary to compare a pull request's
-merge commit with its base once both artifacts are available.
+summary for pull requests and pushes to `main`.
+
+When a pull request changes `package.json` or `package-lock.json`, the workflow
+also compares the `workspace-dependencies` projection between the base and the
+pull request's merge commit. It uploads `dependency-comparison.html` (interactive)
+and `dependency-comparison.png` to the run and links both from the job summary.
+A failed comparison adds a warning but does not fail the job.
+
+A separate job, `publish-comparison`, then publishes a page with the image and a
+link to the run as `dependency-comparison` in the pull request's **Artifacts** tab,
+and later pushes update it. The page is static because the interactive report does
+not load in the tab's preview. Only this job has `pull-requests: write`, so it must
+not check out or run code from the pull request. It is skipped for forks, whose
+token is read-only, and a publishing failure only adds a warning.
+
+When a package is installed at more than one version, the comparison can show an
+unchanged version as added or modified. Check `package-lock.json` when in doubt.
+
+To compare any other pull request, follow the `projections compare --ci` command
+in the job summary once both `projections` artifacts are available.
 
 ## Actions workflow lockfile
 
