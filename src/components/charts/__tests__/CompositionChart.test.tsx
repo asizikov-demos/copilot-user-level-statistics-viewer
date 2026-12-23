@@ -126,7 +126,7 @@ describe('CompositionChart', () => {
       <CompositionChart variant="pie" entries={[entry('Unused', 0)]} unit="interactions" label="Empty breakdown" />,
     );
 
-    expect(container.innerHTML).toBe('');
+    expect(container.firstChild).toBeNull();
     expect(doughnut).not.toHaveBeenCalled();
   });
 
@@ -138,11 +138,15 @@ describe('CompositionChart', () => {
       ]} unit="users" label="Clients" />,
     );
     expect(screen.queryByRole('checkbox', { name: 'Show client patterns' })).toBeNull();
-    expect(rowTexts(screen.getByRole('list', { name: 'Clients' }))).toEqual([
+    const legend = screen.getByRole('list', { name: 'Clients' });
+    expect(rowTexts(legend)).toEqual([
       'VS Code80 users80.0%',
       'Azure DevOps20 users20.0%',
     ]);
-    expect(screen.getByText('VS Code').closest('li')?.querySelector('svg')).toBeTruthy();
+    // Client icons are decorative, so the only observable trace is an aria-hidden SVG in each row.
+    for (const row of within(legend).getAllByRole('listitem')) {
+      expect(row.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    }
     expect(lastDoughnutProps().data.datasets[0]).toMatchObject({ backgroundColor: ['#006EDB', '#003B70'] });
   });
 });

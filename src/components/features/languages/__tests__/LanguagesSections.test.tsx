@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { LanguageStats } from '../../../../domain/calculators/metricCalculators';
@@ -41,19 +40,27 @@ const languages: LanguageStats[] = [
 
 afterEach(cleanup);
 
+// DashboardStatsCard renders value and label as unassociated siblings, so read the value next to its label.
+function statValue(label: string): string {
+  return screen.getByText(label).previousElementSibling?.textContent ?? '';
+}
+
+// TableCard footers have no landmark role inside a section, so query the semantic element.
+function footerOf(region: HTMLElement): HTMLElement | null {
+  return region.querySelector('footer');
+}
+
 describe('Languages feature sections', () => {
   it('renders the summary totals and net LOC impact', () => {
-    const markup = renderToStaticMarkup(
-      <LanguageSummarySection sectionId="languages-summary" languages={languages} />
-    );
+    render(<LanguageSummarySection sectionId="languages-summary" languages={languages} />);
 
-    expect(markup).toContain('57');
-    expect(markup).toContain('25');
-    expect(markup).toContain('32');
+    expect(statValue('LOC Added')).toBe('57');
+    expect(statValue('LOC Deleted')).toBe('25');
+    expect(statValue('Net LOC Impact')).toBe('32');
   });
 
   it('renders language feature impact with translated feature headers', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <LanguageFeatureImpactSection
         languageFeatureImpactData={{
           features: ['code_completion', 'chat'],
@@ -71,35 +78,39 @@ describe('Languages feature sections', () => {
       />
     );
 
-    expect(markup).toContain('Code Completion');
-    expect(markup).toContain('chat');
-    expect(markup).toContain('typescript');
-    expect(markup).toContain('50');
-    expect(markup).not.toContain('<footer');
+    const region = screen.getByRole('region', { name: 'LOC Impact by Language and Feature' });
+    expect(within(region).getByRole('columnheader', { name: /Code Completion/ })).toBeTruthy();
+    expect(within(region).getByRole('columnheader', { name: /^chat/ })).toBeTruthy();
+    const row = within(region).getByRole('row', { name: /typescript/ });
+    expect(within(row).getByRole('cell', { name: 'typescript' })).toBeTruthy();
+    expect(within(row).getByRole('cell', { name: '50' })).toBeTruthy();
+    expect(footerOf(region)).toBeNull();
   });
 
   it('omits language feature impact when no rows are available', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <LanguageFeatureImpactSection
         languageFeatureImpactData={{ features: [], rows: [] }}
       />
     );
 
-    expect(markup).toBe('');
+    expect(container.childElementCount).toBe(0);
+    expect(screen.queryByRole('region')).toBeNull();
   });
 
   it('keeps top language lists ranked by generations and users', () => {
-    const markup = renderToStaticMarkup(
-      <TopLanguageListsSection sectionId="languages-top-lists" languages={languages} />
-    );
+    render(<TopLanguageListsSection sectionId="languages-top-lists" languages={languages} />);
+    const generations = within(screen.getByRole('region', { name: 'Languages by Code Generations' }));
+    const users = within(screen.getByRole('region', { name: 'Languages by Number of Users' }));
 
-    expect(markup).toContain('50.0%');
-    expect(markup).toContain('40.0%');
-    expect(markup).toContain('10.0');
-    expect(markup).toContain('5.0');
-    expect(markup).toContain('Ranked by total code generations.');
-    expect(markup).toContain('Ranked by unique user count.');
-    expect(markup).toContain('Showing 1-2 of 2 languages');
+    expect(screen.getAllByText('50.0%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('40.0%').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('10.0').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('5.0').length).toBeGreaterThan(0);
+    expect(generations.getByText('Ranked by total code generations.')).toBeTruthy();
+    expect(users.getByText('Ranked by unique user count.')).toBeTruthy();
+    expect(generations.getByText('Showing 1-2 of 2 languages')).toBeTruthy();
+    expect(users.getByText('Showing 1-2 of 2 languages')).toBeTruthy();
   });
 
   it('keeps each ranked list on its own 10-row page and resets after data changes', () => {
@@ -138,45 +149,43 @@ describe('Languages feature sections', () => {
   });
 
   it('renders net productivity impact with positive and negative impact styling', () => {
-    const markup = renderToStaticMarkup(
-      <NetProductivityImpactSection sectionId="languages-net-impact" languages={languages} />
-    );
+    render(<NetProductivityImpactSection sectionId="languages-net-impact" languages={languages} />);
 
-    expect(markup).toContain('40');
-    expect(markup).toContain('-8');
-    expect(markup).toContain('data-tone="positive">40');
-    expect(markup).toContain('data-tone="negative">-8');
-    expect(markup).toContain('Net Productivity Impact by Language');
-    expect(markup).toContain('Showing 1-2 of 2 languages');
-    expect(markup).toContain('<footer');
+    const region = screen.getByRole('region', { name: 'Net Productivity Impact by Language' });
+    const positive = within(within(region).getByRole('row', { name: /typescript/ })).getByText('40');
+    const negative = within(within(region).getByRole('row', { name: /python/ })).getByText('-8');
+    // Impact direction is conveyed only by color; data-tone is the sole non-class signal for it.
+    expect(positive.getAttribute('data-tone')).toBe('positive');
+    expect(negative.getAttribute('data-tone')).toBe('negative');
+    expect(within(region).getByText('Showing 1-2 of 2 languages')).toBeTruthy();
+    expect(footerOf(region)).not.toBeNull();
   });
 
   it('renders the complete breakdown empty state only when no languages exist', () => {
-    const emptyMarkup = renderToStaticMarkup(
+    const { unmount } = render(
       <CompleteLanguagesBreakdownSection
         sectionId="languages-complete-breakdown"
         languages={[]}
       />
     );
-    const populatedMarkup = renderToStaticMarkup(
+    const emptyRegion = screen.getByRole('region', { name: 'Complete Languages Breakdown' });
+    expect(within(emptyRegion).getByRole('heading', { name: 'No language data available' })).toBeTruthy();
+    expect(footerOf(emptyRegion)).toBeNull();
+    unmount();
+
+    render(
       <CompleteLanguagesBreakdownSection
         sectionId="languages-complete-breakdown"
         languages={languages}
       />
     );
+    const region = screen.getByRole('region', { name: 'Complete Languages Breakdown' });
+    expect(within(region).queryByText('No language data available')).toBeNull();
+    expect(within(region).getByText('Switch between language totals and normalized per-user metrics.')).toBeTruthy();
+    expect(within(region).getByText('Showing 1-2 of 2 languages')).toBeTruthy();
+    expect(footerOf(region)).not.toBeNull();
 
-    expect(emptyMarkup).toContain('No language data available');
-    expect(populatedMarkup).toContain('Complete Languages Breakdown');
-    expect(populatedMarkup).not.toContain('No language data available');
-    expect(populatedMarkup).toContain('Switch between language totals and normalized per-user metrics.');
-    expect(populatedMarkup).toContain('Showing 1-2 of 2 languages');
-    expect(populatedMarkup).toContain('<footer');
-    expect(emptyMarkup).not.toContain('<footer');
-
-    const headerStart = populatedMarkup.indexOf('<header');
-    const headerEnd = populatedMarkup.indexOf('</header>');
-    const controlPosition = populatedMarkup.indexOf('aria-label="Language breakdown view"');
-    expect(controlPosition).toBeGreaterThan(headerStart);
-    expect(controlPosition).toBeLessThan(headerEnd);
+    const header = region.querySelector('header');
+    expect(header?.contains(within(region).getByLabelText('Language breakdown view'))).toBe(true);
   });
 });

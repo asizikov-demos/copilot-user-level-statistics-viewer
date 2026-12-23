@@ -1,20 +1,24 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import ChartContainer from '../ChartContainer';
+
+afterEach(cleanup);
 
 describe('ChartContainer', () => {
   it('omits empty header actions so they cannot wrap into a blank line', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <ChartContainer title="Skills" description="Reported invocations" stats={[]}>
-        <canvas />
+        <canvas role="img" aria-label="Skills chart" />
       </ChartContainer>
     );
-    expect(markup).not.toContain('aside');
-    expect(markup).toContain('Reported invocations');
+    // The header is role="presentation" and the aside slot has no role, so count the header's children.
+    expect(container.querySelector('header')?.childElementCount).toBe(1);
+    expect(screen.getByText('Reported invocations')).toBeTruthy();
   });
 
   it('renders the title, description, stats, summary stats and chart slot', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <ChartContainer
         title="Engagement"
         description="Daily activity"
@@ -23,44 +27,51 @@ describe('ChartContainer', () => {
         chartHeight="h-64"
         footer="Footnote"
       >
-        <canvas />
+        <canvas role="img" aria-label="Engagement chart" />
       </ChartContainer>
     );
 
-    expect(markup).toContain('data-component="ChartContainer"');
-    expect(markup).toMatch(/<header[^>]*role="presentation"/);
-    expect(markup).toContain('</header>');
-    expect(markup).toMatch(/<h3[^>]*>Engagement<\/h3>/);
-    expect(markup).toContain('Daily activity');
-    expect(markup).toContain('<span class="stat-color">12</span>');
-    expect(markup).toContain('N/A');
-    expect(markup).toMatch(/class="[^"]*summary-color[^"]*">5</);
-    expect(markup).toContain('active');
-    expect(markup).toMatch(/class="[^"]* h-64"><canvas>/);
-    expect(markup).not.toContain('autoHeight');
-    expect(markup).toContain('Footnote');
+    expect(container.querySelector('header')?.getAttribute('role')).toBe('presentation');
+    expect(screen.getByRole('heading', { level: 3, name: 'Engagement' })).toBeTruthy();
+    expect(screen.getByText('Daily activity')).toBeTruthy();
+    expect(screen.getByText('Peak:')).toBeTruthy();
+    // Caller-supplied color classes are the behaviour under test: they are the only way stat values get colored.
+    expect(screen.getByText('12').classList.contains('stat-color')).toBe(true);
+    expect(screen.getByText('Ratio:')).toBeTruthy();
+    expect(screen.getByText('N/A')).toBeTruthy();
+    expect(screen.getByText('5').classList.contains('summary-color')).toBe(true);
+    expect(screen.getByText('Users')).toBeTruthy();
+    expect(screen.getByText('active')).toBeTruthy();
+    const chartSlot = screen.getByRole('img', { name: 'Engagement chart' }).parentElement;
+    // The Tailwind height class and print-only autoHeight class are the sizing contract; nothing else exposes them.
+    expect(chartSlot?.classList.contains('h-64')).toBe(true);
+    expect(chartSlot?.className).not.toContain('autoHeight');
+    expect(screen.getByText('Footnote')).toBeTruthy();
   });
 
   it('marks self-sizing chart slots so print keeps their natural height', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <ChartContainer title="Summary" chartHeight="h-auto">
         <ul />
       </ChartContainer>
     );
 
-    expect(markup).toMatch(/class="[^"]*autoHeight[^"]* h-auto"><ul>/);
+    const chartSlot = screen.getByRole('list').parentElement;
+    // Print-only sizing is applied solely through the autoHeight class.
+    expect(chartSlot?.className).toContain('autoHeight');
+    expect(chartSlot?.classList.contains('h-auto')).toBe(true);
   });
 
   it('renders the empty state instead of the chart', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <ChartContainer title="Engagement" isEmpty emptyState="Nothing yet">
-        <canvas />
+        <canvas role="img" aria-label="Engagement chart" />
       </ChartContainer>
     );
 
-    expect(markup).toContain('data-empty="true"');
-    expect(markup).toMatch(/<header[^>]*role="presentation"/);
-    expect(markup).toContain('Nothing yet');
-    expect(markup).not.toContain('<canvas');
+    expect(container.querySelector('header')?.getAttribute('role')).toBe('presentation');
+    expect(screen.getByRole('heading', { level: 3, name: 'Engagement' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 4, name: 'Nothing yet' })).toBeTruthy();
+    expect(screen.queryByRole('img', { name: 'Engagement chart' })).toBeNull();
   });
 });

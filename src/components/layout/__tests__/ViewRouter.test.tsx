@@ -2,7 +2,6 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createContext, useContext } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeMetric } from '../../../__tests__/factories/metrics';
 import { aggregateMetrics } from '../../../domain/metricsAggregator';
@@ -153,7 +152,7 @@ describe('ViewRouter', () => {
     mocks.aggregatedMetrics = null;
     mocks.error = 'Choose another file';
 
-    renderToStaticMarkup(<ViewRouter />);
+    render(<ViewRouter />);
 
     expect(mocks.fileUploadArea).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -172,7 +171,7 @@ describe('ViewRouter', () => {
     mocks.aggregatedMetrics = null;
     mocks.isLoading = true;
 
-    renderToStaticMarkup(<ViewRouter />);
+    render(<ViewRouter />);
 
     expect(mocks.fileUploadArea).toHaveBeenCalledWith(expect.objectContaining({ isLoading: true }));
     expect(mocks.userDetailsRoute).not.toHaveBeenCalled();
@@ -180,7 +179,7 @@ describe('ViewRouter', () => {
   });
 
   it('delegates the specialized route without user-detail props', () => {
-    renderToStaticMarkup(<ViewRouter />);
+    render(<ViewRouter />);
 
     expect(mocks.userDetailsRoute).toHaveBeenCalledOnce();
     expect(mocks.userDetailsRoute).toHaveBeenCalledWith();
@@ -190,7 +189,7 @@ describe('ViewRouter', () => {
   it('keeps the specialized lifecycle mounted beside a standard route', () => {
     mocks.currentView = VIEW_MODES.LANGUAGES;
 
-    renderToStaticMarkup(<ViewRouter />);
+    render(<ViewRouter />);
 
     expect(mocks.userDetailsRoute).toHaveBeenCalledOnce();
     expect(mocks.standardRouteOutlet).toHaveBeenCalledOnce();
@@ -219,7 +218,7 @@ describe('ViewRouter', () => {
     mocks.currentView = VIEW_MODES.EXECUTIVE_SUMMARY;
     mocks.warning = 'One file failed to load.';
 
-    renderToStaticMarkup(<ViewRouter />);
+    render(<ViewRouter />);
 
     expect(mocks.standardRouteOutlet).toHaveBeenCalledWith(
       expect.objectContaining({ dataWarning: mocks.warning })

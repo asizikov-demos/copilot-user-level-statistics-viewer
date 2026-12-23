@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { renderToStaticMarkup } from 'react-dom/server';
-import { within } from '@testing-library/dom';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NavigationProvider } from '../../../../state/NavigationContext';
 import { makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
 import { makeMetric, makeUserDay } from '../../../../__tests__/factories/metrics';
@@ -21,7 +20,9 @@ vi.mock('react-chartjs-2', () => ({
   Radar: () => null,
 }));
 
-const EMPTY_STATE_TEST_ID = 'user-details-empty-state';
+const EMPTY_STATE_HEADING = 'No detailed activity data';
+
+afterEach(cleanup);
 
 const metrics = {
   user_initiated_interaction_count: 1,
@@ -34,22 +35,27 @@ const metrics = {
   loc_suggested_to_delete_sum: 0,
 };
 
-function render(details: Partial<UserDetailedMetrics> = {}, summary: Partial<UserSummary> = {}) {
+function renderView(details: Partial<UserDetailedMetrics> = {}, summary: Partial<UserSummary> = {}) {
   const model = makeUserDetailsViewModel({
     userDetails: makeUserDetails(details),
     userSummary: makeUserSummary(summary),
   });
-  return renderToStaticMarkup(
-    <NavigationProvider><UserDetailsView model={model} /></NavigationProvider>,
-  );
+  return render(<NavigationProvider><UserDetailsView model={model} /></NavigationProvider>);
+}
+
+function hasEmptyState() {
+  return screen.queryByRole('heading', { name: EMPTY_STATE_HEADING }) !== null;
+}
+
+function legendRows(name: string) {
+  return within(screen.getByRole('list', { name })).getAllByRole('listitem').map(row => row.textContent);
 }
 
 describe('user profile pull request statistics', () => {
   function renderPullRequests(metrics: Partial<CopilotMetrics>[]) {
     const { userDetailAccumulator } = aggregateMetrics(metrics.map(makeMetric));
     const details = computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!;
-    const container = document.createElement('div');
-    container.innerHTML = render(details);
+    const { container } = renderView(details);
     const section = within(container.querySelector<HTMLElement>('#user-details-pull-requests')!);
     const heading = section.getByRole('heading', { name: 'Copilot Review Coverage' });
     const card = heading.closest<HTMLElement>('[data-component="ChartContainer"]')!;
@@ -121,18 +127,19 @@ describe('user profile empty state', () => {
     }
 
     it('shows the reported version and sample date in Activity by Client', () => {
-      const markup = render(detailsForAppVersion({
+      renderView(detailsForAppVersion({
         app_version: '1.2.3',
         sampled_at: '2024-01-15T10:30:00.123Z',
       }));
 
-      expect(markup).toContain('Activity by Client');
-      expect(markup).toContain('Client Version Observations');
-      expect(markup).toContain('Copilot App');
-      expect(markup).toContain('1.2.3');
-      expect(markup).toContain('2024-01-15T10:30:00.123Z');
-      expect(markup).toContain('reported observations');
-      expect(markup).toContain('not indicate whether a version is current or supported');
+      expect(screen.getByRole('heading', { name: 'Activity by Client' })).toBeTruthy();
+      const observations = screen.getByRole('heading', { name: 'Client Version Observations' });
+      const section = within(observations.parentElement!.parentElement!);
+      expect(section.getByText('Copilot App')).toBeTruthy();
+      expect(section.getByText('1.2.3')).toBeTruthy();
+      expect(section.getByText('2024-01-15T10:30:00.123Z')).toBeTruthy();
+      expect(section.getByText(/reported observations/)).toBeTruthy();
+      expect(section.getByText(/not indicate whether a version is current or supported/)).toBeTruthy();
     });
 
     it('keeps repeated versions as separate reported samples instead of choosing a cross-report latest', () => {
@@ -152,10 +159,10 @@ describe('user profile empty state', () => {
           }),
         }),
       ]);
-      const markup = render(computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!);
+      renderView(computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!);
 
-      expect(markup).toContain('2024-01-15T10:30:00Z');
-      expect(markup).toContain('2024-01-16T10:30:00Z');
+      expect(screen.getByText('2024-01-15T10:30:00Z')).toBeTruthy();
+      expect(screen.getByText('2024-01-16T10:30:00Z')).toBeTruthy();
     });
 
     it.each([
@@ -163,9 +170,9 @@ describe('user profile empty state', () => {
       ['null', null],
       ['empty', { app_version: '', sampled_at: '2024-01-15T10:30:00Z' }],
     ] as const)('does not render a version observation when it is %s', (_state, version) => {
-      const markup = render(detailsForAppVersion(version));
+      renderView(detailsForAppVersion(version));
 
-      expect(markup).not.toContain('Client Version Observations');
+      expect(screen.queryByRole('heading', { name: 'Client Version Observations' })).toBeNull();
     });
   });
 
@@ -179,20 +186,21 @@ describe('user profile empty state', () => {
       }],
     })]);
     const details = computeSingleUserDetailedMetrics(userDetailAccumulator, 1)!;
-    const markup = render(details);
-    expect(markup).not.toContain('Historical client version guidance');
-    expect(markup).toContain('0.37.0');
+    renderView(details);
+    expect(screen.queryByText(/Historical client version guidance/)).toBeNull();
+    expect(screen.getByText('0.37.0')).toBeTruthy();
   });
 
   it('shows when all detail aggregates are empty', () => {
-    expect(render()).toContain(EMPTY_STATE_TEST_ID);
+    renderView();
+    expect(hasEmptyState()).toBe(true);
   });
 
   it('renders feature activity with the shared table-card header and explanation', () => {
-    const markup = render({ featureAggregates: [{ feature: 'chat_panel_agent_mode', ...metrics }] });
+    renderView({ featureAggregates: [{ feature: 'chat_panel_agent_mode', ...metrics }] });
 
-    expect(markup).toContain('Activity by Feature');
-    expect(markup).toContain('Interactions, code generation, acceptances, and suggested or actual LOC changes grouped by feature.');
+    expect(screen.getByRole('heading', { name: 'Activity by Feature' })).toBeTruthy();
+    expect(screen.getByText('Interactions, code generation, acceptances, and suggested or actual LOC changes grouped by feature.')).toBeTruthy();
   });
 
   describe('user profile client distribution', () => {
@@ -214,23 +222,17 @@ describe('user profile empty state', () => {
     }
 
     it.each([false, true])('uses client requests when interactions are missing or zero-only: %s', (hasZeroRows) => {
-      const markup = render({
+      renderView({
         clientTraffic: clientTraffic(),
         ideAggregates: hasZeroRows ? [{ ide: 'copilot_cli', ...metrics, user_initiated_interaction_count: 0 }] : [],
       });
-      expect(markup).toContain('Clients');
-      expect(markup).toContain('aria-label="Requests by client"');
-      expect(markup).toContain('176<span class="sr-only"> requests</span>');
-      expect(markup).toContain('24<span class="sr-only"> requests</span>');
-      expect(markup).toContain('88.0%');
-      expect(markup).not.toContain('aria-label="Interactions by client"');
-      const legend = new DOMParser().parseFromString(markup, 'text/html').querySelector('[aria-label="Requests by client"]');
-      const rows = [...legend!.querySelectorAll('li')].map(row => row.textContent);
-      expect(rows).toEqual(['OpenCode176 requests88.0%', 'VS Code24 requests12.0%']);
+      expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy();
+      expect(screen.queryByRole('list', { name: 'Interactions by client' })).toBeNull();
+      expect(legendRows('Requests by client')).toEqual(['OpenCode176 requests88.0%', 'VS Code24 requests12.0%']);
     });
 
     it.each(['legacy', 'assumed', 'cli'])('prefers positive %s interactions and never adds requests', source => {
-      const markup = render({
+      renderView({
         clientTraffic: clientTraffic(),
         ideAggregates: source === 'cli' ? [] : [{
           ide: 'vscode', ...metrics,
@@ -244,19 +246,18 @@ describe('user profile empty state', () => {
           },
         })] : [],
       });
-      expect(markup).toContain('Clients');
-      expect(markup).toContain('aria-label="Interactions by client"');
-      expect(markup).toContain('7<span class="sr-only"> interactions</span>');
-      expect(markup).not.toContain('aria-label="Requests by client"');
-      const legend = new DOMParser().parseFromString(markup, 'text/html').querySelector('[aria-label="Interactions by client"]');
-      expect(legend?.textContent).not.toContain('OpenCode');
+      expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy();
+      expect(screen.queryByRole('list', { name: 'Requests by client' })).toBeNull();
+      const rows = legendRows('Interactions by client');
+      expect(rows.some(row => row?.includes('7 interactions'))).toBe(true);
+      expect(rows.join('')).not.toContain('OpenCode');
     });
 
     it('keeps the existing empty state when neither source has positive values', () => {
-      const markup = render({ clientTraffic: clientTraffic(0) });
-      expect(markup).toContain('Clients');
-      expect(markup).not.toContain('aria-label="Requests by client"');
-      expect(markup.match(/No data available/g)).toHaveLength(3);
+      renderView({ clientTraffic: clientTraffic(0) });
+      expect(screen.getByRole('heading', { name: 'Clients' })).toBeTruthy();
+      expect(screen.queryByRole('list', { name: 'Requests by client' })).toBeNull();
+      expect(screen.getAllByRole('heading', { name: 'No data available' })).toHaveLength(3);
     });
   });
 
@@ -281,27 +282,20 @@ describe('user profile empty state', () => {
     }
 
     it.each([false, true])('falls back to requests across clients and selection modes with zero interaction rows: %s', (hasZeroRows) => {
-      const markup = render({
+      renderView({
         clientTraffic: modelTraffic(),
         modelFeatureAggregates: hasZeroRows
           ? [{ model: 'claude-3.7-sonnet', feature: 'chat_panel_agent_mode', ...metrics, user_initiated_interaction_count: 0 }]
           : [],
       });
-      expect(markup).toContain('Models');
-      expect(markup).toContain('aria-label="Requests by model"');
-      expect(markup).toContain('40<span class="sr-only"> requests</span>');
-      expect(markup).toContain('4<span class="sr-only"> requests</span>');
-      expect(markup).toContain('<span class="wrap-break-word">GPT-4o</span>');
-      expect(markup).toContain('<span class="wrap-break-word">Unknown Model</span>');
-      expect(markup).not.toContain('<span class="wrap-break-word">Claude 3.7 Sonnet</span>');
-      expect(markup).toContain('Activity by Model and Feature');
-      expect(markup).toContain('Model activity data source: Server-side model requests');
-      expect(markup.indexOf('<span class="wrap-break-word">GPT-4o</span>'))
-        .toBeLessThan(markup.indexOf('<span class="wrap-break-word">Unknown Model</span>'));
+      expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
+      expect(legendRows('Requests by model')).toEqual(['GPT-4o40 requests90.9%', 'Unknown Model4 requests9.1%']);
+      expect(screen.getByRole('heading', { name: 'Activity by Model and Feature' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Model activity data source: Server-side model requests' })).toBeTruthy();
     });
 
     it.each([false, true])('prefers positive model interactions over requests with assumed interactions: %s', (assumed) => {
-      const markup = render({
+      renderView({
         clientTraffic: modelTraffic(),
         modelFeatureAggregates: [{
           model: 'claude-3.7-sonnet', feature: 'chat_panel_agent_mode', ...metrics,
@@ -309,11 +303,11 @@ describe('user profile empty state', () => {
           assumed_user_initiated_interaction_count: assumed ? 7 : 0,
         }],
       });
-      expect(markup).toContain('Models');
-      expect(markup).toContain('aria-label="Interactions by model"');
-      expect(markup).toContain('7<span class="sr-only"> interactions</span>');
-      expect(markup).not.toContain('aria-label="Requests by model"');
-      expect(markup).not.toContain('<span class="wrap-break-word">GPT-4o</span>');
+      expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
+      expect(screen.queryByRole('list', { name: 'Requests by model' })).toBeNull();
+      const legend = within(screen.getByRole('list', { name: 'Interactions by model' }));
+      expect(legend.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Claude 3.7 Sonnet7 interactions100.0%']);
+      expect(legend.queryByText('GPT-4o')).toBeNull();
     });
 
     it.each(['constructor', '__proto__', 'toString'])('preserves requests for model identifier %s', model => {
@@ -322,18 +316,18 @@ describe('user profile empty state', () => {
         client.models = client.models.slice(0, 2).map(row => ({ ...row, model }));
       }
 
-      const markup = render({ clientTraffic: traffic });
+      renderView({ clientTraffic: traffic });
 
-      expect(markup).toContain('aria-label="Requests by model"');
-      expect(markup).toContain('40<span class="sr-only"> requests</span>');
-      expect(markup).toContain('<span class="text-right tabular-nums text-muted">100.0%</span>');
+      const rows = legendRows('Requests by model');
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatch(/40 requests100\.0%$/);
     });
 
     it('keeps the existing model empty state when neither source has positive values', () => {
-      const markup = render({ clientTraffic: modelTraffic(0) });
-      expect(markup).toContain('Models');
-      expect(markup).not.toContain('aria-label="Requests by model"');
-      expect(markup.match(/No data available/g)).toHaveLength(3);
+      renderView({ clientTraffic: modelTraffic(0) });
+      expect(screen.getByRole('heading', { name: 'Models' })).toBeTruthy();
+      expect(screen.queryByRole('list', { name: 'Requests by model' })).toBeNull();
+      expect(screen.getAllByRole('heading', { name: 'No data available' })).toHaveLength(3);
     });
 
     it.each([
@@ -342,14 +336,14 @@ describe('user profile empty state', () => {
       ['some-new-model', 'Some new model'],
       ['unknown', 'Unknown Model'],
     ])('uses %s as %s in the summary donut legend', (model, displayName) => {
-      const markup = render({
+      renderView({
         modelFeatureAggregates: [{ model, feature: 'chat_panel_agent_mode', ...metrics }],
       });
 
-      expect(markup).toContain('aria-label="Interactions by model"');
-      expect(markup).toContain(`<span class="wrap-break-word">${displayName}</span>`);
-      expect(markup).not.toContain(`<span class="wrap-break-word">${model}</span>`);
-      expect(markup).toContain('<span class="text-right tabular-nums text-muted">100.0%</span>');
+      const legend = within(screen.getByRole('list', { name: 'Interactions by model' }));
+      expect(legend.getByText(displayName)).toBeTruthy();
+      if (model !== displayName) expect(legend.queryByText(model)).toBeNull();
+      expect(legend.getByText('100.0%')).toBeTruthy();
     });
   });
 
@@ -359,7 +353,8 @@ describe('user profile empty state', () => {
     ['language', { languageFeatureAggregates: [{ language: 'typescript', feature: 'code_completion', ...metrics }] }],
     ['model', { modelFeatureAggregates: [{ model: 'gpt-5', feature: 'chat_panel_agent_mode', ...metrics }] }],
   ] as Array<[string, Partial<UserDetailedMetrics>]>)('hides when only %s aggregates are populated', (_name, details) => {
-    expect(render(details)).not.toContain(EMPTY_STATE_TEST_ID);
+    renderView(details);
+    expect(hasEmptyState()).toBe(false);
   });
 
   it('hides for CLI-only data, including reported-zero totals', () => {
@@ -371,11 +366,15 @@ describe('user profile empty state', () => {
         token_usage: { output_tokens_sum: 0, prompt_tokens_sum: 0, avg_tokens_per_request: 0 },
       },
     });
-    expect(render({ days: [cliDay] })).not.toContain(EMPTY_STATE_TEST_ID);
-    expect(render({ featureAggregates: [{ feature: 'copilot_cli', ...metrics }] })).not.toContain(EMPTY_STATE_TEST_ID);
+    renderView({ days: [cliDay] });
+    expect(hasEmptyState()).toBe(false);
+    cleanup();
+    renderView({ featureAggregates: [{ feature: 'copilot_cli', ...metrics }] });
+    expect(hasEmptyState()).toBe(false);
   });
 
   it('still shows when only Cloud Agents usage is present', () => {
-    expect(render({}, { used_copilot_coding_agent: true })).toContain(EMPTY_STATE_TEST_ID);
+    renderView({}, { used_copilot_coding_agent: true });
+    expect(hasEmptyState()).toBe(true);
   });
 });

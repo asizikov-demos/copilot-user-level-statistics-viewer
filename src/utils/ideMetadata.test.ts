@@ -1,45 +1,63 @@
-import { describe, expect, it } from 'vitest';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from 'vitest';
+import { createElement, type ComponentType } from 'react';
+import { cleanup, render } from '@testing-library/react';
 import { getIDEMetadata, IDE_METADATA_BY_KEY } from './ideMetadata';
 import { formatIDEName } from './ideNames';
 import { getIDEIcon } from '../components/icons/IDEIcons';
 import { getIdeColor, hasIdeColor } from '../components/charts/utils/chartColors';
 import { MarkGithubIcon, CopilotIcon, WorkflowIcon, CodeReviewIcon, DeviceDesktopIcon, DeviceMobileIcon } from '@primer/octicons-react';
 
+// Client icons are decorative (aria-hidden SVGs or alt="" images); their graphics are the behaviour under test.
+const renderMark = <P extends object>(Icon: ComponentType<P>, props = {} as P) =>
+  render(createElement(Icon, props)).container.firstElementChild as Element;
+const fills = (mark: Element) =>
+  [mark, ...mark.querySelectorAll('*')].map(node => node.getAttribute('fill')).filter(Boolean);
+const iconSignature = (mark: Element) => ({
+  tag: mark.tagName.toLowerCase(),
+  viewBox: mark.getAttribute('viewBox'),
+  width: mark.getAttribute('width'),
+  height: mark.getAttribute('height'),
+  hidden: mark.getAttribute('aria-hidden'),
+  fills: fills(mark),
+  paths: Array.from(mark.querySelectorAll('path'), path => path.getAttribute('d')),
+});
+
 describe('shared IDE metadata registry', () => {
+  afterEach(cleanup);
+
   it('recognizes Azure DevOps with its vendor icon and separate chart color', () => {
     expect(formatIDEName(' AZURE_DEVOPS ')).toBe('Azure DevOps');
     expect(getIDEMetadata('azure_devops')?.canonicalKey).toBe('azure_devops');
     expect(getIDEIcon(' AZURE_DEVOPS ')).toBe(getIDEIcon('azure_devops'));
     expect(getIDEIcon('azure_devops')).not.toBe(getIDEIcon('unknown-client'));
     expect(getIdeColor('azure_devops')).toBe('#003B70');
-    const svg = renderToStaticMarkup(createElement(getIDEIcon('azure_devops')));
-    expect(svg).toContain('<path');
-    expect(svg).toContain('fill="#0078D7"');
-    expect(svg).not.toContain('<text');
+    const svg = renderMark(getIDEIcon('azure_devops'));
+    expect(svg.querySelector('path')).toBeTruthy();
+    expect(fills(svg)).toContain('#0078D7');
+    expect(svg.querySelector('text')).toBeNull();
   });
   it('recognizes Slack with a vendor SVG across shared client surfaces', () => {
     expect(formatIDEName(' SLACK ')).toBe('Slack');
     expect(getIDEMetadata('slack')?.canonicalKey).toBe('slack');
     expect(getIDEIcon(' SLACK ')).toBe(getIDEIcon('slack'));
     expect(getIDEIcon('slack')).not.toBe(getIDEIcon('unknown-client'));
-    const svg = renderToStaticMarkup(createElement(getIDEIcon('slack')));
-    expect(svg).toContain('viewBox="0 0 24 24"');
-    expect(svg).toContain('<path');
+    const svg = renderMark(getIDEIcon('slack'));
+    expect(svg.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg.querySelector('path')).toBeTruthy();
     for (const color of ['#E01E5A', '#36C5F0', '#2EB67D', '#ECB22E']) {
-      expect(svg).toContain(`fill="${color}"`);
+      expect(fills(svg)).toContain(color);
     }
-    expect(svg).not.toContain('fill="currentColor"');
-    expect(svg).not.toContain('<text');
+    expect(fills(svg)).not.toContain('currentColor');
+    expect(svg.querySelector('text')).toBeNull();
   });
   it.each([
     ['github_web', 'GitHub Web'],
   ])('uses Primer GitHub branding for %s without merging client identities', (key, label) => {
     expect(formatIDEName(key)).toBe(label);
     expect(getIDEMetadata(key)?.canonicalKey).toBe(key);
-    expect(renderToStaticMarkup(createElement(getIDEIcon(key))))
-      .toBe(renderToStaticMarkup(createElement(MarkGithubIcon, { size: 16 })));
+    expect(iconSignature(renderMark(getIDEIcon(key))))
+      .toEqual(iconSignature(renderMark(MarkGithubIcon, { size: 16 })));
   });
 
   it.each([
@@ -50,27 +68,27 @@ describe('shared IDE metadata registry', () => {
   ])('uses Primer Copilot branding for %s without merging client identities', (key, label) => {
     expect(formatIDEName(key)).toBe(label);
     expect(getIDEMetadata(key)?.canonicalKey).toBe(key);
-    expect(renderToStaticMarkup(createElement(getIDEIcon(key))))
-      .toBe(renderToStaticMarkup(createElement(CopilotIcon, { size: 16 })));
+    expect(iconSignature(renderMark(getIDEIcon(key))))
+      .toEqual(iconSignature(renderMark(CopilotIcon, { size: 16 })));
   });
 
   it.each(['opencode', 'claude_code', 'codex'])('renders vendor paths rather than a monogram for %s', key => {
-    const svg = renderToStaticMarkup(createElement(getIDEIcon(key)));
-    expect(svg).toContain('<path');
-    expect(svg).not.toContain('<text');
-    if (key === 'opencode') expect(svg).toContain('fill="currentColor"');
+    const svg = renderMark(getIDEIcon(key));
+    expect(svg.querySelector('path')).toBeTruthy();
+    expect(svg.querySelector('text')).toBeNull();
+    if (key === 'opencode') expect(fills(svg)).toContain('currentColor');
   });
   it('uses Primer workflow-16 for Agentic Workflows', () => {
     expect(formatIDEName('agentic_workflows')).toBe('Agentic Workflows');
     expect(getIDEMetadata('agentic_workflows')?.canonicalKey).toBe('agentic_workflows');
-    expect(renderToStaticMarkup(createElement(getIDEIcon('agentic_workflows'))))
-      .toBe(renderToStaticMarkup(createElement(WorkflowIcon, { size: 16 })));
+    expect(iconSignature(renderMark(getIDEIcon('agentic_workflows'))))
+      .toEqual(iconSignature(renderMark(WorkflowIcon, { size: 16 })));
   });
   it('uses Primer code-review-16 for Copilot Code Review', () => {
     expect(formatIDEName('code_review')).toBe('Copilot Code Review');
     expect(getIDEMetadata('code_review')?.canonicalKey).toBe('code_review');
-    expect(renderToStaticMarkup(createElement(getIDEIcon(' CODE_REVIEW '))))
-      .toBe(renderToStaticMarkup(createElement(CodeReviewIcon, { size: 16 })));
+    expect(iconSignature(renderMark(getIDEIcon(' CODE_REVIEW '))))
+      .toEqual(iconSignature(renderMark(CodeReviewIcon, { size: 16 })));
   });
   it.each([
     ['github_desktop', 'GitHub Desktop', DeviceDesktopIcon],
@@ -78,19 +96,21 @@ describe('shared IDE metadata registry', () => {
   ] as const)('uses the Primer device icon for %s', (key, label, Icon) => {
     expect(formatIDEName(key)).toBe(label);
     expect(getIDEMetadata(key)?.canonicalKey).toBe(key);
-    expect(renderToStaticMarkup(createElement(getIDEIcon(` ${key.toUpperCase()} `))))
-      .toBe(renderToStaticMarkup(createElement(Icon, { size: 16 })));
+    expect(iconSignature(renderMark(getIDEIcon(` ${key.toUpperCase()} `))))
+      .toEqual(iconSignature(renderMark(Icon, { size: 16 })));
   });
 
   it('uses Claude Code terracotta and the Codex brand gradient with unique SVG IDs', () => {
-    expect(renderToStaticMarkup(createElement(getIDEIcon('claude_code')))).toContain('fill="#D97757"');
+    expect(fills(renderMark(getIDEIcon('claude_code')))).toContain('#D97757');
     const Icon = getIDEIcon('codex');
-    const svg = renderToStaticMarkup(createElement('div', null, createElement(Icon), createElement(Icon)));
-    for (const color of ['#B1A7FF', '#7A9DFF', '#3941FF']) expect(svg).toContain(color);
-    const ids = Array.from(svg.matchAll(/<linearGradient id="([^"]+)"/g), match => match[1]);
+    const { container } = render(createElement('div', null, createElement(Icon), createElement(Icon)));
+    const stopColors = Array.from(container.querySelectorAll('stop'), stop => stop.getAttribute('stop-color'));
+    for (const color of ['#B1A7FF', '#7A9DFF', '#3941FF']) expect(stopColors).toContain(color);
+    const ids = Array.from(container.querySelectorAll('linearGradient'), gradient => gradient.id);
     expect(ids).toHaveLength(2);
     expect(new Set(ids).size).toBe(2);
-    for (const id of ids) expect(svg).toContain(`fill="url(#${id})"`);
+    const svgFills = Array.from(container.querySelectorAll('svg'), svg => svg.getAttribute('fill'));
+    for (const id of ids) expect(svgFills).toContain(`url(#${id})`);
   });
   it.each([
     ['opencode', 'OpenCode'],
@@ -172,12 +192,12 @@ describe('shared IDE metadata registry', () => {
     expect(getIDEIcon(' POSITRON ')).toBe(getIDEIcon('positron'));
     expect(getIDEIcon('positron')).not.toBe(getIDEIcon('unknown-client'));
     expect(getIdeColor('positron')).toBe('#3A78B1');
-    const markup = renderToStaticMarkup(createElement(getIDEIcon('positron')));
-    expect(markup).toContain('<img');
-    expect(markup).toContain('data:image/svg+xml');
-    expect(markup).toContain('width="16"');
-    expect(markup).toContain('height="16"');
-    expect(markup).toContain('alt=""');
+    const image = renderMark(getIDEIcon('positron'));
+    expect(image.tagName.toLowerCase()).toBe('img');
+    expect(image.getAttribute('src')).toContain('data:image/svg+xml');
+    expect(image.getAttribute('width')).toBe('16');
+    expect(image.getAttribute('height')).toBe('16');
+    expect(image.getAttribute('alt')).toBe('');
   });
 
   it('maps TablePro telemetry and normalized aliases to the official display name and icon', () => {
@@ -191,12 +211,12 @@ describe('shared IDE metadata registry', () => {
   });
 
   it('renders the bundled TablePro icon at the standard IDE icon size', () => {
-    const markup = renderToStaticMarkup(createElement(getIDEIcon('tablepro:tablepro-copilot')));
-    expect(markup).toContain('<img');
-    expect(markup).toContain('tablepro.png');
-    expect(markup).toContain('width="16"');
-    expect(markup).toContain('height="16"');
-    expect(markup).toContain('alt=""');
+    const image = renderMark(getIDEIcon('tablepro:tablepro-copilot'));
+    expect(image.tagName.toLowerCase()).toBe('img');
+    expect(image.getAttribute('src')).toContain('tablepro.png');
+    expect(image.getAttribute('width')).toBe('16');
+    expect(image.getAttribute('height')).toBe('16');
+    expect(image.getAttribute('alt')).toBe('');
   });
 
   it('assigns every known key a color, with only Copilot App sharing a visual identity', () => {

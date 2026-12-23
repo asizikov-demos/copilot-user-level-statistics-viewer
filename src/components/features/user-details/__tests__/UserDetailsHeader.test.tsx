@@ -1,5 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import UserDetailsHeader from '../sections/UserDetailsHeader';
 import type { UserDetailsHeaderReadModel } from '../../../../read-models/userDetails';
 
@@ -19,9 +20,11 @@ const summary: UserDetailsHeaderReadModel = {
   daysSinceLastActive: 0,
 };
 
+afterEach(cleanup);
+
 describe('UserDetailsHeader adoption phase', () => {
   it('explains the phase-zero display label without implying chat-only use', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <UserDetailsHeader
         userLogin="octocat"
         userId={1}
@@ -32,8 +35,8 @@ describe('UserDetailsHeader adoption phase', () => {
       />
     );
 
-    expect(markup).toContain('P0 · Chat-first users');
-    expect(markup).toContain('qualifying feature usage on at least two days in the 28-day period');
-    expect(markup).toContain('This does not mean they used only chat.');
+    expect(screen.getByTitle('AI adoption phase 0').textContent).toBe('P0 · Chat-first users');
+    const note = screen.getByText(/qualifying feature usage on at least two days in the 28-day period/);
+    expect(note.textContent).toContain('This does not mean they used only chat.');
   });
 });

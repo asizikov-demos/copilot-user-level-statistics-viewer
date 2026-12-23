@@ -1,5 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChartData } from 'chart.js';
 import { makeAggregatedMetrics } from '../../../__tests__/factories/aggregatedMetrics';
 import FusionModelSelectionCharts from '../FusionModelSelectionCharts';
@@ -15,7 +16,10 @@ vi.mock('react-chartjs-2', () => ({
 }));
 
 describe('FusionModelSelectionCharts', () => {
-  beforeEach(() => doughnut.mockClear());
+  afterEach(() => {
+    cleanup();
+    doughnut.mockClear();
+  });
 
   it('renders a model breakdown per tier with one color per model across tiers', () => {
     const data = makeAggregatedMetrics().models.selectionModeRequests;
@@ -26,7 +30,7 @@ describe('FusionModelSelectionCharts', () => {
       { tier: 'fusion_max', models: [] },
     ];
 
-    const markup = renderToStaticMarkup(<FusionModelSelectionCharts data={data} />);
+    render(<FusionModelSelectionCharts data={data} />);
 
     expect(doughnut).toHaveBeenCalledTimes(2);
     const [standard, high] = doughnut.mock.calls.map(([{ data }]) => data);
@@ -36,15 +40,15 @@ describe('FusionModelSelectionCharts', () => {
     const highColors = high.datasets[0].backgroundColor as string[];
     expect(highColors[0]).toBe(standardColors[1]);
     expect(new Set([standardColors[0], standardColors[1], highColors[1]]).size).toBe(3);
-    expect(markup).toContain('aria-label="Fusion Standard model selection"');
-    expect(markup).toContain('No Fusion Max requests reported');
-    expect(markup).toContain('12 requests were routed by Fusion');
+    expect(screen.getByRole('list', { name: 'Fusion Standard model selection' })).toBeTruthy();
+    expect(screen.getByText(/No Fusion Max requests reported/)).toBeTruthy();
+    expect(screen.getByText(/12 requests were routed by Fusion/)).toBeTruthy();
   });
 
   it('shows unreported traffic separately from tiers without requests', () => {
     const data = makeAggregatedMetrics().models.selectionModeRequests;
-    const markup = renderToStaticMarkup(<FusionModelSelectionCharts data={data} />);
-    expect(markup).toContain('Client model traffic not reported');
+    render(<FusionModelSelectionCharts data={data} />);
+    expect(screen.getAllByRole('heading', { name: 'Client model traffic not reported' })).not.toHaveLength(0);
     expect(doughnut).not.toHaveBeenCalled();
   });
 });

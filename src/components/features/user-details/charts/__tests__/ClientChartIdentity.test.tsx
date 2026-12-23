@@ -55,6 +55,7 @@ describe('client chart visual identity', () => {
         <ClientActivityChart ideAggregates={[app]} days={days} reportStartDay={day.day} reportEndDay={day.day} />
       </AppThemeProvider>,
     );
+    // The swatch fill is the themed client color under test; the button exposes only the client name.
     const legend = () => screen.getByRole('button', { name: 'Copilot App' }).querySelector('pattern > rect')!;
     expect(props().data.datasets[0].backgroundColor).toBe('rgb(31, 35, 40)');
     expect(legend().getAttribute('fill')).toBe('rgb(31, 35, 40)');

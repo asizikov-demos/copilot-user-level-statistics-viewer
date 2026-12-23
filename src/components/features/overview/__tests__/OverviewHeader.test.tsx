@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { render, screen, within } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import type {
   OverviewBillingMonth,
   OverviewHeaderModel,
@@ -50,6 +49,21 @@ const model = makeModel({
   typicalWeekdayActiveUsers: 650,
 });
 
+afterEach(cleanup);
+
+function billingMonth(label: string) {
+  return screen.getByRole('region', { name: `${label} billing month` });
+}
+
+function definitionIn(region: HTMLElement, term: string) {
+  return within(region).getByText(term, { selector: 'dt' }).nextElementSibling as HTMLElement;
+}
+
+// Equal-width tiles are a responsive layout decision; the grid class is the only signal for it.
+function monthGridClass(label: string): string {
+  return billingMonth(label).parentElement?.className ?? '';
+}
+
 describe('OverviewHeader', () => {
   it('keeps the accessible daily activity list outside the atomic image role', () => {
     render(<OverviewHeader model={model} enterpriseName="acme" />);
@@ -57,41 +71,48 @@ describe('OverviewHeader', () => {
     expect(screen.getByRole('img', { name: /Peak of 700/ })).toBeDefined();
     const list = screen.getByRole('list', { name: 'Daily activity' });
     expect(list.tagName).toBe('UL');
+    // Visually hidden but exposed to assistive tech; sr-only is the behaviour under test.
     expect(list.classList.contains('sr-only')).toBe(true);
     expect(within(list).getAllByRole('listitem')).toHaveLength(model.days.length);
     expect(list.closest('[role="img"]')).toBeNull();
   });
 
   it('shows the enterprise identity, window, users, and billing months', () => {
-    const html = renderToStaticMarkup(<OverviewHeader model={model} enterpriseName="acme" />);
+    const { container } = render(<OverviewHeader model={model} enterpriseName="acme" />);
 
-    expect(html).toContain('>acme</h2>');
-    expect(html).toContain('Enterprise ID <span class="tabular-nums">48213</span>');
-    expect(html).toContain('Aug 31 – Sep 1, 2026 (2 days)');
-    expect(html).toContain('1,248');
-    expect(html).toContain('650</span> on a typical weekday');
-    expect(html).toContain('Peak · 700 on Sep 1');
-    expect(html).toContain('Sep billing starts');
-    expect(html).toContain('August 2026');
-    expect(html).toContain('September 2026');
-    expect(html).toContain('$25.00');
-    expect(html).toContain('Lines changed');
-    expect(html).not.toContain('md:grid-cols-3');
-    expect(html).toContain('1.5K');
-    expect(html).toContain('+1.2K');
-    expect(html).toContain('−300');
+    expect(screen.getByRole('heading', { level: 2, name: 'acme' })).toBeTruthy();
+    expect(screen.getByText('Enterprise ID', { exact: false }).textContent).toBe('Enterprise ID 48213');
+    expect(screen.getByText('Aug 31 – Sep 1, 2026 (2 days)')).toBeTruthy();
+    expect(screen.getByText('1,248')).toBeTruthy();
+    expect(screen.getByText('650')).toBeTruthy();
+    expect(container.textContent).toContain('650 on a typical weekday');
+    expect(screen.getByText('Peak · 700 on Sep 1')).toBeTruthy();
+    expect(screen.getByText('Sep billing starts')).toBeTruthy();
+    const august = billingMonth('August 2026');
+    const september = billingMonth('September 2026');
+    expect(within(august).getByRole('heading', { name: /^August 2026/ })).toBeTruthy();
+    expect(within(september).getByRole('heading', { name: /^September 2026/ })).toBeTruthy();
+    expect(definitionIn(september, 'Est. cost').textContent).toBe('$25.00');
+    const augustLines = definitionIn(august, 'Lines changed');
+    expect(monthGridClass('August 2026')).not.toContain('md:grid-cols-3');
+    expect(augustLines.textContent).toContain('1.5K');
+    expect(augustLines.textContent).toContain('+1.2K');
+    expect(augustLines.textContent).toContain('−300');
   });
 
   it('falls back to the enterprise ID when no name is derived', () => {
-    const html = renderToStaticMarkup(<OverviewHeader model={model} enterpriseName={null} />);
+    const { container } = render(<OverviewHeader model={model} enterpriseName={null} />);
 
-    expect(html).toContain('>Enterprise 48213</h2>');
-    expect(html).not.toContain('Enterprise ID');
+    expect(screen.getByRole('heading', { level: 2, name: 'Enterprise 48213' })).toBeTruthy();
+    expect(container.textContent).not.toContain('Enterprise ID');
   });
 
   it('uses equal-width tiles for two billing months and a full-width tile for one', () => {
-    const twoMonths = renderToStaticMarkup(<OverviewHeader model={model} enterpriseName="acme" />);
-    const oneMonth = renderToStaticMarkup(
+    const { unmount } = render(<OverviewHeader model={model} enterpriseName="acme" />);
+    expect(monthGridClass('August 2026')).toContain('md:grid-cols-2');
+    unmount();
+
+    const { container } = render(
       <OverviewHeader
         model={makeModel({
           reportStartDay: '2026-09-01',
@@ -103,9 +124,8 @@ describe('OverviewHeader', () => {
       />
     );
 
-    expect(twoMonths).toContain('md:grid-cols-2');
-    expect(oneMonth).not.toContain('md:grid-cols-2');
-    expect(oneMonth).not.toContain('billing starts');
+    expect(monthGridClass('September 2026')).not.toContain('md:grid-cols-2');
+    expect(container.textContent).not.toContain('billing starts');
   });
 
   it('includes both years when the window crosses a year boundary', () => {
@@ -114,17 +134,17 @@ describe('OverviewHeader', () => {
       reportEndDay: '2026-01-01',
       days: [makeDay({ date: '2025-12-31' }), makeDay({ date: '2026-01-01' })],
     });
-    const html = renderToStaticMarkup(<OverviewHeader model={crossYear} enterpriseName={null} />);
+    render(<OverviewHeader model={crossYear} enterpriseName={null} />);
 
-    expect(html).toContain('Dec 31, 2025 – Jan 1, 2026 (2 days)');
+    expect(screen.getByText('Dec 31, 2025 – Jan 1, 2026 (2 days)')).toBeTruthy();
   });
 
   it('omits the window strip when the report has no days', () => {
     const empty = makeModel({ uniqueUsers: 0 });
-    const html = renderToStaticMarkup(<OverviewHeader model={empty} enterpriseName={null} />);
+    render(<OverviewHeader model={empty} enterpriseName={null} />);
 
-    expect(html).toContain('>Metrics Overview</h2>');
-    expect(html).toContain('No report window');
-    expect(html).not.toContain('role="img"');
+    expect(screen.getByRole('heading', { level: 2, name: 'Metrics Overview' })).toBeTruthy();
+    expect(screen.getByText('No report window')).toBeTruthy();
+    expect(screen.queryByRole('img')).toBeNull();
   });
 });

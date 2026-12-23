@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeAggregatedMetrics, makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
 import { selectAiCreditsReadModel } from '../../../../read-models/aiCredits';
 import AiCreditsView from '../AiCreditsView';
 import { computeAiCreditsSummary } from '../../../../domain/calculators/aiCreditsCalculator';
 
 vi.mock('../../../charts/AiCreditsChart', () => ({
-  default: () => <div data-testid="ai-credits-chart" />,
+  default: () => <div role="img" aria-label="AI credits chart" />,
 }));
+
+afterEach(cleanup);
 
 const emptyMessage = 'No AI credit consumption was recorded during the reporting period.';
 const sectionIds = [
@@ -19,11 +21,12 @@ const sectionIds = [
 ];
 
 function renderView(model = selectAiCreditsReadModel(makeAggregatedMetrics(), vi.fn())) {
-  const container = document.createElement('div');
-  container.innerHTML = renderToStaticMarkup(<AiCreditsView model={model} />);
+  const { container } = render(<AiCreditsView model={model} />);
   return sectionIds.map(id => {
-    const section = container.querySelector(`#${id}`);
+    // Section ids are in-page navigation targets; no role exposes them.
+    const section = container.querySelector<HTMLElement>(`[id="${id}"]`);
     expect(section).not.toBeNull();
+    // The scroll margin keeps anchored sections clear of the sticky header; only the class expresses it.
     expect(section?.classList.contains('scroll-mt-28')).toBe(true);
     return section!;
   });
@@ -34,14 +37,17 @@ describe('AiCreditsView empty states', () => {
     const sections = renderView();
 
     sections.forEach((section, index) => {
-      expect(section.querySelector(index === 0 ? 'h3' : 'h4')?.textContent).toBe(emptyMessage);
-      expect(section.querySelector('table')).toBeNull();
-      expect(section.querySelector('[data-testid="ai-credits-chart"]')).toBeNull();
+      expect(within(section).getByRole('heading', { level: index === 0 ? 3 : 4, name: emptyMessage })).toBeTruthy();
+      expect(within(section).queryByRole('table')).toBeNull();
+      expect(within(section).queryByRole('img', { name: 'AI credits chart' })).toBeNull();
     });
-    expect(sections[1].querySelector('header')?.textContent).toContain('Top 5 Users by AI Credits Consumption');
-    expect(sections[1].querySelector('header')?.textContent).toContain('share of total credits consumed.');
-    expect(sections[2].querySelector('header')?.textContent).toContain('Usage Distribution');
-    expect(sections[2].querySelector('header')?.textContent).toContain('Averages are calculated per user');
+    const topUsers = screen.getByRole('region', { name: 'Top 5 Users by AI Credits Consumption' });
+    expect(topUsers).toBe(sections[1]);
+    expect(within(topUsers).getByText(/share of total credits consumed\./)).toBeTruthy();
+    const distribution = screen.getByRole('region', { name: 'Usage Distribution' });
+    expect(distribution).toBe(sections[2]);
+    expect(within(distribution).getByText(/Averages are calculated per user/)).toBeTruthy();
+    // TableCard footers have no landmark role inside a section, so query the semantic element.
     expect(sections[1].querySelector('footer')).toBeNull();
     expect(sections[2].querySelector('footer')).toBeNull();
   });
@@ -52,7 +58,7 @@ describe('AiCreditsView empty states', () => {
     model.creditsSummary = computeAiCreditsSummary([makeUserSummary({ total_ai_credits_used: 0 })], model.dailyAiCreditsData);
 
     renderView(model).forEach(section => {
-      expect(section.textContent).toContain(emptyMessage);
+      expect(within(section).getByRole('heading', { name: emptyMessage })).toBeTruthy();
     });
   });
 
@@ -69,8 +75,8 @@ describe('AiCreditsView empty states', () => {
     const sections = renderView(model);
 
     sections.forEach(section => expect(section.textContent).not.toContain(emptyMessage));
-    expect(sections[0].querySelector('[data-testid="ai-credits-chart"]')).not.toBeNull();
-    expect(sections[1].querySelector('table')).not.toBeNull();
-    expect(sections[2].querySelector('table')).not.toBeNull();
+    expect(within(sections[0]).getByRole('img', { name: 'AI credits chart' })).toBeTruthy();
+    expect(within(sections[1]).getByRole('table')).toBeTruthy();
+    expect(within(sections[2]).getByRole('table')).toBeTruthy();
   });
 });

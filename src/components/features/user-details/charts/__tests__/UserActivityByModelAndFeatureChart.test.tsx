@@ -96,7 +96,10 @@ describe('model activity sources', () => {
     expect(tables).toHaveLength(1);
     expect(within(tables[0]).getByRole('columnheader', { name: 'Model' })).toBeTruthy();
     expect(within(tables[0]).getByRole('columnheader', { name: 'Client' })).toBeTruthy();
-    expect(tables[0].querySelectorAll('tbody svg')).toHaveLength(12);
+    // Model and client icons are decorative: one hidden icon per name cell (6 rows x 2 columns).
+    const bodyRows = within(tables[0]).getAllByRole('row').slice(1);
+    expect(bodyRows.flatMap(row => [...row.querySelectorAll('[aria-hidden="true"] > svg')])).toHaveLength(12);
+    // Horizontal scrolling of the wide table is the behaviour; no accessible attribute expresses it.
     expect(tables[0].parentElement?.classList.contains('overflow-x-auto')).toBe(true);
     view.rerender(preparedChart(6));
     expectSelected(label, 'Server-side model requests');

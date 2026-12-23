@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { BaseStyles, Dialog, ThemeProvider } from '@primer/react';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AboutView } from '../features/about';
 
 function renderWithPrimer(ui: React.ReactNode) {
@@ -13,6 +13,8 @@ function renderWithPrimer(ui: React.ReactNode) {
 }
 
 describe('Primer in jsdom', () => {
+  afterEach(cleanup);
+
   it('renders the About page Primer button inside the Primer providers', () => {
     renderWithPrimer(<AboutView />);
 
@@ -20,6 +22,7 @@ describe('Primer in jsdom', () => {
     expect(link.getAttribute('href')).toBe(
       'https://github.com/asizikov-demos/copilot-user-level-statistics-viewer',
     );
+    // Smoke check that Primer's Button (not a plain anchor) rendered; its CSS-module class is the only signal.
     expect(link.className).toMatch(/prc-Button-ButtonBase-/);
   });
 

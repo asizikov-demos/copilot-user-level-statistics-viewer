@@ -1,5 +1,7 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AggregatedMetrics } from '../../../../types/aggregatedMetrics';
 import { VIEW_MODES } from '../../../../types/navigation';
 import {
@@ -202,6 +204,10 @@ describe('standard route registry', () => {
     vi.clearAllMocks();
   });
 
+  afterEach(() => {
+    cleanup();
+  });
+
   it('registers every view mode except specialized user details', () => {
     const expectedModes = Object.values(VIEW_MODES)
       .filter((view) => view !== VIEW_MODES.USER_DETAILS)
@@ -230,7 +236,7 @@ describe('standard route registry', () => {
       const context = makeStandardRouteContext();
       const RouteAdapter = resolveStandardRouteAdapter(mode);
 
-      renderToStaticMarkup(<RouteAdapter {...context} />);
+      render(<RouteAdapter {...context} />);
 
       const selectorCalls = Object.values(mocks.selectors).reduce(
         (total, fn) => total + fn.mock.calls.length,

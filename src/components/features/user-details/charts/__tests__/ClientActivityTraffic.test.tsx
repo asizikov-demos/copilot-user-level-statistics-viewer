@@ -244,6 +244,7 @@ describe('ClientActivityChart traffic', () => {
     expect(rows).toHaveLength(5);
     const cli = rows.find(row => row.textContent?.includes('Copilot CLI'))!;
     expect(within(cli).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['Copilot CLI', '7', '4', '2', '5', '+9 / -1', '10', '20', '10']);
+    // The success/danger color tokens are the behaviour; the +/- text already conveys direction to assistive tech.
     expect(within(cli).getByText('+9').className).toContain('text-success');
     expect(within(cli).getByText('-1').className).toContain('text-danger');
     const openCode = rows.find(row => row.textContent?.includes('OpenCode'))!;

@@ -1,10 +1,15 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import TableCard from '../TableCard';
+
+afterEach(cleanup);
+
+const precedes = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 describe('TableCard', () => {
   it('associates the section with its heading and renders the supplied slots', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <TableCard
         id="client-traffic"
         title="Model traffic by client"
@@ -17,31 +22,33 @@ describe('TableCard', () => {
         <table><tbody><tr><td>Editor</td></tr></tbody></table>
       </TableCard>
     );
-    const headingId = markup.match(/aria-labelledby="([^"]+)"/)?.[1];
+    const region = screen.getByRole('region', { name: 'Model traffic by client' });
+    const heading = screen.getByRole('heading', { level: 3, name: 'Model traffic by client' });
 
-    expect(headingId).toBeTruthy();
-    expect(markup).toContain(`<section id="client-traffic" aria-labelledby="${headingId}"`);
-    expect(markup).toContain(`<h3 id="${headingId}"`);
-    expect(markup).toContain('Model traffic by client');
-    expect(markup).toContain('Successful model calls by client.');
-    expect(markup).toContain('<button type="button">Filter</button>');
-    expect(markup).toContain('<td>Editor</td>');
-    const toolbarIndex = markup.indexOf('<label>Search');
-    expect(toolbarIndex).toBeGreaterThan(markup.indexOf('</header>'));
-    expect(toolbarIndex).toBeLessThan(markup.indexOf('<table>'));
-    expect(markup.indexOf('<footer')).toBeGreaterThan(markup.indexOf('</table>'));
-    expect(markup).toContain('<footer');
-    expect(markup).toContain('Showing 1-3 of 3 clients');
+    expect(region.id).toBe('client-traffic');
+    expect(region.getAttribute('aria-labelledby')).toBe(heading.id);
+    const description = screen.getByText('Successful model calls by client.');
+    expect(screen.getByRole('button', { name: 'Filter' })).toBeTruthy();
+    expect(screen.getByRole('cell', { name: 'Editor' })).toBeTruthy();
+    const toolbar = screen.getByRole('searchbox', { name: 'Search' });
+    const table = screen.getByRole('table');
+    expect(precedes(description, toolbar)).toBe(true);
+    expect(description.closest('header')?.contains(toolbar)).toBe(false);
+    expect(precedes(toolbar, table)).toBe(true);
+    // <footer> inside a <section> has no contentinfo role, so locate it from its text.
+    const footer = screen.getByText('Showing 1-3 of 3 clients').closest('footer');
+    expect(footer).not.toBeNull();
+    expect(precedes(table, footer!)).toBe(true);
   });
 
   it('omits the footer when none is provided', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <TableCard title="Version drift">
         <p>No outdated versions.</p>
       </TableCard>
     );
 
-    expect(markup).toContain('<h3');
-    expect(markup).not.toContain('<footer');
+    expect(screen.getByRole('heading', { level: 3, name: 'Version drift' })).toBeTruthy();
+    expect(container.querySelector('footer')).toBeNull();
   });
 });

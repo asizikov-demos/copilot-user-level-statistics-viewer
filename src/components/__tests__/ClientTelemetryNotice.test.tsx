@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeAggregatedMetrics } from '../../__tests__/factories/aggregatedMetrics';
 import {
   CLIENT_TELEMETRY_ANNOUNCEMENT_URL,
@@ -23,25 +22,31 @@ function makeWarning(overrides: Partial<ClientTelemetryWarning> = {}): ClientTel
   };
 }
 
-const noticeLabel = 'aria-label="Historical client version guidance"';
+const noticeName = 'Historical client version guidance';
+const queryNotice = () => screen.queryByRole('region', { name: noticeName });
 
 describe('client telemetry notice', () => {
-  it('shows historical versions, upgrade guidance, uncertainty, and the announcement', () => {
-    const markup = renderToStaticMarkup(<ClientTelemetryNotice warnings={[makeWarning()]} />);
+  afterEach(cleanup);
 
-    expect(markup).toContain(noticeLabel);
-    expect(markup).toContain('VS Code IDE 1.138.0');
-    expect(markup).toMatch(/<p [^>]*>October version inference, not API-confirmed reporting issues<\/p>/);
-    expect(markup).not.toMatch(/<h[1-6]/);
-    expect(markup).toContain('(1 user)');
-    expect(markup).toContain('Update VS Code to 1.139.0 or later.');
-    expect(markup).toContain('not proof of a current installation or telemetry loss');
-    expect(markup).toContain(`href="${CLIENT_TELEMETRY_ANNOUNCEMENT_URL}"`);
-    expect(markup).toContain('rel="noopener noreferrer"');
+  it('shows historical versions, upgrade guidance, uncertainty, and the announcement', () => {
+    render(<ClientTelemetryNotice warnings={[makeWarning()]} />);
+
+    const notice = within(screen.getByRole('region', { name: noticeName }));
+    const warning = notice.getByRole('listitem');
+    expect(within(warning).getByText('VS Code IDE 1.138.0')).toBeTruthy();
+    expect(notice.getByText('October version inference, not API-confirmed reporting issues').tagName).toBe('P');
+    expect(notice.queryAllByRole('heading')).toHaveLength(0);
+    expect(warning.textContent).toContain('(1 user)');
+    expect(warning.textContent).toContain('Update VS Code to 1.139.0 or later.');
+    expect(notice.getByText(/not proof of a current installation or telemetry loss/)).toBeTruthy();
+    const link = notice.getByRole('link', { name: /Read the GitHub announcement/ });
+    expect(link.getAttribute('href')).toBe(CLIENT_TELEMETRY_ANNOUNCEMENT_URL);
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer');
   });
 
   it('renders nothing when there are no detected risks', () => {
-    expect(renderToStaticMarkup(<ClientTelemetryNotice warnings={[]} />)).toBe('');
+    const { container } = render(<ClientTelemetryNotice warnings={[]} />);
+    expect(container.firstChild).toBeNull();
   });
 
   it('discloses three observed versions initially and expands to show all', () => {
@@ -56,13 +61,14 @@ describe('client telemetry notice', () => {
 
   it('keeps October inference separate as disclosed historical guidance for older exports', () => {
     const metrics = makeAggregatedMetrics({ clients: { telemetryWarnings: [makeWarning()] } });
-    const markup = renderToStaticMarkup(
-      <FleetHealthView model={selectClientVersionsReadModel(metrics)} onUserClick={vi.fn()} />,
-    );
+    render(<FleetHealthView model={selectClientVersionsReadModel(metrics)} onUserClick={vi.fn()} />);
 
-    expect(markup).toContain('Historical October guidance for older exports');
-    expect(markup).toContain('October version inference, not API-confirmed reporting issues');
-    expect(markup.indexOf(noticeLabel)).toBeGreaterThan(markup.indexOf('id="client-version-health"'));
+    const disclosure = screen.getByText('Historical October guidance for older exports');
+    expect(disclosure.closest('details')?.open).toBe(false);
+    const notice = screen.getByRole('region', { name: noticeName });
+    expect(within(notice).getByText('October version inference, not API-confirmed reporting issues')).toBeTruthy();
+    const healthSection = document.getElementById('client-version-health')!;
+    expect(healthSection.compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('does not show October upgrade inference when API signals are reported', () => {
@@ -79,13 +85,11 @@ describe('client telemetry notice', () => {
         },
       },
     });
-    const markup = renderToStaticMarkup(
-      <FleetHealthView model={selectClientVersionsReadModel(metrics)} onUserClick={vi.fn()} />,
-    );
-    expect(markup).toContain('Users missing client telemetry');
-    expect(markup).not.toContain('Historical October guidance');
-    expect(markup).not.toContain('Update VS Code to');
-    expect(markup).not.toContain(noticeLabel);
-    expect(markup).toContain('An outdated version is not proof');
+    render(<FleetHealthView model={selectClientVersionsReadModel(metrics)} onUserClick={vi.fn()} />);
+    expect(screen.getAllByText(/Users missing client telemetry/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Historical October guidance/)).toBeNull();
+    expect(screen.queryByText(/Update VS Code to/)).toBeNull();
+    expect(queryNotice()).toBeNull();
+    expect(screen.getByText(/An outdated version is not proof/)).toBeTruthy();
   });
 });

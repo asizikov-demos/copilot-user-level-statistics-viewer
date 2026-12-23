@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import ClientVersionsDashboard from '../ClientVersionsDashboard';
@@ -56,6 +55,13 @@ const platforms: ClientPlatformHealth[] = [
 
 afterEach(cleanup);
 
+// Section ids are in-page navigation targets; no role exposes them.
+function anchor(container: HTMLElement, id: string): HTMLElement {
+  const element = container.querySelector<HTMLElement>(`[id="${id}"]`);
+  expect(element).not.toBeNull();
+  return element!;
+}
+
 describe('ClientVersionsDashboard', () => {
   it('paginates version drift into ten-row pages and resets for changed cohorts', () => {
     const withCohorts = (count: number): ClientPlatformHealth[] => [{
@@ -97,7 +103,7 @@ describe('ClientVersionsDashboard', () => {
   });
 
   it.each(platforms)('shows the $platform icon beside its name in the version drift client column', (platform) => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <ClientVersionsDashboard
         platforms={[{
           ...platform,
@@ -112,16 +118,18 @@ describe('ClientVersionsDashboard', () => {
         sectionIds={{ health: 'health', drift: 'drift', methodology: 'methodology' }}
       />,
     );
-    const drift = markup.split('id="drift"')[1]?.split('</section>')[0] ?? '';
-    const clientCell = drift.match(/<td\b[^>]*>([\s\S]*?)<\/td>/)?.[1] ?? '';
-    expect(clientCell).toContain(platform.platform);
-    expect(clientCell).toContain('<svg');
-    expect(clientCell).toContain('aria-hidden="true"');
-    expect(clientCell).not.toMatch(/class="[^"]*\bborder\b/);
+    const drift = anchor(container, 'drift');
+    const clientCell = within(drift).getAllByRole('cell')[0];
+    expect(clientCell.textContent).toBe(platform.platform);
+    // The IDE icon is decorative and has no accessible name, so query the hidden svg directly.
+    const icon = clientCell.querySelector('[aria-hidden="true"] svg, svg[aria-hidden="true"]');
+    expect(icon).not.toBeNull();
+    // The compact inline mark (not the bordered 24px tile) is only distinguishable by the icon size.
+    expect(icon?.getAttribute('width')).toBe('16');
   });
 
   it('leads with fleet health and consolidates outdated cohorts into one table', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <ClientVersionsDashboard
         platforms={platforms}
         reportStartDay="2026-03-05"
@@ -134,16 +142,18 @@ describe('ClientVersionsDashboard', () => {
       />,
     );
 
-    expect(markup).toContain('3 users need attention');
-    expect(markup).toContain('72.7%');
-    expect(markup).toContain('Version drift');
-    expect(markup).toContain('0.37.0');
-    expect(markup).toContain('Earlier than stable 0.38');
-    expect(markup).toContain('How version status is evaluated');
-    expect(markup).toContain('No outdated users');
-    expect(markup).toContain('id="client-version-health"');
-    expect(markup).toContain('id="client-version-drift"');
-    expect(markup).toContain('id="client-version-methodology"');
+    expect(screen.getByRole('heading', { level: 2, name: '3 users need attention' })).toBeTruthy();
+    expect(within(anchor(container, 'client-version-health')).getByText('72.7%')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Version drift' })).toBeTruthy();
+    const driftRows = within(within(anchor(container, 'client-version-drift')).getByRole('table')).getAllByRole('row');
+    expect(driftRows).toHaveLength(2);
+    expect(within(driftRows[1]).getByRole('cell', { name: '0.37.0' })).toBeTruthy();
+    expect(within(driftRows[1]).getByText('Earlier than stable 0.38')).toBeTruthy();
+    expect(within(anchor(container, 'client-version-methodology')).getByText('How version status is evaluated')).toBeTruthy();
+    expect(screen.getByText('No outdated users')).toBeTruthy();
+    anchor(container, 'client-version-health');
+    anchor(container, 'client-version-drift');
+    anchor(container, 'client-version-methodology');
   });
 
   it('renders navigable empty states for every context section', () => {
@@ -159,7 +169,7 @@ describe('ClientVersionsDashboard', () => {
       outdatedVersions: [],
       referenceReleases: [],
     }));
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <ClientVersionsDashboard
         platforms={emptyPlatforms}
         reportStartDay="2026-03-05"
@@ -172,12 +182,12 @@ describe('ClientVersionsDashboard', () => {
       />,
     );
 
-    expect(markup).toContain('No client version data available');
-    expect(markup).toContain('No version cohorts available');
-    expect(markup).toContain('How version status is evaluated');
-    expect(markup).toContain('id="client-version-health"');
-    expect(markup).toContain('id="client-version-drift"');
-    expect(markup).toContain('id="client-version-methodology"');
+    expect(screen.getByRole('heading', { level: 2, name: 'No client version data available' })).toBeTruthy();
+    expect(within(anchor(container, 'client-version-drift')).getByRole('heading', { name: 'No version cohorts available' })).toBeTruthy();
+    expect(within(anchor(container, 'client-version-methodology')).getByText('How version status is evaluated')).toBeTruthy();
+    anchor(container, 'client-version-health');
+    anchor(container, 'client-version-drift');
+    anchor(container, 'client-version-methodology');
   });
 
   it('does not infer a healthy state when release metadata is unavailable', () => {
@@ -191,7 +201,7 @@ describe('ClientVersionsDashboard', () => {
       outdatedVersions: [],
       referenceReleases: [],
     }));
-    const markup = renderToStaticMarkup(
+    render(
       <ClientVersionsDashboard
         platforms={unclassifiedPlatforms}
         reportStartDay="2026-03-05"
@@ -204,10 +214,10 @@ describe('ClientVersionsDashboard', () => {
       />,
     );
 
-    expect(markup).toContain('Some client versions could not be evaluated');
-    expect(markup).toContain('Release metadata or version details are missing for 11 users');
-    expect(markup).toContain('No outdated versions identified');
-    expect(markup).toContain('no healthy status is inferred');
-    expect(markup).not.toContain('No outdated versions detected');
+    expect(screen.getByRole('heading', { level: 2, name: 'Some client versions could not be evaluated' })).toBeTruthy();
+    expect(screen.getByText(/Release metadata or version details are missing for 11 users/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'No outdated versions identified' })).toBeTruthy();
+    expect(screen.getByText(/no healthy status is inferred/)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'No outdated versions detected' })).toBeNull();
   });
 });

@@ -1,5 +1,6 @@
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it, vi } from 'vitest';
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NavigationProvider } from '../../../../state/NavigationContext';
 import UserDetailsView from '../UserDetailsView';
 import { makeAgentActivity, makeUserDetails, makeUserDetailsViewModel } from './helpers/userDetailsFixtures';
@@ -22,9 +23,18 @@ function profile(activity?: ThirdPartyAgentActivity, nativeActivity = true) {
         : makeAgentActivity(),
     }),
   });
-  return renderToStaticMarkup(
-    <NavigationProvider><UserDetailsView model={model} /></NavigationProvider>,
-  );
+  render(<NavigationProvider><UserDetailsView model={model} /></NavigationProvider>);
+}
+
+afterEach(cleanup);
+
+// Section ids are the in-page navigation targets (`#user-details-...` links), so they are user-observable anchors.
+function section(id: string) {
+  return document.getElementById(id);
+}
+
+function precedes(first: Element, second: Element) {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
 }
 
 const activity: ThirdPartyAgentActivity = {
@@ -34,28 +44,30 @@ const activity: ThirdPartyAgentActivity = {
 
 describe('user profile third-party agent activity', () => {
   it('places usage summary below the activity overview and before later activity sections', () => {
-    const markup = profile(activity);
-    const overview = markup.indexOf('id="user-details-overview"');
-    const summary = markup.indexOf('id="user-details-summary"');
-    const aiCredits = markup.indexOf('id="user-details-ai-credits"');
-    const native = markup.indexOf('id="user-details-agent-activity"');
-    const thirdParty = markup.indexOf('id="user-details-third-party-agent-activity"');
-    expect(overview).toBeGreaterThan(-1);
-    expect(summary).toBeGreaterThan(overview);
-    expect(aiCredits).toBeGreaterThan(summary);
-    expect(native).toBeGreaterThan(-1);
-    expect(native).toBeGreaterThan(summary);
-    expect(thirdParty).toBeGreaterThan(native);
-    expect(markup).toContain('Daily third-party agent activity');
+    profile(activity);
+    const overview = section('user-details-overview')!;
+    const summary = section('user-details-summary')!;
+    const aiCredits = section('user-details-ai-credits')!;
+    const native = section('user-details-agent-activity')!;
+    const thirdParty = section('user-details-third-party-agent-activity')!;
+    expect(overview).toBeTruthy();
+    expect(precedes(overview, summary)).toBe(true);
+    expect(precedes(summary, aiCredits)).toBe(true);
+    expect(native).toBeTruthy();
+    expect(precedes(summary, native)).toBe(true);
+    expect(precedes(native, thirdParty)).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Daily third-party agent activity' })).toBeTruthy();
   });
 
   it('hides the chart when the user has no third-party entries', () => {
-    expect(profile()).not.toContain('user-details-third-party-agent-activity');
+    profile();
+    expect(section('user-details-third-party-agent-activity')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Daily third-party agent activity' })).toBeNull();
   });
 
   it('shows third-party activity even without native agent activity', () => {
-    const markup = profile(activity, false);
-    expect(markup).toContain('Daily third-party agent activity');
-    expect(markup).not.toContain('id="user-details-agent-activity"');
+    profile(activity, false);
+    expect(screen.getByRole('heading', { name: 'Daily third-party agent activity' })).toBeTruthy();
+    expect(section('user-details-agent-activity')).toBeNull();
   });
 });

@@ -1,58 +1,60 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen } from '@testing-library/react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import DisclosureSection from '../DisclosureSection';
 import ExpandableInlineList from '../ExpandableInlineList';
 import InsightsCard from '../InsightsCard';
 import SectionHeader from '../SectionHeader';
 import StatsCardGroup from '../StatsCardGroup';
 
+afterEach(cleanup);
+
 describe('SectionHeader', () => {
   it('renders a level-two heading, description and back button', () => {
-    const markup = renderToStaticMarkup(
-      <SectionHeader title="Languages" description="Language usage" onBack={() => undefined} />
-    );
+    render(<SectionHeader title="Languages" description="Language usage" onBack={() => undefined} />);
 
-    expect(markup).toMatch(/<h2[^>]*>Languages<\/h2>/);
-    expect(markup).toContain('Language usage');
-    expect(markup).toContain('Back to Overview');
-    expect(markup).toContain('octicon-chevron-left');
+    expect(screen.getByRole('heading', { level: 2, name: 'Languages' })).toBeTruthy();
+    expect(screen.getByText('Language usage')).toBeTruthy();
+    const back = screen.getByRole('button', { name: 'Back to Overview' });
+    // The leading Octicon is aria-hidden; its class is the only signal of which glyph renders.
+    expect(back.querySelector('svg.octicon-chevron-left')).not.toBeNull();
   });
 
   it('omits the back button without a handler', () => {
-    const markup = renderToStaticMarkup(<SectionHeader title="Languages" />);
+    render(<SectionHeader title="Languages" />);
 
-    expect(markup).not.toContain('<button');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });
 
 describe('InsightsCard', () => {
   it('maps the legacy variant to a semantic role', () => {
-    const markup = renderToStaticMarkup(
-      <InsightsCard title="Insight" variant="green">Body copy</InsightsCard>
-    );
+    const { container } = render(<InsightsCard title="Insight" variant="green">Body copy</InsightsCard>);
+    const card = container.firstElementChild;
 
-    expect(markup).toContain('data-role="success"');
-    expect(markup).toMatch(/<h4[^>]*>Insight<\/h4>/);
-    expect(markup).toContain('octicon-light-bulb');
-    expect(markup).toContain('Body copy');
+    // data-role is the CSS hook that drives card color; nothing accessible exposes it.
+    expect(card?.getAttribute('data-role')).toBe('success');
+    expect(screen.getByRole('heading', { level: 4, name: 'Insight' })).toBeTruthy();
+    expect(card?.querySelector('[aria-hidden="true"] svg.octicon-light-bulb')).not.toBeNull();
+    expect(screen.getByText('Body copy')).toBeTruthy();
   });
 
   it('defaults to the accent role and accepts a custom icon', () => {
-    const markup = renderToStaticMarkup(
+    const { container } = render(
       <InsightsCard title="Insight" icon={<svg data-icon="custom" />}>Body</InsightsCard>
     );
+    const card = container.firstElementChild;
+    const icons = card?.querySelectorAll('svg');
 
-    expect(markup).toContain('data-role="accent"');
-    expect(markup).toContain('data-icon="custom"');
-    expect(markup).not.toContain('octicon-light-bulb');
+    expect(card?.getAttribute('data-role')).toBe('accent');
+    expect(icons).toHaveLength(1);
+    expect(icons?.[0].getAttribute('data-icon')).toBe('custom');
   });
 });
 
 describe('StatsCardGroup', () => {
   it('renders the configured heading level and string description', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <StatsCardGroup
         title="Summary"
         description="Totals"
@@ -62,13 +64,14 @@ describe('StatsCardGroup', () => {
       />
     );
 
-    expect(markup).toMatch(/<h4[^>]*>Summary<\/h4>/);
-    expect(markup).toContain('Totals');
-    expect(markup).toContain('<span>a</span><span>b</span>');
+    expect(screen.getByRole('heading', { level: 4, name: 'Summary' })).toBeTruthy();
+    expect(screen.getByText('Totals')).toBeTruthy();
+    expect(screen.getByText('a').nextElementSibling).toBe(screen.getByText('b'));
   });
 
   it('renders nothing without items', () => {
-    expect(renderToStaticMarkup(<StatsCardGroup items={[]} renderItem={() => null} />)).toBe('');
+    const { container } = render(<StatsCardGroup items={[]} renderItem={() => null} />);
+    expect(container.firstChild).toBeNull();
   });
 });
 
@@ -84,6 +87,7 @@ describe('DisclosureSection', () => {
     fireEvent.click(button);
 
     expect(button.getAttribute('aria-expanded')).toBe('true');
+    // data-expanded is the CSS hook that rotates the aria-hidden chevron.
     expect(button.querySelector('[data-expanded="true"]')).not.toBeNull();
     expect(screen.getByText('Hidden content').tagName).toBe('P');
   });
@@ -91,12 +95,13 @@ describe('DisclosureSection', () => {
 
 describe('ExpandableInlineList', () => {
   it('renders the toggle as a Primer link button wired to the list', () => {
-    const markup = renderToStaticMarkup(
-      <ExpandableInlineList items={['a', 'b', 'c', 'd']} initialCount={2} contentId="users" />
-    );
+    render(<ExpandableInlineList items={['a', 'b', 'c', 'd']} initialCount={2} contentId="users" />);
+    const content = screen.getByText('a, b...');
+    const toggle = screen.getByRole('button', { name: 'Show All 4' });
 
-    expect(markup).toContain('<span id="users"');
-    expect(markup).toContain('a, b...');
-    expect(markup).toMatch(/<button[^>]*type="button"[^>]*aria-expanded="false"[^>]*aria-controls="users"[^>]*>Show All 4<\/button>/);
+    expect(content.id).toBe('users');
+    expect(toggle.getAttribute('type')).toBe('button');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBe('users');
   });
 });
