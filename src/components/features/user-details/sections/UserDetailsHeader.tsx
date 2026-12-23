@@ -8,6 +8,7 @@ import {
   formatAiAdoptionPhaseName,
   formatAiCreditCost,
   formatCompactNumber,
+  formatDeletedLines,
   formatNumber,
 } from '../../../../utils/formatters';
 import { formatIDEName } from '../../../../utils/ideNames';
@@ -120,7 +121,7 @@ export default function UserDetailsHeader({
           value={(
             <>
               <span className="text-success">+{formatCompactNumber(summary.locAdded)}</span>{' '}
-              <span className="text-danger">−{formatCompactNumber(summary.locDeleted)}</span>
+              <span className="text-danger">{formatDeletedLines(summary.locDeleted, formatCompactNumber, '−')}</span>
             </>
           )}
           sub={`Net ${formatSignedCompact(summary.netLoc)}`}

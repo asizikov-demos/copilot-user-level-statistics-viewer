@@ -1,4 +1,5 @@
 import type { SurfaceProductivitySummary } from '../../../types/surfaceProductivity';
+import { formatDeletedLines } from '../../../utils/formatters';
 import {
   SURFACE_METADATA,
   SURFACE_ORDER,
@@ -19,7 +20,7 @@ function LocImpact({
     <>
       <span className="text-success" data-tone="positive">+{locAdded.toLocaleString()}</span>
       <span className="text-disabled"> / </span>
-      <span className="text-danger" data-tone="negative">-{locDeleted.toLocaleString()}</span>
+      <span className="text-danger" data-tone="negative">{formatDeletedLines(locDeleted)}</span>
     </>
   );
 }

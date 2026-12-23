@@ -7,7 +7,7 @@ import type { UserSummary } from '../../../../types/metrics';
 import { useUserFilters } from '../../../../hooks/useUserFilters';
 import { useSortableTable } from '../../../../hooks/useSortableTable';
 import { usePagedList } from '../../../../hooks/usePagedList';
-import { formatAiCreditCost } from '../../../../utils/formatters';
+import { formatAiCreditCost, formatDeletedLines } from '../../../../utils/formatters';
 import { formatIDEName } from '../../../../utils/ideNames';
 import { getIDEIcon } from '../../../icons/IDEIcons';
 import MetricsTable, { TableColumn } from '../../../ui/MetricsTable';
@@ -144,7 +144,7 @@ export default function UsersTableSection({
         <span className="whitespace-nowrap tabular-nums">
           <span className="text-success">+{user.total_loc_added.toLocaleString()}</span>
           <span className="text-disabled">/</span>
-          <span className="text-danger">-{user.total_loc_deleted.toLocaleString()}</span>
+          <span className="text-danger">{formatDeletedLines(user.total_loc_deleted)}</span>
         </span>
       ),
     },

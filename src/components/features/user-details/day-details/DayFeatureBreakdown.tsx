@@ -5,6 +5,7 @@ import { ChevronRightIcon } from '@primer/octicons-react';
 import type { UserDayData } from '../../../../types/metrics';
 import { translateFeature } from '../../../../domain/featureTranslations';
 import { getTotalUserInitiatedInteractionCount } from '../../../../domain/assumedInteractions';
+import { formatDeletedLines } from '../../../../utils/formatters';
 
 type FeatureRow = UserDayData['totals_by_feature'][number];
 type LanguageFeatureRow = UserDayData['totals_by_language_feature'][number];
@@ -54,7 +55,7 @@ function BreakdownList({ title, items }: { title: string; items: BreakdownItem[]
                 <span>
                   <span className="text-success">+{fmt(item.locAdded)}</span>
                   {' / '}
-                  <span className="text-danger">-{fmt(item.locDeleted)}</span>
+                  <span className="text-danger">{formatDeletedLines(item.locDeleted, fmt)}</span>
                 </span>
               </span>
             </li>
@@ -97,7 +98,7 @@ function FeatureCard({
           <MetricChip label="Interactions" value={fmt(getTotalUserInitiatedInteractionCount(feature))} />
           <MetricChip label="Gen" value={fmt(feature.code_generation_activity_count)} />
           <MetricChip label="Acc" value={fmt(feature.code_acceptance_activity_count)} />
-          <MetricChip label="LOC" value={`+${fmt(feature.loc_added_sum)} / -${fmt(feature.loc_deleted_sum)}`} />
+          <MetricChip label="LOC" value={`+${fmt(feature.loc_added_sum)} / ${formatDeletedLines(feature.loc_deleted_sum, fmt)}`} />
         </span>
       </button>
 

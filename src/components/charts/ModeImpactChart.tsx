@@ -6,7 +6,7 @@ import { Bar } from 'react-chartjs-2';
 import type { ReactNode } from 'react';
 import { registerChartJS } from './utils/chartSetup';
 import { createStackedBarChartOptions, yAxisFormatters } from './utils/chartOptions';
-import { formatShortDate } from '../../utils/formatters';
+import { formatDeletedLines, formatShortDate } from '../../utils/formatters';
 import { calculateTotal, calculateAverage } from '../../utils/seriesStats';
 import type { ModeImpactData } from '../../domain/calculators/metricCalculators';
 import ChartContainer from '../ui/ChartContainer';
@@ -81,7 +81,7 @@ export default function ModeImpactChart({
         return `Lines Added: +${value.toLocaleString()}`;
       }
       if (dataset === 'Lines Deleted') {
-        return `Lines Deleted: -${value.toLocaleString()}`;
+        return `Lines Deleted: ${formatDeletedLines(value)}`;
       }
       return '';
     },
