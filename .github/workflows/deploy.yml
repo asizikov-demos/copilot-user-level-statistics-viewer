@@ -70,6 +70,14 @@ jobs:
         run: npm run build
         env:
           NODE_ENV: production
+
+      - name: Install Chromium for browser test
+        if: github.event_name == 'pull_request'
+        run: npx playwright install --with-deps chromium --only-shell
+
+      - name: Test upload in Chromium
+        if: github.event_name == 'pull_request'
+        run: node --test scripts/tests/upload-dashboard.mjs
         
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v4.0.0
