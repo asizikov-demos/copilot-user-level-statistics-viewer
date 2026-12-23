@@ -1,13 +1,23 @@
 // @vitest-environment jsdom
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { ChartOptions, TooltipItem } from 'chart.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LanguageStats } from '../../../../domain/calculators/metricCalculators';
 import CompleteLanguagesBreakdownSection from '../sections/CompleteLanguagesBreakdownSection';
+import LanguageDailyChartsSection from '../sections/LanguageDailyChartsSection';
 import LanguageFeatureImpactSection from '../sections/LanguageFeatureImpactSection';
 import LanguageSummarySection from '../sections/LanguageSummarySection';
 import NetProductivityImpactSection from '../sections/NetProductivityImpactSection';
 import TopLanguageListsSection from '../sections/TopLanguageListsSection';
+
+const captureOptions = vi.hoisted(() => vi.fn());
+vi.mock('react-chartjs-2', () => ({
+  Bar: ({ options }: { options: ChartOptions<'bar'> }) => {
+    captureOptions(options);
+    return null;
+  },
+}));
 
 const languages: LanguageStats[] = [
   {
@@ -96,6 +106,30 @@ describe('Languages feature sections', () => {
 
     expect(container.childElementCount).toBe(0);
     expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('hides languages with no activity that day from the daily chart tooltips', () => {
+    const chartData = {
+      dates: ['2024-01-01'],
+      languages: ['typescript', 'python'],
+      data: { '2024-01-01': { typescript: 4 } },
+      totals: { typescript: 4, python: 0 },
+    };
+    render(
+      <LanguageDailyChartsSection
+        sectionId="languages-daily"
+        dailyLanguageGenerationsData={chartData}
+        dailyLanguageLocData={chartData}
+      />
+    );
+
+    expect(captureOptions).toHaveBeenCalledTimes(2);
+    const item = (value: number) => ({ parsed: { x: 0, y: value } }) as TooltipItem<'bar'>;
+    for (const [options] of captureOptions.mock.calls as [ChartOptions<'bar'>][]) {
+      const filter = options.plugins?.tooltip?.filter;
+      expect(filter?.(item(0), 0, [], { labels: [], datasets: [] })).toBe(false);
+      expect(filter?.(item(4), 0, [], { labels: [], datasets: [] })).toBe(true);
+    }
   });
 
   it('keeps top language lists ranked by generations and users', () => {
