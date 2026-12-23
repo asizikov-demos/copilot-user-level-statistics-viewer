@@ -47,15 +47,22 @@ The workflows in `.github/workflows/*.md` are compiled with `gh aw` v1.0.1.
 After editing them, regenerate the `.lock.yml` files rather than editing generated YAML:
 
 ```bash
-gh extension upgrade gh-aw --force  # Upgrade even if the local extension is pinned
-gh aw version                     # Confirm the compiler version before regenerating
+gh aw version                     # Must report v1.0.1
 gh aw compile
+```
+
+If the version differs, reinstall the extension at that version. `gh extension upgrade`
+and `gh extension install --force` install the latest release instead, even with `--pin`.
+
+```bash
+gh extension remove gh-aw         # Skip if it is not installed
+gh extension install github/gh-aw --pin v1.0.1
 ```
 
 Keep the compiler-generated `agentics-maintenance.yml` alongside the lock files;
 it handles expiration of workflow-created issues and pull requests.
 
-The code duplication scan and Model Sync use the documented [`sonnet` model alias](https://github.github.com/gh-aw/reference/model-tables/)
+All of these workflows use the documented [`sonnet` model alias](https://github.github.com/gh-aw/reference/model-tables/)
 to resolve an available model from the live Copilot catalog rather than pinning an unavailable model ID.
 Model Sync enables [Copilot SDK mode](https://github.github.com/gh-aw/reference/engines/copilot/)
 for its proxy-aware `web-fetch` tool and lets the SDK select the resolved model's wire API.
