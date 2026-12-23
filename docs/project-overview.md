@@ -158,7 +158,7 @@ These contracts prevent plausible-looking but misleading analysis. Detailed calc
 - User Summary keeps all three distribution tiles visible. Missing distributions or distributions without positive finite values show the shared empty state instead of a doughnut.
 - User Summary and the day dialog share the inline `FeaturesUsed` label-and-pills row; each caller supplies its own feature labels and usage detection.
 - Experimental Primer components are imported only through local `EmptyState` and `SkeletonText` wrappers.
-- DOM tests opt into jsdom; `@primer/*` is inlined and shared setup supplies polyfills. Stub `matchMedia` where needed. Assert semantic roles/text/attributes rather than hashed CSS classes; Banner renders actions in both responsive layouts.
+- DOM tests opt into jsdom; `@primer/*` is inlined and shared setup supplies polyfills. Stub `matchMedia` where needed. Component tests use Testing Library and query by role, name, label, or text; assert semantic roles/text/attributes rather than markup or CSS classes, with a comment when a class is itself the behaviour. Use `react-dom/server` only to test prerendered output. Banner renders actions in both responsive layouts.
 - Build test data with the typed factories in [`src/__tests__/factories`](../src/__tests__/factories) (records, user days, totals rows, aggregated outputs) and pass the values a test relies on as overrides; local helpers should only name scenarios on top of them.
 
 ### Dependency boundaries
