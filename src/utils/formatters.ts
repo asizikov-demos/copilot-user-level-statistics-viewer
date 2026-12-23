@@ -157,6 +157,22 @@ export function formatSignedNumber(value: number): string {
 }
 
 /**
+ * Format a deleted-lines count with a leading minus sign, omitting the sign when it displays as zero.
+ * @param value - Number of deleted lines
+ * @param format - Formatter for the unsigned value (default: locale string)
+ * @param minusSign - Minus character to prepend (default: '-')
+ * @returns Formatted string, unsigned if the value is zero or rounds to zero
+ */
+export function formatDeletedLines(
+  value: number,
+  format: (value: number) => string = (count) => count.toLocaleString(),
+  minusSign: '-' | '−' = '-',
+): string {
+  const formatted = format(Math.abs(value));
+  return formatted === format(0) ? formatted : `${minusSign}${formatted}`;
+}
+
+/**
  * Round a number to specified decimal places.
  * @param value - Number to round
  * @param decimals - Number of decimal places (default: 2)

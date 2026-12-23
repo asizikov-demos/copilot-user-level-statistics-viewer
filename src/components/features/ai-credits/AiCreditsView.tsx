@@ -11,7 +11,7 @@ import InitialAvatar from '../../ui/InitialAvatar';
 import AiCreditsStatementCard from './AiCreditsStatementCard';
 import { buildAiCreditsStatement } from '../../../read-models/aiCreditsStatement';
 import type { AiCreditsReadModel } from '../../../read-models/aiCredits';
-import { formatAiCreditCost, formatModelDisplayName, formatNumber, formatPercentage } from '../../../utils/formatters';
+import { formatAiCreditCost, formatDeletedLines, formatModelDisplayName, formatNumber, formatPercentage } from '../../../utils/formatters';
 import { formatIDEName, getIDEIcon } from '../../icons/IDEIcons';
 import AiAdoptionPhaseLabel from '../ai-adoption-phases/AiAdoptionPhaseLabel';
 import { getModelIcon } from '../../icons/ModelIcons';
@@ -94,7 +94,7 @@ export default function AiCreditsView({ model }: AiCreditsViewProps) {
         <span className="whitespace-nowrap tabular-nums">
           <span className="text-success">+{user.total_loc_added.toLocaleString()}</span>
           <span className="text-disabled">/</span>
-          <span className="text-danger">-{user.total_loc_deleted.toLocaleString()}</span>
+          <span className="text-danger">{formatDeletedLines(user.total_loc_deleted)}</span>
         </span>
       ),
     },
@@ -159,7 +159,7 @@ export default function AiCreditsView({ model }: AiCreditsViewProps) {
         <span className="whitespace-nowrap tabular-nums">
           <span className="text-success">+{bucket.totalLocAdded.toLocaleString()}</span>
           <span className="text-disabled">/</span>
-          <span className="text-danger">-{bucket.totalLocDeleted.toLocaleString()}</span>
+          <span className="text-danger">{formatDeletedLines(bucket.totalLocDeleted)}</span>
         </span>
       ),
     },
@@ -172,7 +172,7 @@ export default function AiCreditsView({ model }: AiCreditsViewProps) {
         <span className="whitespace-nowrap tabular-nums">
           <span className="text-success">+{formatAverage(bucket.avgLocAdded)}</span>
           <span className="text-disabled">/</span>
-          <span className="text-danger">-{formatAverage(bucket.avgLocDeleted)}</span>
+          <span className="text-danger">{formatDeletedLines(bucket.avgLocDeleted, formatAverage)}</span>
         </span>
       ),
     },

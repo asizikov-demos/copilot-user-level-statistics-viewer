@@ -14,7 +14,7 @@ import type { ClientTrafficMetrics } from '../../../../types/clientTraffic';
 import { getIdeColor } from '../../../charts/utils/chartColors';
 import type { ClientActivityMetricsRow } from '../../../../domain/calculators/clientActivityRows';
 import type { UserClientActivitySummary, UserClientRow as ClientRow } from '../../../../domain/calculators/userPresentationCalculator';
-import { formatShortDate } from '../../../../utils/formatters';
+import { formatDeletedLines, formatShortDate } from '../../../../utils/formatters';
 import ChartContainer from '../../../ui/ChartContainer';
 import MetricsTable, { type TableColumn } from '../../../ui/MetricsTable';
 
@@ -81,7 +81,7 @@ const locValue = (row: ClientRow) => row.activity ? (
       {row.activity.loc_added_sum >= 0 ? '+' : ''}{row.activity.loc_added_sum.toLocaleString()}
     </span>
     {' / '}
-    <span className="text-danger">{row.activity.loc_deleted_sum === 0 ? '' : '-'}{Math.abs(row.activity.loc_deleted_sum).toLocaleString()}</span>
+    <span className="text-danger">{formatDeletedLines(row.activity.loc_deleted_sum)}</span>
   </>
 ) : 'Not reported';
 

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { OverviewHeaderModel, OverviewWindowDay } from '../../../read-models/overviewHeader';
-import { formatAiCreditCost, formatCompactNumber, formatNumber } from '../../../utils/formatters';
+import { formatAiCreditCost, formatCompactNumber, formatDeletedLines, formatNumber } from '../../../utils/formatters';
 
 interface OverviewHeaderProps {
   model: OverviewHeaderModel;
@@ -152,7 +152,7 @@ export default function OverviewHeader({ model, enterpriseName }: OverviewHeader
                 <div>{formatNumber(hoveredDay.activeUsers)} active users · {percentOf(hoveredDay.activeUsers, uniqueUsers)}%</div>
                 <div>{formatCompactNumber(Math.round(hoveredDay.aiCreditsUsed))} AI credits</div>
                 <div>
-                  {formatCompactNumber(hoveredDay.locAdded + hoveredDay.locDeleted)} lines changed · +{formatCompactNumber(hoveredDay.locAdded)} / −{formatCompactNumber(hoveredDay.locDeleted)}
+                  {formatCompactNumber(hoveredDay.locAdded + hoveredDay.locDeleted)} lines changed · +{formatCompactNumber(hoveredDay.locAdded)} / {formatDeletedLines(hoveredDay.locDeleted, formatCompactNumber, '−')}
                 </div>
               </div>
             )}
@@ -221,7 +221,7 @@ export default function OverviewHeader({ model, enterpriseName }: OverviewHeader
                       </span>
                       <span className="text-xs">
                         <span className="text-success">+{formatCompactNumber(month.locAdded)}</span>{' '}
-                        <span className="text-danger">−{formatCompactNumber(month.locDeleted)}</span>
+                        <span className="text-danger">{formatDeletedLines(month.locDeleted, formatCompactNumber, '−')}</span>
                       </span>
                     </dd>
                   </div>

@@ -100,6 +100,20 @@ describe('OverviewHeader', () => {
     expect(augustLines.textContent).toContain('−300');
   });
 
+  it('shows zero deleted lines without a minus sign', () => {
+    render(
+      <OverviewHeader
+        model={makeModel({
+          days: [makeDay({ date: '2026-09-01' })],
+          billingMonths: [makeBillingMonth({ key: '2026-09', label: 'September 2026', shortLabel: 'Sep', locAdded: 12 })],
+        })}
+        enterpriseName={null}
+      />
+    );
+
+    expect(definitionIn(billingMonth('September 2026'), 'Lines changed').textContent).toBe('12+12 0');
+  });
+
   it('falls back to the enterprise ID when no name is derived', () => {
     const { container } = render(<OverviewHeader model={model} enterpriseName={null} />);
 

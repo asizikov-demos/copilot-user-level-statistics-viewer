@@ -5,6 +5,7 @@ import { getModelIcon } from '../../icons/ModelIcons';
 import type { AiAdoptionPhaseReadModel } from '../../../read-models/aiAdoptionPhases';
 import {
   formatAiCreditCost,
+  formatDeletedLines,
   formatModelDisplayName,
   formatNumber,
 } from '../../../utils/formatters';
@@ -58,7 +59,7 @@ export function createAiAdoptionPhaseColumns(showVersion = false): TableColumn<A
         <span className="whitespace-nowrap tabular-nums">
           <span className="text-success">+{formatAverage(phase.avgLocAdded)}</span>
           <span className="text-disabled">/</span>
-          <span className="text-danger">-{formatAverage(phase.avgLocDeleted)}</span>
+          <span className="text-danger">{formatDeletedLines(phase.avgLocDeleted, formatAverage)}</span>
         </span>
       ),
     },
@@ -78,7 +79,7 @@ export function createAiAdoptionPhaseColumns(showVersion = false): TableColumn<A
         <span className="whitespace-nowrap tabular-nums">
           <span className="text-success">+{phase.totalLocAdded.toLocaleString()}</span>
           <span className="text-disabled">/</span>
-          <span className="text-danger">-{phase.totalLocDeleted.toLocaleString()}</span>
+          <span className="text-danger">{formatDeletedLines(phase.totalLocDeleted)}</span>
         </span>
       ),
     },
