@@ -40,7 +40,8 @@ jobs:
         timeout-minutes: 5
         run: |
           mkdir "$RUNNER_TEMP/dependency-comparison"
-          projections compare -p workspace-dependencies HEAD^1..HEAD \
+          # The action installs the CLI here but does not add it to PATH.
+          "$RUNNER_TEMP/projections-cli/bin/projections" compare -p workspace-dependencies HEAD^1..HEAD \
             --html "$RUNNER_TEMP/dependency-comparison/dependency-comparison.html" \
             --png "$RUNNER_TEMP/dependency-comparison/dependency-comparison.png"
 
