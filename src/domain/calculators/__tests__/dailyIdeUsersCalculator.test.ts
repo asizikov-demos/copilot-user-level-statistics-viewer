@@ -1,23 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { makeMetric } from '../../../__tests__/factories/metrics';
+import { makeIdeTotal } from '../../../__tests__/factories/metricTotals';
 import {
   accumulateDailyIdeUsers,
   computeDailyIdeUsersData,
   createDailyIdeUsersAccumulator,
 } from '../dailyIdeUsersCalculator';
-
-function makeIdeTotal(ide: string) {
-  return {
-    ide,
-    user_initiated_interaction_count: 1,
-    code_generation_activity_count: 0,
-    code_acceptance_activity_count: 0,
-    loc_added_sum: 0,
-    loc_deleted_sum: 0,
-    loc_suggested_to_add_sum: 0,
-    loc_suggested_to_delete_sum: 0,
-  };
-}
 
 describe('daily IDE users calculator', () => {
   it('returns no entries without data', () => {
@@ -30,17 +18,17 @@ describe('daily IDE users calculator', () => {
     accumulateDailyIdeUsers(accumulator, makeMetric({
       user_id: 1,
       day: '2024-01-15',
-      totals_by_ide: [makeIdeTotal('vscode'), makeIdeTotal('copilot_app')],
+      totals_by_ide: [makeIdeTotal('vscode', 1), makeIdeTotal('copilot_app', 1)],
     }));
     accumulateDailyIdeUsers(accumulator, makeMetric({
       user_id: 2,
       day: '2024-01-15',
-      totals_by_ide: [makeIdeTotal('vscode')],
+      totals_by_ide: [makeIdeTotal('vscode', 1)],
     }));
     accumulateDailyIdeUsers(accumulator, makeMetric({
       user_id: 1,
       day: '2024-01-16',
-      totals_by_ide: [makeIdeTotal('vscode'), makeIdeTotal('vscode')],
+      totals_by_ide: [makeIdeTotal('vscode', 1), makeIdeTotal('vscode', 1)],
     }));
 
     expect(computeDailyIdeUsersData(accumulator)).toEqual([
@@ -67,7 +55,7 @@ describe('daily IDE users calculator', () => {
       user_id: 1,
       day: '2024-01-15',
       used_cli: true,
-      totals_by_ide: [makeIdeTotal('vscode')],
+      totals_by_ide: [makeIdeTotal('vscode', 1)],
     }));
     accumulateDailyIdeUsers(accumulator, makeMetric({
       user_id: 2,
@@ -99,7 +87,7 @@ describe('daily IDE users calculator', () => {
     accumulateDailyIdeUsers(accumulator, makeMetric({
       user_id: 1,
       day: '2024-01-15',
-      totals_by_ide: [makeIdeTotal('zed'), makeIdeTotal('eclipse')],
+      totals_by_ide: [makeIdeTotal('zed', 1), makeIdeTotal('eclipse', 1)],
     }));
 
     expect(computeDailyIdeUsersData(accumulator).map(entry => entry.ide)).toEqual([

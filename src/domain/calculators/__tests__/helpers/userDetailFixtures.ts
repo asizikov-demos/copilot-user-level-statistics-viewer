@@ -1,5 +1,6 @@
 import type { CopilotMetrics } from '../../../../types/metrics';
 import { makeMetric } from '../../../../__tests__/factories/metrics';
+import { makeCliTotals, type CliTotals } from '../../../../__tests__/factories/metricTotals';
 import {
   accumulateUserDetail,
   computeSingleUserDetailedMetrics,
@@ -8,53 +9,9 @@ import {
 } from '../../userDetailCalculator';
 import type { UserDetailedMetrics } from '../../../../types/aggregatedMetrics';
 
-type FeatureTotals = CopilotMetrics['totals_by_feature'][number];
-type IdeTotals = CopilotMetrics['totals_by_ide'][number];
-type LanguageFeatureTotals = CopilotMetrics['totals_by_language_feature'][number];
-type ModelFeatureTotals = CopilotMetrics['totals_by_model_feature'][number];
-type CliTotals = NonNullable<CopilotMetrics['totals_by_cli']>;
-
-const zeroActivity = {
-  code_generation_activity_count: 0,
-  code_acceptance_activity_count: 0,
-  loc_added_sum: 0,
-  loc_deleted_sum: 0,
-  loc_suggested_to_add_sum: 0,
-  loc_suggested_to_delete_sum: 0,
-};
-
-export function featureTotals(feature: string, overrides: Partial<FeatureTotals> = {}): FeatureTotals {
-  return { feature, user_initiated_interaction_count: 0, ...zeroActivity, ...overrides };
-}
-
-export function ideTotals(ide: string, overrides: Partial<IdeTotals> = {}): IdeTotals {
-  return { ide, user_initiated_interaction_count: 0, ...zeroActivity, ...overrides };
-}
-
-export function languageFeatureTotals(
-  language: string,
-  feature: string,
-  overrides: Partial<LanguageFeatureTotals> = {},
-): LanguageFeatureTotals {
-  return { language, feature, ...zeroActivity, ...overrides };
-}
-
-export function modelFeatureTotals(
-  model: string,
-  feature: string,
-  overrides: Partial<ModelFeatureTotals> = {},
-): ModelFeatureTotals {
-  return { model, feature, user_initiated_interaction_count: 0, ...zeroActivity, ...overrides };
-}
-
+/** CLI totals for one active session unless overridden. */
 export function cliTotals(overrides: Partial<CliTotals> = {}): CliTotals {
-  return {
-    session_count: 1,
-    request_count: 1,
-    prompt_count: 1,
-    token_usage: { output_tokens_sum: 0, prompt_tokens_sum: 0, avg_tokens_per_request: 0 },
-    ...overrides,
-  };
+  return makeCliTotals({ session_count: 1, request_count: 1, prompt_count: 1, ...overrides });
 }
 
 export function cliVersion(cli_version: string, sampled_at: string): CliTotals['last_known_cli_version'] {

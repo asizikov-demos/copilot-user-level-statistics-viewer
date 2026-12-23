@@ -4,9 +4,9 @@ import {
   accumulateUserDays,
   cliTotals,
   cliVersion,
-  featureTotals,
   userDetails,
 } from './helpers/userDetailFixtures';
+import { makeFeatureTotal } from '../../../__tests__/factories/metricTotals';
 
 describe('userDetailCalculator CLI and Copilot App data', () => {
   it('keeps prompt-based summary and feature-first daily CLI interactions separate', () => {
@@ -14,7 +14,7 @@ describe('userDetailCalculator CLI and Copilot App data', () => {
       {
         day: '2024-01-10',
         totals_by_cli: cliTotals({ prompt_count: 7 }),
-        totals_by_feature: [featureTotals('copilot_cli', {
+        totals_by_feature: [makeFeatureTotal('copilot_cli', 0, {
           user_initiated_interaction_count: 3, loc_added_sum: 20,
         })],
       },
@@ -135,14 +135,14 @@ describe('userDetailCalculator CLI and Copilot App data', () => {
     it('reports LOC from the copilot_cli feature', () => {
       const details = userDetails([{
         totals_by_cli: cliTotals(),
-        totals_by_feature: [featureTotals('copilot_cli', { loc_added_sum: 100, loc_deleted_sum: 20 })],
+        totals_by_feature: [makeFeatureTotal('copilot_cli', 0, { loc_added_sum: 100, loc_deleted_sum: 20 })],
       }]);
       expect(details.dailyCliImpact[0]).toMatchObject({ locAdded: 100, locDeleted: 20 });
     });
 
     it('reports no CLI LOC when only non-CLI features are present', () => {
       const details = userDetails([{
-        totals_by_feature: [featureTotals('code_completion', { loc_added_sum: 200, loc_deleted_sum: 50 })],
+        totals_by_feature: [makeFeatureTotal('code_completion', 0, { loc_added_sum: 200, loc_deleted_sum: 50 })],
       }]);
       expect(details.dailyCliImpact.filter(d => d.locAdded > 0 || d.locDeleted > 0)).toEqual([]);
     });

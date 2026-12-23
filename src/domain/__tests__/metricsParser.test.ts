@@ -555,11 +555,7 @@ describe('metricsParser', () => {
 
     it('should infer App usage and interactions from App features only', () => {
       const result = parseMetricsLine(makeParserMetricLine({
-        totals_by_feature: [{
-          ...zeroInteractionMetrics,
-          feature: 'copilot_app',
-          user_initiated_interaction_count: 7,
-        }],
+        totals_by_feature: [makeFeatureTotal('copilot_app', 7)],
       }));
 
       expect(result?.used_copilot_app).toBe(true);
@@ -581,11 +577,7 @@ describe('metricsParser', () => {
             avg_tokens_per_request: 6.25,
           },
         },
-        totals_by_feature: [{
-          ...zeroInteractionMetrics,
-          feature: 'copilot_app',
-          user_initiated_interaction_count: 0,
-        }],
+        totals_by_feature: [makeFeatureTotal('copilot_app')],
       }));
 
       expect(result?.totals_by_ide).toContainEqual(expect.objectContaining({
@@ -623,16 +615,8 @@ describe('metricsParser', () => {
     it('should replace an explicit App client interaction count with the feature total', () => {
       const result = parseMetricsLine(makeParserMetricLine({
         used_copilot_app: true,
-        totals_by_ide: [{
-          ...zeroInteractionMetrics,
-          ide: 'copilot_app',
-          user_initiated_interaction_count: 0,
-        }],
-        totals_by_feature: [{
-          ...zeroInteractionMetrics,
-          feature: 'copilot_app',
-          user_initiated_interaction_count: 2,
-        }],
+        totals_by_ide: [makeIdeTotal('copilot_app')],
+        totals_by_feature: [makeFeatureTotal('copilot_app', 2)],
       }));
 
       expect(
@@ -648,11 +632,7 @@ describe('metricsParser', () => {
     it('should infer App usage from an active explicit App client', () => {
       const result = parseMetricsLine(makeParserMetricLine({
         used_copilot_app: false,
-        totals_by_ide: [{
-          ...zeroInteractionMetrics,
-          ide: 'copilot_app',
-          user_initiated_interaction_count: 2,
-        }],
+        totals_by_ide: [makeIdeTotal('copilot_app', 2)],
       }));
 
       expect(result?.used_copilot_app).toBe(true);
@@ -661,11 +641,7 @@ describe('metricsParser', () => {
     it('should infer App usage from suggested LOC in an explicit App client', () => {
       const result = parseMetricsLine(makeParserMetricLine({
         used_copilot_app: false,
-        totals_by_ide: [{
-          ...zeroInteractionMetrics,
-          ide: 'copilot_app',
-          loc_suggested_to_add_sum: 4,
-        }],
+        totals_by_ide: [makeIdeTotal('copilot_app', 0, { loc_suggested_to_add_sum: 4 })],
       }));
 
       expect(result?.used_copilot_app).toBe(true);
@@ -683,11 +659,7 @@ describe('metricsParser', () => {
             avg_tokens_per_request: 6.25,
           },
         },
-        totals_by_ide: [{
-          ...zeroInteractionMetrics,
-          ide: 'copilot_app',
-          user_initiated_interaction_count: 0,
-        }],
+        totals_by_ide: [makeIdeTotal('copilot_app')],
       }));
 
       expect(result?.totals_by_ide).toContainEqual(expect.objectContaining({

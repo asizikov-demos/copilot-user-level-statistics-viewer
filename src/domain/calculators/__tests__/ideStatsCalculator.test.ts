@@ -5,26 +5,17 @@ import {
   markCliUser,
   computeIDEStatsData,
 } from '../ideStatsCalculator';
+import { makeIdeTotal, type IdeTotal } from '../../../__tests__/factories/metricTotals';
 
-function makeIDETotal(ide: string, overrides: Partial<{
-  user_initiated_interaction_count: number;
-  code_generation_activity_count: number;
-  code_acceptance_activity_count: number;
-  loc_added_sum: number;
-  loc_deleted_sum: number;
-  loc_suggested_to_add_sum: number;
-  loc_suggested_to_delete_sum: number;
-}> = {}) {
-  return {
-    ide,
-    user_initiated_interaction_count: overrides.user_initiated_interaction_count ?? 10,
-    code_generation_activity_count: overrides.code_generation_activity_count ?? 5,
-    code_acceptance_activity_count: overrides.code_acceptance_activity_count ?? 3,
-    loc_added_sum: overrides.loc_added_sum ?? 100,
-    loc_deleted_sum: overrides.loc_deleted_sum ?? 20,
-    loc_suggested_to_add_sum: overrides.loc_suggested_to_add_sum ?? 50,
-    loc_suggested_to_delete_sum: overrides.loc_suggested_to_delete_sum ?? 10,
-  };
+function makeIDETotal(ide: string): IdeTotal {
+  return makeIdeTotal(ide, 10, {
+    code_generation_activity_count: 5,
+    code_acceptance_activity_count: 3,
+    loc_added_sum: 100,
+    loc_deleted_sum: 20,
+    loc_suggested_to_add_sum: 50,
+    loc_suggested_to_delete_sum: 10,
+  });
 }
 
 describe('ideStatsCalculator', () => {

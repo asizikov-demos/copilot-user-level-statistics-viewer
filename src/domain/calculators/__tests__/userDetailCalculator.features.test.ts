@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import { userDetails } from './helpers/userDetailFixtures';
 import {
-  featureTotals,
-  languageFeatureTotals,
-  modelFeatureTotals,
-  userDetails,
-} from './helpers/userDetailFixtures';
+  makeFeatureTotal,
+  makeLanguageFeatureTotal,
+  makeModelFeatureTotal,
+} from '../../../__tests__/factories/metricTotals';
 
 describe('userDetailCalculator feature aggregates', () => {
   it('finalizes feature totals, ranked distributions, and signed daily credits for presentation', () => {
@@ -12,18 +12,18 @@ describe('userDetailCalculator feature aggregates', () => {
       {
         day: '2024-01-20', ai_credits_used: -0.25,
         totals_by_feature: [
-          featureTotals('code_completion', { code_generation_activity_count: 44 }),
-          featureTotals('chat_panel_agent_mode', { user_initiated_interaction_count: 3 }),
+          makeFeatureTotal('code_completion', 0, { code_generation_activity_count: 44 }),
+          makeFeatureTotal('chat_panel_agent_mode', 3),
         ],
         totals_by_language_feature: [
-          languageFeatureTotals('typescript', 'code_completion', { code_generation_activity_count: 4 }),
-          languageFeatureTotals('typescript', 'chat_panel_agent_mode', { code_generation_activity_count: 2 }),
-          languageFeatureTotals('unknown', 'code_completion', { code_generation_activity_count: 100 }),
+          makeLanguageFeatureTotal('typescript', 'code_completion', { code_generation_activity_count: 4 }),
+          makeLanguageFeatureTotal('typescript', 'chat_panel_agent_mode', { code_generation_activity_count: 2 }),
+          makeLanguageFeatureTotal('unknown', 'code_completion', { code_generation_activity_count: 100 }),
         ],
         totals_by_model_feature: [
-          modelFeatureTotals('gpt-5', 'chat_panel_agent_mode', { user_initiated_interaction_count: 3 }),
-          modelFeatureTotals('gpt-5', 'chat_panel_ask_mode', { user_initiated_interaction_count: 2 }),
-          modelFeatureTotals('', 'chat_panel_agent_mode', { user_initiated_interaction_count: 99 }),
+          makeModelFeatureTotal('gpt-5', 'chat_panel_agent_mode', 3),
+          makeModelFeatureTotal('gpt-5', 'chat_panel_ask_mode', 2),
+          makeModelFeatureTotal('', 'chat_panel_agent_mode', 99),
         ],
       },
       { day: '2024-01-10', ai_credits_used: 2.5 },
@@ -44,8 +44,8 @@ describe('userDetailCalculator feature aggregates', () => {
   it('exposes code completion generations as assumed user interactions', () => {
     const details = userDetails([{
       totals_by_feature: [
-        featureTotals('code_completion', { code_generation_activity_count: 44 }),
-        featureTotals('chat_panel_agent_mode', { user_initiated_interaction_count: 3, code_generation_activity_count: 11 }),
+        makeFeatureTotal('code_completion', 0, { code_generation_activity_count: 44 }),
+        makeFeatureTotal('chat_panel_agent_mode', 3, { code_generation_activity_count: 11 }),
       ],
     }]);
     const aggregate = (feature: string) => details.featureAggregates.find(f => f.feature === feature)!;
@@ -62,14 +62,14 @@ describe('userDetailCalculator feature aggregates', () => {
     const details = userDetails([
       {
         day: '2024-01-10',
-        totals_by_feature: [featureTotals('code_completion', {
+        totals_by_feature: [makeFeatureTotal('code_completion', 0, {
           user_initiated_interaction_count: 10, code_generation_activity_count: 8, code_acceptance_activity_count: 6,
           loc_added_sum: 100, loc_deleted_sum: 20, loc_suggested_to_add_sum: 120, loc_suggested_to_delete_sum: 25,
         })],
       },
       {
         day: '2024-01-20',
-        totals_by_feature: [featureTotals('code_completion', {
+        totals_by_feature: [makeFeatureTotal('code_completion', 0, {
           user_initiated_interaction_count: 5, code_generation_activity_count: 4, code_acceptance_activity_count: 3,
           loc_added_sum: 50, loc_deleted_sum: 10, loc_suggested_to_add_sum: 60, loc_suggested_to_delete_sum: 15,
         })],
@@ -85,8 +85,8 @@ describe('userDetailCalculator feature aggregates', () => {
   it('keeps separate entries for different features', () => {
     const details = userDetails([{
       totals_by_feature: [
-        featureTotals('code_completion', { user_initiated_interaction_count: 10 }),
-        featureTotals('copilot_chat', { user_initiated_interaction_count: 5 }),
+        makeFeatureTotal('code_completion', 10),
+        makeFeatureTotal('copilot_chat', 5),
       ],
     }]);
     expect(details.featureAggregates.map(f => [f.feature, f.user_initiated_interaction_count])).toEqual([
@@ -101,14 +101,14 @@ describe('userDetailCalculator language-feature aggregates', () => {
     const details = userDetails([
       {
         day: '2024-01-10',
-        totals_by_language_feature: [languageFeatureTotals('typescript', 'code_completion', {
+        totals_by_language_feature: [makeLanguageFeatureTotal('typescript', 'code_completion', {
           code_generation_activity_count: 20, code_acceptance_activity_count: 15,
           loc_added_sum: 200, loc_deleted_sum: 40, loc_suggested_to_add_sum: 250, loc_suggested_to_delete_sum: 50,
         })],
       },
       {
         day: '2024-01-20',
-        totals_by_language_feature: [languageFeatureTotals('typescript', 'code_completion', {
+        totals_by_language_feature: [makeLanguageFeatureTotal('typescript', 'code_completion', {
           code_generation_activity_count: 10, code_acceptance_activity_count: 8,
           loc_added_sum: 100, loc_deleted_sum: 20, loc_suggested_to_add_sum: 120, loc_suggested_to_delete_sum: 25,
         })],
@@ -124,8 +124,8 @@ describe('userDetailCalculator language-feature aggregates', () => {
   it('keeps separate entries for different language-feature combinations', () => {
     const details = userDetails([{
       totals_by_language_feature: [
-        languageFeatureTotals('typescript', 'code_completion', { code_generation_activity_count: 10 }),
-        languageFeatureTotals('python', 'code_completion', { code_generation_activity_count: 5 }),
+        makeLanguageFeatureTotal('typescript', 'code_completion', { code_generation_activity_count: 10 }),
+        makeLanguageFeatureTotal('python', 'code_completion', { code_generation_activity_count: 5 }),
       ],
     }]);
     expect(details.languageFeatureAggregates.map(lf => [lf.language, lf.code_generation_activity_count])).toEqual([
@@ -138,7 +138,7 @@ describe('userDetailCalculator language-feature aggregates', () => {
 describe('userDetailCalculator model-feature aggregates', () => {
   it('includes assumed code completion interactions in model request totals and daily model usage', () => {
     const details = userDetails([{
-      totals_by_model_feature: [modelFeatureTotals('gpt-4o', 'code_completion', { code_generation_activity_count: 44 })],
+      totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 0, { code_generation_activity_count: 44 })],
     }]);
     expect(details.totalModelRequests).toBe(44);
     expect(details.modelFeatureAggregates[0].assumed_user_initiated_interaction_count).toBe(44);
@@ -149,14 +149,14 @@ describe('userDetailCalculator model-feature aggregates', () => {
     const details = userDetails([
       {
         day: '2024-01-10',
-        totals_by_model_feature: [modelFeatureTotals('gpt-4o', 'code_completion', {
+        totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 0, {
           user_initiated_interaction_count: 12, code_generation_activity_count: 10, code_acceptance_activity_count: 8,
           loc_added_sum: 150, loc_deleted_sum: 30, loc_suggested_to_add_sum: 180, loc_suggested_to_delete_sum: 35,
         })],
       },
       {
         day: '2024-01-20',
-        totals_by_model_feature: [modelFeatureTotals('gpt-4o', 'code_completion', {
+        totals_by_model_feature: [makeModelFeatureTotal('gpt-4o', 'code_completion', 0, {
           user_initiated_interaction_count: 8, code_generation_activity_count: 6, code_acceptance_activity_count: 5,
           loc_added_sum: 80, loc_deleted_sum: 15, loc_suggested_to_add_sum: 90, loc_suggested_to_delete_sum: 18,
         })],
@@ -172,8 +172,8 @@ describe('userDetailCalculator model-feature aggregates', () => {
   it('keeps separate entries for different model-feature combinations', () => {
     const details = userDetails([{
       totals_by_model_feature: [
-        modelFeatureTotals('gpt-4o', 'code_completion', { user_initiated_interaction_count: 10 }),
-        modelFeatureTotals('gpt-4o', 'copilot_chat', { user_initiated_interaction_count: 5 }),
+        makeModelFeatureTotal('gpt-4o', 'code_completion', 10),
+        makeModelFeatureTotal('gpt-4o', 'copilot_chat', 5),
       ],
     }]);
     expect(details.modelFeatureAggregates.map(mf => [mf.feature, mf.user_initiated_interaction_count])).toEqual([
