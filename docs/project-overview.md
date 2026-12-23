@@ -160,6 +160,7 @@ These contracts prevent plausible-looking but misleading analysis. Detailed calc
 - Experimental Primer components are imported only through local `EmptyState` and `SkeletonText` wrappers.
 - DOM tests opt into jsdom; `@primer/*` is inlined and shared setup supplies polyfills. Stub `matchMedia` where needed. Assert semantic roles/text/attributes rather than hashed CSS classes; Banner renders actions in both responsive layouts.
 - Build test data with the typed factories in [`src/__tests__/factories`](../src/__tests__/factories) (records, user days, totals rows, aggregated outputs) and pass the values a test relies on as overrides; local helpers should only name scenarios on top of them.
+- Browser smoke test (separate from `npm run test:run`): run `npm run build`, `npx playwright install chromium --only-shell`, then `node --test scripts/tests/upload-dashboard.mjs`. It serves the GitHub Pages export locally and uploads a synthetic report in Chromium. The required `build` job runs it on pull requests.
 
 ### Dependency boundaries
 
