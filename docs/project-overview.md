@@ -42,6 +42,8 @@ For module responsibilities and ownership of the aggregate slices, see
 For Primer, theme tokens, navigation, tables, or UI tests, see the
 [UI guide](ui-guide.md). Changes to chart behavior, options, styling, or
 interactions also use the [chart instructions](../.github/instructions/charts.instructions.md).
+Copilot code review checks reuse and consistency with the
+[UI review instructions](../.github/instructions/ui-review.instructions.md).
 
 ### Dependency boundaries
 
