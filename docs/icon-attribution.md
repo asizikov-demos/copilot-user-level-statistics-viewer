@@ -25,9 +25,10 @@ empty image `alt`); icon-only controls must have accessible names.
 Use these mappings wherever the category exists; generic Copilot adoption keeps
 `CopilotIcon`, not `AgentIcon`. Shared actions use `UploadIcon`, `LockIcon`,
 `CopyIcon`, `SearchIcon`, `ChevronLeftIcon`, `ChevronRightIcon`,
-`ChevronDownIcon`, `AlertIcon` for warnings, `XCircleFillIcon` for errors, and
-`XIcon` for close. Sorting uses `SortIndicator`: `ArrowSwitchIcon` when inactive
-and `TriangleUpIcon` / `TriangleDownIcon` when active.
+`ChevronDownIcon`, `AlertIcon` for warnings, and `XIcon` for close.
+Errors use the critical `Banner` and its built-in icon. Sorting uses
+`SortIndicator`: `ArrowSwitchIcon` when inactive and `TriangleUpIcon` /
+`TriangleDownIcon` when active.
 
 Client and model registries accept `size={16 | 24}`, defaulting to 16px for
 compact rows and legends; prominent contexts pass 24px. Unknown models use
