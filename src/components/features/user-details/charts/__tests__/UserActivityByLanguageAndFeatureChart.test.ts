@@ -6,7 +6,8 @@ import type { ChartOptions, TooltipItem } from 'chart.js';
 import UserActivityByLanguageAndFeatureChart, { buildLanguageBarChartData } from '../UserActivityByLanguageAndFeatureChart';
 import { getLanguageColor } from '../../../../charts/utils/chartColors';
 import { formatShortDate } from '../../../../../utils/formatters';
-import type { UserDayData } from '../../../../../types/metrics';
+import { makeUserDay } from '../../../../../__tests__/factories/metrics';
+import { makeLanguageFeatureTotal } from '../../../../../__tests__/factories/metricTotals';
 
 const captureOptions = vi.hoisted(() => vi.fn());
 vi.mock('../../../../charts/ActivityBreakdownChart', () => ({
@@ -15,45 +16,6 @@ vi.mock('../../../../charts/ActivityBreakdownChart', () => ({
     return null;
   },
 }));
-
-function makeUserDayData(overrides: Partial<UserDayData> = {}): UserDayData {
-  return {
-    day: '2024-01-15',
-    user_initiated_interaction_count: 0,
-    code_generation_activity_count: 0,
-    code_acceptance_activity_count: 0,
-    loc_added_sum: 0,
-    loc_deleted_sum: 0,
-    loc_suggested_to_add_sum: 0,
-    loc_suggested_to_delete_sum: 0,
-    ai_credits_used: 0,
-    used_copilot_coding_agent: false,
-    used_copilot_code_review_active: false,
-    used_copilot_code_review_passive: false,
-    totals_by_feature: [],
-    totals_by_ide: [],
-    totals_by_language_feature: [],
-    totals_by_language_model: [],
-    totals_by_model_feature: [],
-    ...overrides,
-  };
-}
-
-function makeLanguageEntry(
-  language: string,
-  code_generation_activity_count: number,
-): UserDayData['totals_by_language_feature'][number] {
-  return {
-    language,
-    feature: 'code_completion',
-    code_generation_activity_count,
-    code_acceptance_activity_count: 0,
-    loc_added_sum: 0,
-    loc_deleted_sum: 0,
-    loc_suggested_to_add_sum: 0,
-    loc_suggested_to_delete_sum: 0,
-  };
-}
 
 afterEach(cleanup);
 
@@ -78,8 +40,8 @@ describe('UserActivityByLanguageAndFeatureChart data construction', () => {
 
   it('pads the full report range with zero-generation days for missing dates', () => {
     const days = [
-      makeUserDayData({ day: '2024-01-01', totals_by_language_feature: [makeLanguageEntry('typescript', 5)] }),
-      makeUserDayData({ day: '2024-01-03', totals_by_language_feature: [makeLanguageEntry('typescript', 3)] }),
+      makeUserDay({ day: '2024-01-01', totals_by_language_feature: [makeLanguageFeatureTotal('typescript', 'code_completion', { code_generation_activity_count: 5 })] }),
+      makeUserDay({ day: '2024-01-03', totals_by_language_feature: [makeLanguageFeatureTotal('typescript', 'code_completion', { code_generation_activity_count: 3 })] }),
     ];
 
     const result = buildLanguageBarChartData(days, '2024-01-01', '2024-01-03');
@@ -93,12 +55,12 @@ describe('UserActivityByLanguageAndFeatureChart data construction', () => {
 
   it('excludes "unknown" and empty-string languages', () => {
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
         totals_by_language_feature: [
-          makeLanguageEntry('typescript', 5),
-          makeLanguageEntry('unknown', 10),
-          makeLanguageEntry('', 2),
+          makeLanguageFeatureTotal('typescript', 'code_completion', { code_generation_activity_count: 5 }),
+          makeLanguageFeatureTotal('unknown', 'code_completion', { code_generation_activity_count: 10 }),
+          makeLanguageFeatureTotal('', 'code_completion', { code_generation_activity_count: 2 }),
         ],
       }),
     ];
@@ -110,7 +72,7 @@ describe('UserActivityByLanguageAndFeatureChart data construction', () => {
 
   it('filters out datasets where every day has zero generations', () => {
     const days = [
-      makeUserDayData({ day: '2024-01-01', totals_by_language_feature: [makeLanguageEntry('typescript', 5)] }),
+      makeUserDay({ day: '2024-01-01', totals_by_language_feature: [makeLanguageFeatureTotal('typescript', 'code_completion', { code_generation_activity_count: 5 })] }),
     ];
 
     const result = buildLanguageBarChartData(days, '2024-01-01', '2024-01-02');
@@ -121,11 +83,11 @@ describe('UserActivityByLanguageAndFeatureChart data construction', () => {
 
   it('uses shared language colors from chartColors', () => {
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
         totals_by_language_feature: [
-          makeLanguageEntry('go', 1),
-          makeLanguageEntry('rust', 2),
+          makeLanguageFeatureTotal('go', 'code_completion', { code_generation_activity_count: 1 }),
+          makeLanguageFeatureTotal('rust', 'code_completion', { code_generation_activity_count: 2 }),
         ],
       }),
     ];
@@ -151,10 +113,10 @@ describe('UserActivityByLanguageAndFeatureChart data construction', () => {
       'typescript',
     ];
     const days = [
-      makeUserDayData({
+      makeUserDay({
         day: '2024-01-01',
         totals_by_language_feature: languages.map((language, index) =>
-          makeLanguageEntry(language, index + 1)
+          makeLanguageFeatureTotal(language, 'code_completion', { code_generation_activity_count: index + 1 })
         ),
       }),
     ];

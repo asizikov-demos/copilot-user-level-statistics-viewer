@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserSummary } from '../../../../types/metrics';
+import { makeUserSummary } from '../../../../__tests__/factories/aggregatedMetrics';
 import UsersSummarySection from '../sections/UsersSummarySection';
 import UsersTableSection from '../sections/UsersTableSection';
 
@@ -11,8 +12,9 @@ vi.mock('@primer/live-region-element', () => ({
   announceFromElement: vi.fn(() => Promise.resolve()),
 }));
 
+// An active user who used every surface; all values are explicit because shared defaults are zeros.
 function makeUser(overrides: Partial<UserSummary> = {}): UserSummary {
-  return {
+  return makeUserSummary({
     user_login: 'octocat',
     user_id: 1,
     total_user_initiated_interactions: 10,
@@ -43,7 +45,7 @@ function makeUser(overrides: Partial<UserSummary> = {}): UserSummary {
       version: 'v1',
     },
     ...overrides,
-  };
+  });
 }
 
 function renderTable(users: UserSummary[], onUserClick = vi.fn()) {
