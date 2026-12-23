@@ -59,6 +59,7 @@ describe('SideNav', () => {
       expect(button.querySelector('svg')?.getAttribute('width')).toBe('16');
       expect(button.querySelector('svg')?.getAttribute('height')).toBe('16');
     }
+    // Decorative icons have no accessible name, so the Octicon class is the only way to identify which icon renders.
     expect(within(nav).getByRole('button', { name: 'Model Usage' }).querySelector('.octicon-ai-model')).not.toBeNull();
   });
 
@@ -101,6 +102,7 @@ describe('SideNav', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(toggle.getAttribute('aria-controls')).toBe('main-navigation');
     const nav = screen.getByRole('navigation', { name: 'Main navigation' });
+    // Collapsed labels stay in the accessible name but are visually hidden; jsdom loads no CSS, so check the utility class.
     for (const { label } of NAV_ITEMS) {
       const button = within(nav).getByRole('button', { name: label });
       expect(button.querySelector('.sr-only')?.textContent).toBe(label);

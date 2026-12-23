@@ -82,6 +82,7 @@ afterEach(() => {
 describe('AppThemeProvider', () => {
   it('uses deterministic light markup before restoring a stored preference', () => {
     localStorage.setItem('copilot-metrics-theme', 'dimmed');
+    // Server rendering is the behaviour under test: prerendered HTML must not depend on the stored theme.
     expect(renderToString(<AppThemeProvider><Controls /></AppThemeProvider>)).toContain('data-color-mode="light"');
 
     render(<AppThemeProvider><Controls /></AppThemeProvider>);

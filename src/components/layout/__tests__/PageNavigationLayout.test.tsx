@@ -33,6 +33,7 @@ describe('page navigation layout', () => {
 
   it('reserves rail space only while sections are rendered', () => {
     const { rerender } = render(<Home />);
+    // The rail is reserved by a CSS Module class; jsdom has no layout, so the class is the observable behaviour.
     const content = screen.getByText('Page content').parentElement?.parentElement;
     expect(content?.classList.contains(styles.withContextPanel)).toBe(false);
 
