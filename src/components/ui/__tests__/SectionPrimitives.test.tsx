@@ -71,7 +71,7 @@ describe('StatsCardGroup', () => {
 
   it('renders nothing without items', () => {
     const { container } = render(<StatsCardGroup items={[]} renderItem={() => null} />);
-    expect(container.innerHTML).toBe('');
+    expect(container.firstChild).toBeNull();
   });
 });
 
