@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 
-import { renderToStaticMarkup } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import MetricsTable, { type TableColumn } from '../MetricsTable';
@@ -25,7 +24,7 @@ afterEach(cleanup);
 
 describe('MetricsTable', () => {
   it('exposes sort state through aria-sort and aligned sort buttons', () => {
-    const markup = renderToStaticMarkup(
+    render(
       <MetricsTable
         data={ROWS}
         columns={COLUMNS}
@@ -33,11 +32,17 @@ describe('MetricsTable', () => {
         onSortChange={() => undefined}
       />
     );
+    const nameHeader = screen.getByRole('columnheader', { name: 'Name' });
+    const countHeader = screen.getByRole('columnheader', { name: 'Count' });
 
-    expect(markup).toContain('data-component="MetricsTable"');
-    expect(markup).toMatch(/<th scope="col" class="px-6 py-3 text-left" aria-sort="none"><button type="button" class="[^"]+" data-align="start">Name/);
-    expect(markup).toMatch(/aria-sort="descending"><button type="button" class="[^"]+" data-align="end">Count/);
-    expect(markup).toContain('data-direction="desc"');
+    expect(nameHeader.getAttribute('scope')).toBe('col');
+    expect(nameHeader.getAttribute('aria-sort')).toBe('none');
+    expect(countHeader.getAttribute('aria-sort')).toBe('descending');
+    // data-align is the CSS hook that aligns the sort button with its column; nothing accessible exposes it.
+    expect(within(nameHeader).getByRole('button', { name: 'Name' }).getAttribute('data-align')).toBe('start');
+    expect(within(countHeader).getByRole('button', { name: 'Count' }).getAttribute('data-align')).toBe('end');
+    // The sort indicator is aria-hidden; its direction hook is the only signal of the rendered glyph.
+    expect(countHeader.querySelector('[aria-hidden="true"]')?.getAttribute('data-direction')).toBe('desc');
   });
 
   it('paginates at the configured size with a partial last page and no show-all action', () => {
