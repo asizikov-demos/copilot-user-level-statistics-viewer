@@ -15,3 +15,4 @@ updates:
     exclude-paths:
       # Regenerate gh-aw workflows from their Markdown sources instead.
       - ".github/workflows/*.lock.yml"
+      - ".github/workflows/agentics-maintenance.yml"
