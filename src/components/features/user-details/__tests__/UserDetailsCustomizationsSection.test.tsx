@@ -1,19 +1,15 @@
 // @vitest-environment jsdom
-import type { ReactElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+import type { ComponentProps } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { chooseOption, expectSelected } from '../../../../__tests__/helpers/simpleSelect';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CompositionChartProps } from '../../../charts/CompositionChart';
 import type { UserDetailsViewModel } from '../../../../read-models/userDetails';
 import type { CliCustomizationSummary } from '../../../../types/cliCustomizations';
 import { NavigationProvider } from '../../../../state/NavigationContext';
-import TablePagination from '../../../ui/TablePagination';
 import UserDetailsCustomizationsSection from '../sections/UserDetailsCustomizationsSection';
 import UserDetailsView from '../UserDetailsView';
-import ActivityCalendar from '../day-details/ActivityCalendar';
-import DayDetailsModal from '../day-details/DayDetailsModal';
+import type DayDetailsModal from '../day-details/DayDetailsModal';
 import {
   makeAgentActivity,
   makeCustomizationDaySummary,
@@ -24,8 +20,9 @@ import {
   makeUserDetailsViewModel,
 } from './helpers/userDetailsFixtures';
 
-const { compositionChart } = vi.hoisted(() => ({
+const { compositionChart, dayDetailsModal } = vi.hoisted(() => ({
   compositionChart: vi.fn<(props: CompositionChartProps) => void>(),
+  dayDetailsModal: vi.fn<(props: ComponentProps<typeof DayDetailsModal>) => void>(),
 }));
 
 vi.mock('../../../charts/CompositionChart', () => ({
@@ -34,31 +31,35 @@ vi.mock('../../../charts/CompositionChart', () => ({
     return <div>{props.label}</div>;
   },
 }));
-vi.mock('../day-details/DayDetailsModal', () => ({ default: () => null }));
+vi.mock('../day-details/DayDetailsModal', async (importOriginal) => {
+  const { default: Modal } = await importOriginal<typeof import('../day-details/DayDetailsModal')>();
+  return {
+    default: (props: ComponentProps<typeof DayDetailsModal>) => {
+      dayDetailsModal(props);
+      return <Modal {...props} />;
+    },
+  };
+});
 vi.mock('react-chartjs-2', () => {
   const Stub = () => null;
   return { Bar: Stub, Line: Stub, Radar: Stub, Chart: Stub, Doughnut: Stub, Pie: Stub };
 });
 
-let renderer: ReactTestRenderer | undefined;
-
-afterEach(async () => {
-  cleanup();
-  await act(async () => { renderer?.unmount(); });
-  renderer = undefined;
+beforeEach(() => {
+  compositionChart.mockClear();
+  dayDetailsModal.mockClear();
 });
-
-async function mount(element: ReactElement) {
-  await act(async () => { renderer = create(element); });
-  return renderer!;
-}
 
 function renderPeriod(summaries: CliCustomizationSummary[]) {
   return <UserDetailsCustomizationsSection sectionId="customizations" summaries={summaries} />;
 }
 
-function cellText(row: ReactTestInstance): string[] {
-  return row.findAllByType('td').map(cell => cell.children.join(''));
+function cellText(row: HTMLElement): (string | null)[] {
+  return within(row).getAllByRole('cell').map(cell => cell.textContent);
+}
+
+function itemRows(region: HTMLElement) {
+  return within(region).getAllByRole('row').slice(1);
 }
 
 function renderProfile(model: UserDetailsViewModel) {
@@ -79,14 +80,24 @@ describe('UserDetailsCustomizationsSection', () => {
         activeUsers: 1, promptTokens: 20, outputTokens: 10, avgTokensPerRequest: 1.5, models: [],
       }],
     };
-    const markup = renderToStaticMarkup(renderProfile(model));
-    expect(markup).toContain('id="user-details-client-activity"');
-    expect(markup).not.toContain('id="user-details-client-sessions"');
-    expect(markup).toContain('aria-label="Client activity measure: Model requests"');
-    expect(markup).toContain('OpenCode');
-    expect(markup).not.toContain('data-testid="user-details-empty-state"');
-    model.userDetails.clientTraffic.summary.reportedRecords = 0;
-    expect(renderToStaticMarkup(renderProfile(model))).not.toContain('id="user-details-client-activity"');
+    const { container, rerender } = render(renderProfile(model));
+    expect(container.querySelector('#user-details-client-activity')).not.toBeNull();
+    expect(container.querySelector('#user-details-client-sessions')).toBeNull();
+    expectSelected('Client activity measure', 'Model requests');
+    expect(screen.getAllByText('OpenCode').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('user-details-empty-state')).toBeNull();
+    const { userDetails } = model;
+    rerender(renderProfile({
+      ...model,
+      userDetails: {
+        ...userDetails,
+        clientTraffic: {
+          ...userDetails.clientTraffic,
+          summary: { ...userDetails.clientTraffic.summary, reportedRecords: 0 },
+        },
+      },
+    }));
+    expect(container.querySelector('#user-details-client-activity')).toBeNull();
   });
 
   describe('visibility', () => {
@@ -100,32 +111,34 @@ describe('UserDetailsCustomizationsSection', () => {
         ],
       },
     ])('hides the section with $case', ({ summaries }) => {
-      expect(renderToStaticMarkup(renderPeriod(summaries))).toBe('');
+      const { container } = render(renderPeriod(summaries));
+      expect(container.firstChild).toBeNull();
     });
 
     it('renders collapsed category disclosures with labeled interaction counts', () => {
-      const markup = renderToStaticMarkup(renderPeriod([
+      const { container } = render(renderPeriod([
         { ...makeCustomizationSummary('skill', 7, [makeCustomizationItem('review', 1)]), observedInteractions: 11 },
         { ...makeCustomizationSummary('custom_agent', 7, [makeCustomizationItem('reviewer', 1)]), observedInteractions: 7 },
         { ...makeCustomizationSummary('mcp', 14, [makeCustomizationItem('server', 1)]), observedInteractions: 6 },
         { ...makeCustomizationSummary('slash_cmd', 3, [makeCustomizationItem('custom', 1)]), observedInteractions: 3 },
       ]));
 
-      expect(markup).toContain('>Customizations</h2>');
-      expect(markup).toContain('Reported invocations, agent starts, and MCP connection attempts by item.');
-      expect(markup).toContain('>Reported items</h3>');
-      expect(markup.match(/aria-expanded="false"/g) ?? []).toHaveLength(4);
-      expect(markup).not.toContain('<table');
-      expect(markup).not.toContain('>1 item</span>');
-      for (const label of ['Skills', 'Custom agents', 'MCP servers', 'Slash commands']) {
-        expect(markup).toContain(label);
+      expect(screen.getByRole('heading', { level: 2, name: 'Customizations' })).toBeTruthy();
+      expect(screen.getByText('Reported invocations, agent starts, and MCP connection attempts by item.')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 3, name: 'Reported items' })).toBeTruthy();
+      expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(4);
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByText('1 item')).toBeNull();
+      for (const name of [
+        /^Skills\s*11 reported invocations$/,
+        /^Custom agents\s*7 reported starts$/,
+        /^MCP servers\s*6 reported connection attempts$/,
+        /^Slash commands\s*3 reported invocations$/,
+      ]) {
+        expect(screen.getByRole('button', { name, expanded: false })).toBeTruthy();
       }
-      expect(markup).toContain('>11 reported invocations</span>');
-      expect(markup).toContain('>7 reported starts</span>');
-      expect(markup).toContain('>6 reported connection attempts</span>');
-      expect(markup).toContain('>3 reported invocations</span>');
       for (const icon of ['octicon-book', 'octicon-copilot', 'octicon-mcp', 'octicon-command-palette']) {
-        expect(markup).toContain(icon);
+        expect(container.querySelector(`svg.${icon}`)).not.toBeNull();
       }
     });
 
@@ -140,15 +153,13 @@ describe('UserDetailsCustomizationsSection', () => {
         ...makeCustomizationSummary(category, 1, [makeCustomizationItem('reported-item', count)]),
         observedInteractions: count,
       }));
-      compositionChart.mockClear();
-
-      const markup = renderToStaticMarkup(renderPeriod(data));
+      render(renderPeriod(data));
 
       expect(compositionChart).toHaveBeenCalledTimes(4);
       for (const measure of ['Reported invocations', 'Reported starts', 'Connection attempts']) {
-        expect(markup).toContain(measure);
+        expect(screen.getAllByText(measure).length).toBeGreaterThan(0);
       }
-      expect(markup).not.toContain('Totals and shares cover reported per-record top-five items only, not all activity.');
+      expect(screen.queryByText('Totals and shares cover reported per-record top-five items only, not all activity.')).toBeNull();
       expect(compositionChart.mock.calls.map(([props]) => ({
         label: props.label,
         unit: props.unit,
@@ -160,7 +171,7 @@ describe('UserDetailsCustomizationsSection', () => {
         { label: 'Invocations by slash command', unit: 'invocations', entries: [{ label: 'reported-item', value: 1 }] },
       ]);
       for (const title of ['Skills', 'Custom agents', 'MCP servers', 'Slash commands']) {
-        expect(markup).toContain(title);
+        expect(screen.getByRole('heading', { name: title })).toBeTruthy();
       }
     });
 
@@ -169,14 +180,12 @@ describe('UserDetailsCustomizationsSection', () => {
         ...makeCustomizationSummary('skill', null, [makeCustomizationItem('review', 5)]),
         observedInteractions: 5,
       };
-      compositionChart.mockClear();
+      render(renderPeriod([summary]));
 
-      const markup = renderToStaticMarkup(renderPeriod([summary]));
-
-      expect(markup).toContain('id="customizations"');
-      expect(markup).toContain('Reported invocations, agent starts, and MCP connection attempts by item.');
-      expect(markup).not.toContain('<table');
-      expect(markup).not.toContain('Totals and shares cover reported per-record top-five items only, not all activity.');
+      expect(screen.getByRole('region', { name: 'Customizations' }).id).toBe('customizations');
+      expect(screen.getByText('Reported invocations, agent starts, and MCP connection attempts by item.')).toBeTruthy();
+      expect(screen.queryByRole('table')).toBeNull();
+      expect(screen.queryByText('Totals and shares cover reported per-record top-five items only, not all activity.')).toBeNull();
       expect(compositionChart).toHaveBeenCalledTimes(1);
       expect(compositionChart.mock.calls[0][0]).toMatchObject({
         label: 'Invocations by skill',
@@ -193,111 +202,110 @@ describe('UserDetailsCustomizationsSection', () => {
       const unknown = makeCustomizationSummary('mcp', 1, [
         makeCustomizationItem('server', 4, { interactionCount: null }),
       ]);
-      compositionChart.mockClear();
+      render(renderPeriod([knownZero, unknown]));
 
-      const markup = renderToStaticMarkup(renderPeriod([knownZero, unknown]));
-
-      expect(markup).toContain('No invocations reported');
-      expect(markup).toContain('Reported counts unavailable');
+      expect(screen.getByText('No invocations reported')).toBeTruthy();
+      expect(screen.getAllByText('Reported counts unavailable').length).toBeGreaterThan(0);
       expect(compositionChart).not.toHaveBeenCalled();
     });
 
     it('renders reported zero counts and omits categories with missing counts', () => {
-      const markup = renderToStaticMarkup(renderPeriod([
+      render(renderPeriod([
         { ...makeCustomizationSummary('skill', 0), observedInteractions: 0 },
         { ...makeCustomizationSummary('custom_agent', 0), observedInteractions: 0 },
         makeCustomizationSummary('mcp', null),
         makeCustomizationSummary('slash_cmd', null),
       ]));
-      const reportedItemsMarkup = markup.slice(markup.indexOf('>Reported items</h3>'));
+      const reportedItems = within(screen.getByRole('heading', { name: 'Reported items' }).parentElement!.parentElement!);
 
-      expect(reportedItemsMarkup).toContain('>0 reported invocations</span>');
-      expect(reportedItemsMarkup).toContain('>0 reported starts</span>');
-      expect(reportedItemsMarkup).not.toContain('MCP servers');
-      expect(reportedItemsMarkup).not.toContain('Slash commands');
-      expect(markup).not.toContain('Not reported');
-      expect(markup).not.toContain('aria-expanded');
+      expect(reportedItems.getByText('0 reported invocations')).toBeTruthy();
+      expect(reportedItems.getByText('0 reported starts')).toBeTruthy();
+      expect(reportedItems.queryByText('MCP servers')).toBeNull();
+      expect(reportedItems.queryByText('Slash commands')).toBeNull();
+      expect(screen.queryByText('Not reported')).toBeNull();
+      expect(screen.queryByRole('button')).toBeNull();
     });
   });
 
   describe('expansion', () => {
-    it.each(['period', 'day'] as const)('shows unavailable item values as dashes in %s mode', async mode => {
+    it.each(['period', 'day'] as const)('shows unavailable item values as dashes in %s mode', mode => {
       const items = [makeCustomizationItem('other', 0, {
         interactionCount: null,
         daysInvoked: null,
         averagePerDay: null,
       })];
-      const root = (await mount(mode === 'period'
+      render(mode === 'period'
         ? renderPeriod([makeCustomizationSummary('skill', 2, items)])
         : <UserDetailsCustomizationsSection sectionId="daily-customizations" mode="day"
             summaries={[makeCustomizationDaySummary('skill', 2, items)]} />,
-      )).root;
-      expect(root.findByType('button').findAllByType('span').some(span => span.children.join('') === 'Counts unavailable')).toBe(true);
-      await act(async () => { root.findByType('button').props.onClick(); });
-      const region = root.findByProps({ role: 'region' });
-      expect(cellText(region.findByType('tbody').findByType('tr')).slice(1)).toEqual(['-', '-', '-']);
-      expect(region.findAllByType(TablePagination)).toHaveLength(0);
-      expect(region.findAllByType('p')).toHaveLength(0);
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^Skills\s*Counts unavailable$/ }));
+      const region = screen.getByRole('region', { name: 'Skills reported items' });
+      expect(itemRows(region)).toHaveLength(1);
+      expect(cellText(itemRows(region)[0]).slice(1)).toEqual(['-', '-', '-']);
+      expect(within(region).queryByRole('group', { name: 'Pagination for skills items' })).toBeNull();
+      expect(region.querySelector('p')).toBeNull();
     });
 
-    it('expands category rows independently and labels each item region', async () => {
-      const root = (await mount(renderPeriod([
+    it('expands category rows independently and labels each item region', () => {
+      render(renderPeriod([
         makeCustomizationSummary('skill', 2, [
           makeCustomizationItem('other', 11, { daysInvoked: 2, averagePerDay: 5.5 }),
         ]),
         makeCustomizationSummary('custom_agent', 1, [makeCustomizationItem('reviewer', 2)]),
         makeCustomizationSummary('mcp', 1, [makeCustomizationItem('server', 4)]),
         makeCustomizationSummary('slash_cmd', 1, [makeCustomizationItem('custom', 1)]),
-      ]))).root;
-      const buttons = root.findAllByType('button');
-      expect(buttons).toHaveLength(4);
-      expect(buttons.every(button => button.props['aria-expanded'] === false)).toBe(true);
+      ]));
+      expect(screen.getAllByRole('button', { expanded: false })).toHaveLength(4);
+      const skillsButton = screen.getByRole('button', { name: /^Skills/ });
+      const reportedRegions = () => screen.getAllByRole('region', { name: /reported items$/ });
 
-      await act(async () => { buttons[0].props.onClick(); });
-      const skills = root.findByProps({ role: 'region' });
-      expect(root.findByProps({ id: buttons[0].props['aria-controls'] }).findByProps({ role: 'region' })).toBe(skills);
-      expect(skills.props['aria-label']).toBe('Skills reported items');
-      expect(cellText(skills.findByType('tbody').findAllByType('tr')[0]).slice(1)).toEqual(['11', '2', '5.5']);
-      expect(skills.findAllByType('td')[0].findByType('span').children.join('')).toBe(' (custom)');
+      fireEvent.click(skillsButton);
+      const skills = screen.getByRole('region', { name: 'Skills reported items' });
+      expect(reportedRegions()).toEqual([skills]);
+      expect(document.getElementById(skillsButton.getAttribute('aria-controls')!)?.contains(skills)).toBe(true);
+      expect(cellText(itemRows(skills)[0])).toEqual(['other (custom)', '11', '2', '5.5']);
 
-      for (const button of buttons.slice(1)) {
-        await act(async () => { button.props.onClick(); });
+      for (const category of ['Custom agents', 'MCP servers', 'Slash commands']) {
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${category}`) }));
+        expect(screen.getByRole('region', { name: `${category} reported items` })).toBeTruthy();
       }
-      expect(root.findAllByProps({ role: 'region' })).toHaveLength(4);
-      const mcp = root.findByProps({ 'aria-label': 'MCP servers reported items' });
-      expect(mcp.findAllByType('th').map(cell => cell.children.join(''))).toEqual([
+      expect(reportedRegions()).toHaveLength(4);
+      const mcp = screen.getByRole('region', { name: 'MCP servers reported items' });
+      expect(within(mcp).getAllByRole('columnheader').map(cell => cell.textContent)).toEqual([
         'Name', 'Connection attempts', 'Days with attempts', 'Avg. / day',
       ]);
 
-      await act(async () => { buttons[0].props.onClick(); });
-      expect(root.findAllByProps({ role: 'region' })).toHaveLength(3);
-      expect(buttons[0].props['aria-expanded']).toBe(false);
+      fireEvent.click(skillsButton);
+      expect(reportedRegions()).toHaveLength(3);
+      expect(screen.queryByRole('region', { name: 'Skills reported items' })).toBeNull();
+      expect(skillsButton.getAttribute('aria-expanded')).toBe('false');
     });
 
-    it('paginates nested item rows and preserves reported zero values and category disclosure', async () => {
+    it('paginates nested item rows and preserves reported zero values and category disclosure', () => {
       const items = ['a', 'b', 'c', 'd', 'e'].map(name => makeCustomizationItem(name, 1));
-      const root = (await mount(renderPeriod([
+      render(renderPeriod([
         makeCustomizationSummary('skill', 5, [...items, makeCustomizationItem('zero', 0)]),
-      ]))).root;
+      ]));
 
-      await act(async () => { root.findByType('button').props.onClick(); });
-      const region = root.findByProps({ role: 'region' });
-      const rows = () => region.findByType('tbody').findAllByType('tr');
-      expect(rows()).toHaveLength(5);
+      const disclosure = screen.getByRole('button', { name: /^Skills/ });
+      fireEvent.click(disclosure);
+      const region = screen.getByRole('region', { name: 'Skills reported items' });
+      expect(itemRows(region)).toHaveLength(5);
 
-      await act(async () => { region.findByType(TablePagination).props.onPageChange(2); });
-      expect(rows()).toHaveLength(1);
-      expect(cellText(rows()[0]).slice(1)).toEqual(['0', '0', '-']);
+      fireEvent.click(within(region).getByRole('link', { name: 'Page 2' }));
+      expect(itemRows(region)).toHaveLength(1);
+      expect(cellText(itemRows(region)[0])).toEqual(['zero', '0', '0', '-']);
 
-      await act(async () => { region.findByType(TablePagination).props.onPageChange(1); });
-      expect(rows()).toHaveLength(5);
-      expect(region.findAllByType('button')).toHaveLength(0);
-      await act(async () => { root.findByType('button').props.onClick(); });
-      expect(root.findAllByProps({ role: 'region' })).toHaveLength(0);
+      fireEvent.click(within(region).getByRole('link', { name: 'Page 1' }));
+      expect(itemRows(region)).toHaveLength(5);
+      expect(within(region).queryByRole('button')).toBeNull();
+      fireEvent.click(disclosure);
+      expect(screen.queryByRole('region', { name: 'Skills reported items' })).toBeNull();
     });
 
-    it('uses day-local copy in the daily view', async () => {
-      const root = (await mount(
+    it('uses day-local copy in the daily view', () => {
+      render(
         <UserDetailsCustomizationsSection
           sectionId="daily-customizations"
           mode="day"
@@ -306,39 +314,45 @@ describe('UserDetailsCustomizationsSection', () => {
             observedInteractions: 2,
           }]}
         />,
-      )).root;
+      );
 
-      expect(root.findAllByType('p')[0].children.join(''))
-        .toBe('Reported invocations, agent starts, and MCP connection attempts by item.');
-      expect(root.findByType('button').findAllByType('span').some(span => span.children.join('') === '2 reported starts')).toBe(true);
-
-      await act(async () => { root.findByType('button').props.onClick(); });
-      expect(root.findByProps({ role: 'region' }).findByType('table')).toBeDefined();
+      expect(screen.getByText('Reported invocations, agent starts, and MCP connection attempts by item.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: /^Custom agents\s*2 reported starts$/ }));
+      expect(within(screen.getByRole('region', { name: 'Custom agents reported items' })).getByRole('table')).toBeTruthy();
     });
   });
 
   describe('on the user profile', () => {
-    it('projects day-local reporting on navigation and closes/reset calendar state when users change', async () => {
+    it('projects day-local reporting on navigation and resets calendar state when users change', () => {
       const firstDay = makeUserDay({ client_telemetry_present: false, usage_metrics_requirements: { met: [], unmet: ['vscode'], unknown: [] } });
       const secondDay = makeUserDay({ day: '2024-01-16', client_telemetry_present: true, usage_metrics_requirements: { met: [], unmet: [], unknown: ['raw-component'] } });
       const profile = (userId: number) => renderProfile(makeUserDetailsViewModel({
         userId, userLogin: `user-${userId}`,
         userDetails: makeUserDetails({ days: userId === 1 ? [firstDay, secondDay] : [makeUserDay()] }),
       }));
-      const root = (await mount(profile(1))).root;
-      const modal = () => root.findByType(DayDetailsModal);
-      await act(async () => { root.findByType(ActivityCalendar).props.onDayClick(firstDay.day, firstDay); });
-      expect(modal().props.isOpen).toBe(true);
-      expect(modal().props.reportingQuality).toMatchObject({ day: firstDay.day, telemetryStatus: 'missing', requirementCounts: { unmet: 1, unknown: 0 } });
-      await act(async () => { modal().props.onNavigateDay(1); });
-      expect(modal().props.dayMetrics).toBe(secondDay);
-      expect(modal().props.reportingQuality).toMatchObject({ day: secondDay.day, telemetryStatus: 'received', requirementCounts: { unmet: 0, unknown: 1 } });
-      await act(async () => { modal().props.onNavigateDay(1); });
-      expect(modal().props.reportingQuality).toMatchObject({ telemetryStatus: 'unreported', requirements: null });
-      await act(async () => { renderer!.update(profile(2)); });
-      expect(modal().props.isOpen).toBe(false);
-      expect(modal().props.dayMetrics).toBeUndefined();
-      expect(root.findByType(ActivityCalendar).props.reportingQuality.serverOnlyDays).toBe(0);
+      const { rerender } = render(profile(1));
+      const modalProps = () => dayDetailsModal.mock.lastCall![0];
+      const nextDay = () => within(screen.getByRole('dialog')).getByRole('button', { name: /^Next day/ });
+
+      expect(screen.getAllByTestId('server-only-day')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Jan 15' }));
+      expect(screen.getByRole('dialog', { name: /January 15/ })).toBeTruthy();
+      expect(modalProps().reportingQuality).toMatchObject({ day: firstDay.day, telemetryStatus: 'missing', requirementCounts: { unmet: 1, unknown: 0 } });
+
+      fireEvent.click(nextDay());
+      expect(screen.getByRole('dialog', { name: /January 16/ })).toBeTruthy();
+      expect(modalProps().dayMetrics).toBe(secondDay);
+      expect(modalProps().reportingQuality).toMatchObject({ day: secondDay.day, telemetryStatus: 'received', requirementCounts: { unmet: 0, unknown: 1 } });
+
+      fireEvent.click(nextDay());
+      expect(within(screen.getByRole('dialog')).getByText('No activity recorded')).toBeTruthy();
+      expect(modalProps().reportingQuality).toMatchObject({ telemetryStatus: 'unreported', requirements: null });
+
+      rerender(profile(2));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(modalProps().dayMetrics).toBeUndefined();
+      expect(screen.queryByTestId('server-only-day')).toBeNull();
+      expect(screen.getByText('Telemetry status was not reported for this upload.')).toBeTruthy();
     });
 
     it('keeps section keys unique and resets section state when switching users', async () => {
@@ -383,7 +397,7 @@ describe('UserDetailsCustomizationsSection', () => {
     });
 
     it('renders customizations without unrelated activity sections', () => {
-      const markup = renderToStaticMarkup(renderProfile(makeUserDetailsViewModel({
+      const { container } = render(renderProfile(makeUserDetailsViewModel({
         userDetails: makeUserDetails({
           cliCustomizations: [{
             ...makeCustomizationSummary('skill', 2, [makeCustomizationItem('other', 7)]),
@@ -392,8 +406,8 @@ describe('UserDetailsCustomizationsSection', () => {
         }),
       })));
 
-      expect(markup).toContain('id="user-details-cli-customizations"');
-      expect(markup).toContain('>7 reported invocations</span>');
+      expect(container.querySelector('#user-details-cli-customizations')).not.toBeNull();
+      expect(screen.getByRole('button', { name: /^Skills\s*7 reported invocations$/ })).toBeTruthy();
       for (const id of [
         'user-details-client-activity',
         'user-details-feature-activity',
@@ -402,7 +416,7 @@ describe('UserDetailsCustomizationsSection', () => {
         'user-details-vscode-agents',
         'user-details-agent-activity',
       ]) {
-        expect(markup).not.toContain(`id="${id}"`);
+        expect(container.querySelector(`#${id}`)).toBeNull();
       }
     });
 
@@ -410,20 +424,20 @@ describe('UserDetailsCustomizationsSection', () => {
       { case: 'VS Code Agents sessions and messages', vscodeAgents: { sessions: 2, userInputs: 7, requests: null } },
       { case: 'VS Code Agents reported-zero messages', vscodeAgents: { sessions: null, userInputs: 0, requests: null } },
     ])('shows agent activity for $case', ({ vscodeAgents }) => {
-      const markup = renderToStaticMarkup(renderProfile(makeUserDetailsViewModel({
+      const { container } = render(renderProfile(makeUserDetailsViewModel({
         userDetails: makeUserDetails({ agentActivity: makeAgentActivity({ vscodeAgents }) }),
       })));
 
-      expect(markup).toContain('id="user-details-agent-activity"');
-      expect(markup).toContain('Daily agent sessions');
-      expect(markup).toContain('aria-label="Agent activity measure: Sessions"');
-      expect(markup).not.toContain('id="user-details-vscode-agents"');
-      expect(markup).not.toContain('Token Usage');
-      expect(markup).not.toContain('Daily CLI Sessions');
+      expect(container.querySelector('#user-details-agent-activity')).not.toBeNull();
+      expect(screen.getByText('Daily agent sessions')).toBeTruthy();
+      expectSelected('Agent activity measure', 'Sessions');
+      expect(container.querySelector('#user-details-vscode-agents')).toBeNull();
+      expect(screen.queryByText('Token Usage')).toBeNull();
+      expect(screen.queryByText('Daily CLI Sessions')).toBeNull();
     });
 
     it('keeps reported-zero CLI rows without missing-metric panels', () => {
-      const markup = renderToStaticMarkup(renderProfile(makeUserDetailsViewModel({
+      const { container } = render(renderProfile(makeUserDetailsViewModel({
         userDetails: makeUserDetails({
           agentActivity: makeAgentActivity({ cli: { sessions: 0, userInputs: 0, requests: 0 } }),
           days: [makeUserDay({
@@ -435,13 +449,13 @@ describe('UserDetailsCustomizationsSection', () => {
         }),
       })));
 
-      expect(markup).toContain('id="user-details-client-activity"');
-      expect(markup).toContain('id="user-details-agent-activity"');
-      expect(markup).toContain('<span>Copilot CLI</span>');
-      expect(markup).not.toMatch(/active users/i);
-      expect(markup).not.toContain('Not reported');
-      expect(markup).not.toContain('No client activity data available');
-      expect(markup).not.toContain('Daily Client Interactions');
+      expect(container.querySelector('#user-details-client-activity')).not.toBeNull();
+      expect(container.querySelector('#user-details-agent-activity')).not.toBeNull();
+      expect(screen.getAllByText('Copilot CLI').length).toBeGreaterThan(0);
+      expect(container.textContent).not.toMatch(/active users/i);
+      expect(screen.queryByText('Not reported')).toBeNull();
+      expect(screen.queryByText('No client activity data available')).toBeNull();
+      expect(screen.queryByText('Daily Client Interactions')).toBeNull();
     });
   });
 });

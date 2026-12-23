@@ -1,8 +1,10 @@
 import type { AggregatedMetrics, UserDetailedMetrics } from '../types/aggregatedMetrics';
 import type { UserSummary } from '../types/metrics';
 import type { SelectedUser } from '../types/navigation';
-import type { DailyCliTokenData } from '../domain/calculators/metricCalculators';
-import { mapReportRangeData } from '../utils/timeSeries';
+import type { DailyCliTokenData, ModeImpactData } from '../domain/calculators/metricCalculators';
+import { isActiveAutoModeFeature } from '../domain/autoMode';
+import { isCliFeature } from '../domain/featureCategories';
+import { mapReportRangeData, padSeriesWithDefaults } from '../utils/timeSeries';
 import { generateDateRange } from '../utils/formatters';
 import { normalizeIDEKey } from '../utils/ideMetadata';
 import type { DayReportingQuality } from '../types/reportingQuality';
@@ -40,6 +42,64 @@ export interface UserDetailsViewModel {
   interactionRank: UserInteractionRank;
   userLogin: string;
   userId: number;
+}
+
+export function selectUserDetailsImpact(userDetails: UserDetailedMetrics) {
+  const reportDays = generateDateRange(userDetails.reportStartDay, userDetails.reportEndDay);
+  function pad(data: ModeImpactData[]): ModeImpactData[] {
+    if (data.length === 0) return [];
+    const totalUniqueUsers = data[0]?.totalUniqueUsers ?? 0;
+    return padSeriesWithDefaults(reportDays, new Map(data.map(entry => [entry.date, entry])), date => ({
+      date, locAdded: 0, locDeleted: 0, netChange: 0, userCount: 0, totalUniqueUsers,
+    }));
+  }
+
+  const combined = pad(userDetails.dailyCombinedImpact);
+  return {
+    combined,
+    hasCombinedImpactData: combined.some(entry => entry.locAdded !== 0 || entry.locDeleted !== 0),
+    agent: pad(userDetails.dailyAgentImpact),
+    ask: pad(userDetails.dailyAskModeImpact),
+    completion: pad(userDetails.dailyCompletionImpact),
+    copilotApp: pad(userDetails.dailyCopilotAppImpact),
+    cli: pad(userDetails.dailyCliImpact),
+  };
+}
+
+export function selectUserDetailsActivity(userDetails: UserDetailedMetrics, userSummary: UserSummary) {
+  const { days, featureAggregates, ideAggregates, languageFeatureAggregates, modelFeatureAggregates } = userDetails;
+  const usedCodeReview = userSummary.used_copilot_code_review_active || userSummary.used_copilot_code_review_passive;
+  const copilotAppVersions = days.flatMap(day => {
+    const version = day.totals_by_copilot_app?.last_known_app_version;
+    return version && version.app_version.length > 0 ? [{ ...version }] : [];
+  });
+  const hasClientActivity = ideAggregates.length > 0
+    || userDetails.clientTraffic.summary.reportedRecords > 0
+    || days.some(day => day.totals_by_cli != null)
+    || featureAggregates.some(feature => isCliFeature(feature.feature))
+    || copilotAppVersions.length > 0;
+
+  return {
+    usedCodeReview,
+    usedAutoMode: userSummary.used_auto_mode ?? modelFeatureAggregates.some(isActiveAutoModeFeature),
+    copilotAppVersions,
+    hasClientActivity,
+    hasDetailedActivity: hasClientActivity
+      || featureAggregates.length > 0
+      || languageFeatureAggregates.length > 0
+      || modelFeatureAggregates.length > 0
+      || userDetails.presentationSummary.modelActivity.rows.length > 0,
+    showCloudAgentsUsage: userSummary.used_copilot_coding_agent || usedCodeReview,
+    cloudAgentsUsageData: mapReportRangeData(
+      days, userDetails.reportStartDay, userDetails.reportEndDay, day => day.day,
+      (date, day) => ({
+        date,
+        cloudAgent: day?.used_copilot_coding_agent ? 1 : 0,
+        codeReviewActive: day?.used_copilot_code_review_active ? 1 : 0,
+        codeReviewPassive: day?.used_copilot_code_review_passive ? 1 : 0,
+      }),
+    ),
+  };
 }
 
 export interface UserDetailsHeaderReadModel {

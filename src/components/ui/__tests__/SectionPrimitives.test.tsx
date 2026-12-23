@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it } from 'vitest';
 import DisclosureSection from '../DisclosureSection';
 import ExpandableInlineList from '../ExpandableInlineList';
@@ -72,28 +73,19 @@ describe('StatsCardGroup', () => {
 });
 
 describe('DisclosureSection', () => {
-  it('toggles content and the chevron state', async () => {
-    let renderer: ReactTestRenderer | undefined;
-    await act(async () => {
-      renderer = create(<DisclosureSection label="Details"><p>Hidden content</p></DisclosureSection>);
-    });
+  it('toggles content and the chevron state', () => {
+    render(<DisclosureSection label="Details"><p>Hidden content</p></DisclosureSection>);
+    const button = screen.getByRole('button', { name: 'Details', expanded: false });
+    const chevron = button.querySelector('svg');
+    expect(chevron?.getAttribute('width')).toBe('16');
+    expect(chevron?.getAttribute('height')).toBe('16');
+    expect(screen.queryByText('Hidden content')).toBeNull();
 
-    try {
-      const root = renderer!.root;
-      const button = root.findByType('button');
-      expect(button.props['aria-expanded']).toBe(false);
-      expect(button.findByType('svg').props.width).toBe(16);
-      expect(button.findByType('svg').props.height).toBe(16);
-      expect(root.findAllByType('p')).toHaveLength(0);
+    fireEvent.click(button);
 
-      await act(async () => { button.props.onClick(); });
-
-      expect(root.findByType('button').props['aria-expanded']).toBe(true);
-      expect(root.findByProps({ 'data-expanded': 'true' })).toBeDefined();
-      expect(root.findByType('p').children).toEqual(['Hidden content']);
-    } finally {
-      await act(async () => { renderer?.unmount(); });
-    }
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(button.querySelector('[data-expanded="true"]')).not.toBeNull();
+    expect(screen.getByText('Hidden content').tagName).toBe('P');
   });
 });
 

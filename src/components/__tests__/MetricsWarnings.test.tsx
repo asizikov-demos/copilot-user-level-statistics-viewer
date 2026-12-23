@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ChangeEvent } from 'react';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeMetric } from '../../__tests__/factories/metrics';
 import { aggregateMetrics } from '../../domain/metricsAggregator';
@@ -38,7 +38,6 @@ const partialUpload: ParseAndAggregateResult = {
   integrity: { duplicateRecords: 0, conflictingRecords: 0, conflictingUserDays: 0 },
 };
 
-let renderer: ReactTestRenderer;
 let metrics: ReturnType<typeof useMetrics>;
 let upload: ReturnType<typeof useFileUpload>;
 
@@ -66,33 +65,25 @@ async function uploadFiles() {
 }
 
 function bannerCount() {
-  return renderer.root.findAllByProps({ 'data-upload-warning': true }).length;
+  return document.querySelectorAll('[data-upload-warning]').length;
 }
 
 function reportLimitation() {
-  const label = renderer.root.findByType('article').findAllByType('strong').find(
-    element => element.children.includes('Upload limitation:')
-  );
-  return label?.parent?.children.filter(child => typeof child === 'string').join('');
+  return within(screen.getByRole('article')).queryByText('Upload limitation:')?.parentElement?.textContent;
 }
 
-async function dismissBanner() {
-  await act(async () => {
-    renderer.root.findByProps({ 'data-upload-warning': true }).findByType('button').props.onClick();
-  });
+function dismissBanner() {
+  fireEvent.click(screen.getByRole('button', { name: /dismiss/i }));
 }
 
 beforeEach(async () => {
   vi.clearAllMocks();
   worker.parseAndAggregate.mockResolvedValue(partialUpload);
-  await act(async () => {
-    renderer = create(<MetricsContextProvider><TestApp /></MetricsContextProvider>);
-  });
+  render(<MetricsContextProvider><TestApp /></MetricsContextProvider>);
   await act(uploadFiles);
 });
 
-afterEach(async () => {
-  await act(async () => renderer.unmount());
+afterEach(() => {
   vi.unstubAllGlobals();
 });
 
@@ -144,7 +135,7 @@ describe('dataset transitions', () => {
   });
 
   it('keeps the same report and warning lifetime on idle loss until re-upload', async () => {
-    await dismissBanner();
+    dismissBanner();
     const warning = metrics.warning;
     await act(async () => worker.onCrash.mock.calls[0][0]());
     expect(metrics.status).toBe('detailsLost');
@@ -181,8 +172,7 @@ describe('upload warning lifetime', () => {
     expect(warning).toContain('report.ndjson line 2: client_telemetry_present must be true, false or null');
     expect(warning).toContain('(+2 more)');
     expect(warning).toContain('broken.ndjson: read failed');
-    expect(renderer.root.findByProps({ 'data-upload-warning': true }).findAllByProps({ description: warning }).length)
-      .toBeGreaterThan(0);
+    expect(document.querySelector('[data-upload-warning]')?.textContent).toContain(warning);
     expect(reportLimitation()).toContain(warning);
   });
 
@@ -249,7 +239,7 @@ describe('upload warning lifetime', () => {
     expect(bannerCount()).toBe(1);
     expect(reportLimitation()).toContain(warning);
 
-    await dismissBanner();
+    dismissBanner();
 
     expect(bannerCount()).toBe(0);
     expect(metrics.warning).toBe(warning);
@@ -257,18 +247,18 @@ describe('upload warning lifetime', () => {
   });
 
   it('clears the report warning and dismissal state on reset', async () => {
-    await dismissBanner();
+    dismissBanner();
     await act(async () => metrics.resetMetrics());
 
     expect(metrics.warning).toBeNull();
     expect(metrics.isWarningDismissed).toBe(false);
     expect(metrics.aggregatedMetrics).toBeNull();
     expect(bannerCount()).toBe(0);
-    expect(renderer.root.findAllByType('article')).toHaveLength(0);
+    expect(screen.queryByRole('article')).toBeNull();
   });
 
   it('clears the old limitation when a new upload starts and keeps a clean report warning-free', async () => {
-    await dismissBanner();
+    dismissBanner();
     let finishUpload!: (value: typeof partialUpload) => void;
     worker.parseAndAggregate.mockReturnValue(new Promise<typeof partialUpload>(resolve => {
       finishUpload = resolve;
@@ -281,7 +271,7 @@ describe('upload warning lifetime', () => {
     expect(metrics.isLoading).toBe(true);
     expect(metrics.warning).toBeNull();
     expect(metrics.isWarningDismissed).toBe(false);
-    expect(renderer.root.findAllByType('article')).toHaveLength(0);
+    expect(screen.queryByRole('article')).toBeNull();
 
     await act(async () => {
       finishUpload({
@@ -297,7 +287,7 @@ describe('upload warning lifetime', () => {
 
   it('shows the banner again when the next upload has the same warning', async () => {
     const warning = metrics.warning;
-    await dismissBanner();
+    dismissBanner();
     await act(uploadFiles);
 
     expect(metrics.warning).toBe(warning);

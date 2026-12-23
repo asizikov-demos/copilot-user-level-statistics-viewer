@@ -1,4 +1,5 @@
-import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { ChartData, ChartOptions } from 'chart.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SurfaceProductivityReadModel } from '../../../../read-models/surfaceProductivity';
@@ -40,21 +41,13 @@ const model: Pick<SurfaceProductivityReadModel, 'dailyProductivity' | 'reportSta
   ],
 };
 
-function textContent(node: ReactTestInstance | string): string {
-  return typeof node === 'string' ? node : node.children.map(textContent).join('');
-}
-
 describe('SurfaceProductivityTrendChart', () => {
-  let renderer: ReactTestRenderer | undefined;
-
-  afterEach(async () => {
-    await act(async () => { renderer?.unmount(); });
-    renderer = undefined;
+  afterEach(() => {
     line.mockClear();
   });
 
-  it('fills the report range and keeps metric selection local to the chart', async () => {
-    await act(async () => { renderer = create(<SurfaceProductivityTrendChart model={model} />); });
+  it('fills the report range and keeps metric selection local to the chart', () => {
+    render(<SurfaceProductivityTrendChart model={model} />);
 
     expect(line.mock.lastCall![0].data.labels).toEqual(['Jan 15', 'Jan 16', 'Jan 17']);
     expect(line.mock.lastCall![0].data.datasets.map(dataset => dataset.data)).toEqual([
@@ -63,9 +56,7 @@ describe('SurfaceProductivityTrendChart', () => {
       [0, 0, 1],
     ]);
 
-    await act(async () => {
-      renderer!.root.findAllByType('button').find(button => textContent(button) === 'Daily net LOC')!.props.onClick();
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Daily net LOC' }));
 
     expect(line.mock.lastCall![0].data.datasets.map(dataset => dataset.data)).toEqual([
       [3, 0, -2],

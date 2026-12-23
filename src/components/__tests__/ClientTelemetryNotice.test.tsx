@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
+import { fireEvent, render, screen } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { describe, expect, it, vi } from 'vitest';
 import { makeAggregatedMetrics } from '../../__tests__/factories/aggregatedMetrics';
 import {
@@ -43,23 +44,14 @@ describe('client telemetry notice', () => {
     expect(renderToStaticMarkup(<ClientTelemetryNotice warnings={[]} />)).toBe('');
   });
 
-  it('discloses three observed versions initially and expands to show all', async () => {
+  it('discloses three observed versions initially and expands to show all', () => {
     const warnings = ['1.135.0', '1.136.0', '1.137.0', '1.138.0'].map(version => makeWarning({ version }));
-    let renderer: ReactTestRenderer | undefined;
-    try {
-      await act(async () => {
-        renderer = create(<ClientTelemetryNotice warnings={warnings} />);
-      });
-      expect(renderer!.root.findAllByType('li')).toHaveLength(3);
-      expect(renderer!.root.findByType('button').props['aria-expanded']).toBe(false);
-      await act(async () => { renderer!.root.findByType('button').props.onClick(); });
-      expect(renderer!.root.findAllByType('li')).toHaveLength(4);
-      expect(renderer!.root.findByType('button').props['aria-expanded']).toBe(true);
-      await act(async () => { renderer!.root.findByType('button').props.onClick(); });
-      expect(renderer!.root.findAllByType('li')).toHaveLength(3);
-    } finally {
-      await act(async () => { renderer?.unmount(); });
-    }
+    render(<ClientTelemetryNotice warnings={warnings} />);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { expanded: true }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('keeps October inference separate as disclosed historical guidance for older exports', () => {
