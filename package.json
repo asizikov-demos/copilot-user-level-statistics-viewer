@@ -16,7 +16,6 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
-    "test:ui-review": "node --test scripts/tests/prepare-ui-review.mjs .github/workflows/__tests__/ui-consistency-review.node.mjs",
     "anonymize:report": "node --experimental-strip-types data-utils/anonymize-report.ts",
     "update:plugins": "node --experimental-strip-types data-utils/update-plugin-versions.ts"
   },

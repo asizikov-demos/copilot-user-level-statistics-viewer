@@ -49,8 +49,3 @@ Copilot code review checks reuse and consistency with the
 
 For allowed imports and shared vs. feature-specific ownership, see
 [dependency boundaries](architecture.md#dependency-boundaries).
-
-### Advisory UI review workflow
-
-For review scope, safe publication, packet limits, or workflow validation,
-see [UI consistency review](ui-consistency-review.md).

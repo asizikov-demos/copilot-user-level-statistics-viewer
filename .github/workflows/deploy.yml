@@ -33,9 +33,6 @@ jobs:
           - name: Run tests
             run: npm run test:run
 
-          - name: Run UI review tests
-            run: npm run test:ui-review
-
   build:
     runs-on: ubuntu-latest
     steps:
