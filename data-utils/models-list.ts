@@ -1,4 +1,3 @@
-#!/usr/bin/env ts-node
 /* eslint-disable no-console */
 
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
