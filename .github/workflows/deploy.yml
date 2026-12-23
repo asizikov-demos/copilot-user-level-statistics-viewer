@@ -83,7 +83,7 @@ jobs:
         run: node --test scripts/tests/upload-dashboard.mjs
         
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v4.0.0
+        uses: actions/upload-pages-artifact@v5.0.0
         if: github.ref == 'refs/heads/main'
         with:
           path: ./out
