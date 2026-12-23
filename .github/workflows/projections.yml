@@ -111,7 +111,7 @@ jobs:
           artifact-ids: ${{ needs.projections.outputs.image-id }}
           path: ${{ runner.temp }}/dependency-comparison
 
-      # The interactive report needs a web worker, which the tab's preview does not run,
+      # The interactive report needs a web worker, which does not start in the tab's preview,
       # so this publishes a static page instead. The fixed artifact name makes later
       # pushes update the same artifact.
       - name: Publish to the pull request's Artifacts tab
@@ -134,14 +134,15 @@ jobs:
             <meta charset=\"utf-8\">
             <title>Dependency comparison</title>
             <style>
-              body { margin: 24px; background: #fff; color: #1f2328; font: 14px/1.5 system-ui, sans-serif; }
+              body { margin: 24px; background: #fff; color: #1f2328; font: 14px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
               img { max-width: 100%; height: auto; }
             </style>
             <h1>Dependency comparison</h1>
             <p>Compares base <code>\(env.BASE_SHA)</code> with merge commit <code>\(env.GITHUB_SHA)</code>,
             for pull request head <code>\(env.HEAD_SHA)</code>.</p>
-            <p>This picture is static. The interactive report is linked from the summary of the
-            <a href=\"\(env.RUN_URL)\" target=\"_blank\" rel=\"noopener\">workflow run</a>.</p>
+            <p>This picture is static. The interactive report is linked from the summary of the workflow run:<br>
+            <a href=\"\(env.RUN_URL)\" target=\"_blank\" rel=\"noopener\">\(env.RUN_URL)</a><br>
+            GitHub blocks links in this preview, so copy the address if it does not open.</p>
             <img src=\"data:image/png;base64,\($image)\" alt=\"Graph of the packages that differ between the base and this pull request\">
             </html>" |
             {type: "embedded_html", body: ., commit_oid: env.HEAD_SHA}' > request.json
