@@ -2,7 +2,14 @@
 
 ## Project Overview
 
-Next.js App Router single-page application. TypeScript, Tailwind CSS, Chart.js for visualization. Static export only (`output: 'export'`) — no SSR, no API routes. Deployed to GitHub Pages. See `docs/project-overview.md` for full architecture, data flow, and code organization.
+Next.js App Router SPA with TypeScript, Tailwind, and Chart.js. Static export only (`output: 'export'`): no SSR or API routes.
+
+[Project overview](docs/project-overview.md) routes you to the guide for the area you're changing:
+
+- Import, worker, state, report window, or layer ownership: [Architecture](docs/architecture.md).
+- Metric behavior: [Adoption and impact](docs/adoption-and-impact.md), [clients and reporting quality](docs/client-metrics.md), [users and day details](docs/user-profiles.md), or [models and Fusion](docs/model-metrics.md).
+- Primer, theming, navigation, tables, or UI tests: [UI guide](docs/ui-guide.md). For chart changes, read the [chart instructions](.github/instructions/charts.instructions.md).
+- Workflow or deployment changes: [CI workflows](docs/ci-workflows.md), [advisory UI review](docs/ui-consistency-review.md), or [deployment](docs/deployment.md).
 
 ## Critical Architecture Constraint
 

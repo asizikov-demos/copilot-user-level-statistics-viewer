@@ -46,7 +46,7 @@ npm run benchmark:worker  # Measure the production worker (3 runs, scale 2)
 ## Documentation
 
 - [Data format and demo sample](docs/data-format.md)
-- [Project overview and architecture](docs/project-overview.md)
+- [Project overview and contributor guides](docs/project-overview.md)
 - [Deployment](docs/deployment.md)
 - [CI workflows](docs/ci-workflows.md): projections, Actions lockfile, agentic workflows
 - [Worker benchmark](docs/worker-benchmark.md)
