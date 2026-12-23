@@ -181,4 +181,4 @@ When an open PR loses UI relevance, a deterministic, freshness-guarded job repla
 
 Preparation runs only for same-repository PRs (or manual dispatch) and loads its automation helper at the immutable workflow-source SHA, so workflow/helper changes work before merge. Review policies still come from the default branch; reviewed application code is never executed.
 
-Validate preparation and workflow wiring with `node --test scripts/tests/prepare-ui-review.mjs .github/workflows/__tests__/ui-consistency-review.node.mjs`; regenerate the lock with `gh aw compile ui-consistency-review --validate`, preserving `.gitattributes`' `merge=ours` rule.
+Validate preparation and workflow wiring with `npm run test:ui-review`, which also runs in CI's `validate` job. Regenerate the lock with `gh aw compile ui-consistency-review --validate`, preserving `.gitattributes`' `merge=ours` rule.
