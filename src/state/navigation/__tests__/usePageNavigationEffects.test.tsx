@@ -109,6 +109,25 @@ describe('usePageNavigationEffects', () => {
     expect(scrollTo).toHaveBeenCalledWith({ left: 0, top: 600, behavior: 'instant' });
   });
 
+  it('keeps no position for an uploader entry left from before a reload', () => {
+    stop();
+    const host = createMemoryHost();
+    // Entry 2 of the earlier page load; after the reload the next report entry is also 2.
+    host.history.pushState({ metricsViewer: { report: null, entry: 2, parent: false } }, '', '/');
+    host.history.pushState(null, '', '/');
+    history = new ReportHistory(host);
+    stop = history.start();
+    render(<Page history={history} readyEntry={null} />);
+
+    act(() => host.history.back());
+    expect(history.getSnapshot()).toMatchObject({ report: null, entry: 2, cause: 'traverse' });
+    setScroll(500);
+    act(() => history.openReport(7));
+
+    expect(history.getSnapshot()).toMatchObject({ report: 7, entry: 2 });
+    expect(history.scrollPosition(2)).toBeUndefined();
+  });
+
   it('stops waiting for a traversed page once navigation moves on', async () => {
     const { rerender } = render(<Page history={history} readyEntry={null} />);
     const users = openUserDetailsFromScrolledUsers();
