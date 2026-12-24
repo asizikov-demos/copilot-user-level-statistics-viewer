@@ -5,6 +5,7 @@ import { Button, NavList, Tooltip } from '@primer/react';
 import { SidebarCollapseIcon, SidebarExpandIcon } from '@primer/octicons-react';
 import { useNavigation } from '../../state/NavigationContext';
 import { isNavItemActive, NAV_ITEMS } from './navigationItems';
+import { preloadSection } from './routes/sectionPrefetch';
 import styles from './AppShell.module.css';
 
 interface SideNavProps {
@@ -28,6 +29,8 @@ const SideNav: React.FC<SideNavProps> = ({ collapsed, onToggle }) => {
               type="button"
               className={styles.item}
               onClick={() => navigateTo(view)}
+              onMouseEnter={() => void preloadSection(view)}
+              onFocus={() => void preloadSection(view)}
               tooltipText={collapsed ? label : undefined}
               aria-current={isNavItemActive(item, currentView) ? 'page' : undefined}
             >

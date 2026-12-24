@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyChartTheme, ChartJS, registerChartJS } from './chartSetup';
-import { LIGHT_THEME_TOKEN_FALLBACKS, resetChartThemeCache } from './chartTheme';
+import { LIGHT_THEME_TOKEN_FALLBACKS, refreshChartTheme, resetChartThemeCache } from './chartTheme';
+
+function stubMutedForeground(color: string) {
+  vi.stubGlobal('document', { documentElement: {} });
+  vi.stubGlobal('getComputedStyle', () => ({
+    getPropertyValue: (name: string) => (name === '--fgColor-muted' ? color : ''),
+  }));
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -23,16 +30,28 @@ describe('registerChartJS', () => {
   });
 });
 
-describe('applyChartTheme', () => {
-  it('re-reads document tokens when refreshed', () => {
+describe('chart theme refresh', () => {
+  it('re-themes loaded Chart.js defaults when the document theme changes', () => {
     applyChartTheme();
-    vi.stubGlobal('document', { documentElement: {} });
-    vi.stubGlobal('getComputedStyle', () => ({
-      getPropertyValue: (name: string) => (name === '--fgColor-muted' ? '#010203' : ''),
-    }));
+    stubMutedForeground('#010203');
 
-    applyChartTheme({ refresh: true });
+    refreshChartTheme();
 
     expect(ChartJS.defaults.color).toBe('rgb(1, 2, 3)');
+  });
+
+  it('themes Chart.js loaded after a theme switch and keeps following later switches', async () => {
+    vi.resetModules();
+    const theme = await import('./chartTheme');
+    stubMutedForeground('#040506');
+    theme.refreshChartTheme();
+
+    const setup = await import('./chartSetup');
+    setup.registerChartJS();
+    expect(setup.ChartJS.defaults.color).toBe('rgb(4, 5, 6)');
+
+    stubMutedForeground('#070809');
+    theme.refreshChartTheme();
+    expect(setup.ChartJS.defaults.color).toBe('rgb(7, 8, 9)');
   });
 });

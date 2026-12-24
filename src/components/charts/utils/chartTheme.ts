@@ -89,6 +89,26 @@ export function resetChartThemeCache(): void {
   resolvedTokens.clear();
 }
 
+const refreshListeners = new Set<() => void>();
+
+/**
+ * Registers a callback for document theme changes. Chart.js setup subscribes when it loads,
+ * so the app shell can refresh chart tokens without downloading Chart.js.
+ */
+export function onChartThemeRefresh(listener: () => void): () => void {
+  refreshListeners.add(listener);
+  return () => refreshListeners.delete(listener);
+}
+
+/**
+ * Re-reads tokens after the document theme changes and notifies loaded chart modules.
+ * Modules that load later read the current tokens themselves.
+ */
+export function refreshChartTheme(): void {
+  resetChartThemeCache();
+  refreshListeners.forEach(listener => listener());
+}
+
 interface ParsedColor {
   r: number;
   g: number;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render } from '@testing-library/react';
+import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AggregatedMetrics } from '../../../../types/aggregatedMetrics';
 import { VIEW_MODES } from '../../../../types/navigation';
@@ -82,39 +82,21 @@ vi.mock('../../../../read-models/surfaceProductivity', () => ({
   selectSurfaceProductivityReadModel: mocks.selectors.selectSurfaceProductivityReadModel,
 }));
 
-vi.mock('../../../features/about', () => ({ AboutView: mocks.stubView('AboutView') }));
-vi.mock('../../../features/ai-credits', () => ({ AiCreditsView: mocks.stubView('AiCreditsView') }));
-vi.mock('../../../features/customizations/CustomizationsView', () => ({
-  default: mocks.stubView('CustomizationsView'),
-}));
-vi.mock('../../../features/clients', () => ({ ClientsView: mocks.stubView('ClientsView') }));
-vi.mock('../../../features/executive-summary', () => ({
-  ExecutiveSummaryView: mocks.stubView('ExecutiveSummaryView'),
-}));
-vi.mock('../../../features/models', () => ({ ModelDetailsView: mocks.stubView('ModelDetailsView') }));
-vi.mock('../../../features/ai-adoption-phases', () => ({
-  AiAdoptionPhaseView: mocks.stubView('AiAdoptionPhaseView'),
-}));
-vi.mock('../../../features/adoption', () => ({
-  CopilotAdoptionView: mocks.stubView('CopilotAdoptionView'),
-  CopilotAppAdoptionView: mocks.stubView('CopilotAppAdoptionView'),
-}));
-vi.mock('../../../features/client-versions', () => ({
-  FleetHealthView: mocks.stubView('FleetHealthView'),
-}));
-vi.mock('../../../features/impact', () => ({
-  CopilotImpactView: mocks.stubView('CopilotImpactView'),
-}));
-vi.mock('../../../features/languages', () => ({
-  LanguagesView: mocks.stubView('LanguagesView'),
-}));
-vi.mock('../../../features/overview', () => ({
-  OverviewDashboard: mocks.stubView('OverviewDashboard'),
-}));
-vi.mock('../../../features/users', () => ({ UsersView: mocks.stubView('UsersView') }));
-vi.mock('../../../features/surface-productivity', () => ({
-  SurfaceProductivityView: mocks.stubView('SurfaceProductivityView'),
-}));
+vi.mock('../../../features/about/AboutView', () => ({ default: mocks.stubView('AboutView') }));
+vi.mock('../../../features/ai-credits/AiCreditsView', () => ({ default: mocks.stubView('AiCreditsView') }));
+vi.mock('../../../features/customizations/CustomizationsView', () => ({ default: mocks.stubView('CustomizationsView') }));
+vi.mock('../../../features/clients/ClientsView', () => ({ default: mocks.stubView('ClientsView') }));
+vi.mock('../../../features/executive-summary/ExecutiveSummaryView', () => ({ default: mocks.stubView('ExecutiveSummaryView') }));
+vi.mock('../../../features/models/ModelDetailsView', () => ({ default: mocks.stubView('ModelDetailsView') }));
+vi.mock('../../../features/ai-adoption-phases/AiAdoptionPhaseView', () => ({ default: mocks.stubView('AiAdoptionPhaseView') }));
+vi.mock('../../../features/adoption/CopilotAdoptionView', () => ({ default: mocks.stubView('CopilotAdoptionView') }));
+vi.mock('../../../features/adoption/CopilotAppAdoptionView', () => ({ default: mocks.stubView('CopilotAppAdoptionView') }));
+vi.mock('../../../features/client-versions/FleetHealthView', () => ({ default: mocks.stubView('FleetHealthView') }));
+vi.mock('../../../features/impact/CopilotImpactView', () => ({ default: mocks.stubView('CopilotImpactView') }));
+vi.mock('../../../features/languages/LanguagesView', () => ({ default: mocks.stubView('LanguagesView') }));
+vi.mock('../../../features/overview/OverviewDashboard', () => ({ default: mocks.stubView('OverviewDashboard') }));
+vi.mock('../../../features/users/UsersView', () => ({ default: mocks.stubView('UsersView') }));
+vi.mock('../../../features/surface-productivity/SurfaceProductivityView', () => ({ default: mocks.stubView('SurfaceProductivityView') }));
 
 function makeStandardRouteContext(
   overrides: Partial<StandardRouteContext> = {}
@@ -232,11 +214,13 @@ describe('standard route registry', () => {
 
   it.each(ADAPTER_CASES)(
     '$mode adapter selects only its read model and renders $view',
-    ({ mode, view, selector, selectorUsesUserSelect, extraProps }) => {
+    async ({ mode, view, selector, selectorUsesUserSelect, extraProps }) => {
       const context = makeStandardRouteContext();
       const RouteAdapter = resolveStandardRouteAdapter(mode);
 
-      render(<RouteAdapter {...context} />);
+      await act(async () => {
+        render(<RouteAdapter {...context} />);
+      });
 
       const selectorCalls = Object.values(mocks.selectors).reduce(
         (total, fn) => total + fn.mock.calls.length,
