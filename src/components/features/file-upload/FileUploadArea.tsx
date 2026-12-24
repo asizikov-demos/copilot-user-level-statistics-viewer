@@ -5,6 +5,7 @@ import { Banner, Button, ProgressBar, Spinner } from '@primer/react';
 import { FileIcon, UploadIcon } from '@primer/octicons-react';
 import PrivacyNotice from './PrivacyNotice';
 import HowToGetData from './HowToGetData';
+import { DomainMovedModal } from './DomainMovedModal';
 import type { MultiFileProgress } from '../../../workers/metricsWorkerClient';
 
 interface FileUploadAreaProps {
@@ -64,6 +65,7 @@ const FileUploadArea: React.FC<FileUploadAreaProps> = ({
 
   return (
     <div className="max-w-2xl mx-auto space-y-4 py-8">
+      <DomainMovedModal />
       <div className="text-center mb-6">
         <h1 className="text-xl font-semibold text-default mb-1">GitHub Copilot Usage Metrics</h1>
         <p className="text-sm text-muted">Upload your User Level metrics export to explore usage statistics</p>

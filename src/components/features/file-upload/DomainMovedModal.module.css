@@ -1,0 +1,8 @@
+.accentButton {
+  --button-primary-bgColor-rest: var(--bgColor-accent-emphasis);
+  --button-primary-bgColor-hover: color-mix(in srgb, var(--bgColor-accent-emphasis) 90%, var(--bgColor-black));
+  --button-primary-bgColor-active: color-mix(in srgb, var(--bgColor-accent-emphasis) 80%, var(--bgColor-black));
+  --button-primary-borderColor-rest: var(--borderColor-accent-emphasis);
+  --button-primary-borderColor-hover: var(--borderColor-accent-emphasis);
+  --button-primary-fgColor-rest: var(--fgColor-onEmphasis);
+}
