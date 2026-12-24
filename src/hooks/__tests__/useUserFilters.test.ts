@@ -154,4 +154,29 @@ describe('useUserFilters', () => {
     expect(result.current.hasActiveFilters).toBe(false);
     expect(result.current.filteredUsers).toHaveLength(5);
   });
+
+  it('starts from saved filter state with the saved search already applied', () => {
+    const users = [
+      makeUserSummary({ user_id: 1, user_login: 'octocat', used_cli: true, has_server_side_only_telemetry: true }),
+      makeUserSummary({ user_id: 2, user_login: 'octodog', used_cli: true }),
+      makeUserSummary({ user_id: 3, user_login: 'hubot', used_cli: true, has_server_side_only_telemetry: true }),
+    ];
+
+    const { result } = renderHook(() => useUserFilters(users, {
+      searchQuery: ' OCTO ',
+      selectedClients: [],
+      selectedFeatures: ['cli'],
+      serverSideOnlyTelemetry: true,
+    }));
+
+    expect(result.current).toMatchObject({
+      searchQuery: ' OCTO ',
+      selectedFeatures: ['cli'],
+      serverSideOnlyTelemetry: true,
+      isSearchPending: false,
+      hasActiveFilters: true,
+    });
+    expect(result.current.filteredUsers.map(user => user.user_login)).toEqual(['octocat']);
+  });
 });
+
