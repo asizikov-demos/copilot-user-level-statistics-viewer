@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Providers from './providers';
 import { getBasePath } from '../utils/basePath';
+import { APP_TITLE } from '../state/navigation/routes';
 
 const basePath = getBasePath();
 const siteUrl = basePath
@@ -17,7 +18,7 @@ const socialImage = {
 };
 
 export const metadata: Metadata = {
-  title: "GitHub Copilot User Level Metrics Viewer",
+  title: APP_TITLE,
   description: "Made with ❤️ and GitHub Copilot",
   openGraph: {
     type: 'website',

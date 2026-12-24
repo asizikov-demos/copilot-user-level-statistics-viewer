@@ -130,6 +130,36 @@ flowchart LR
    aggregate reference change. Worker loss on the active profile replaces a
    stale retry fallback with upload recovery.
 
+### Navigation and browser history
+
+The report lives only in memory, so the app keeps its own browser history
+instead of a router. [`ReportHistory`](../src/state/navigation/reportHistory.ts)
+is the only code that calls the History API; components use
+[`NavigationContext`](../src/state/NavigationContext.tsx).
+
+- Each page has a hash address from [the route table](../src/state/navigation/routes.ts),
+  such as `#/users` or `#/fleet-health`, which works under the GitHub Pages
+  base path in a static export. The uploader has no hash.
+- Logins never reach the URL, page title, or `history.state`. A user profile
+  uses an opaque per-report number (`#/users/3`) mapped to the user in memory.
+  `history.state.metricsViewer` holds only `{ report, entry, parent }`: the
+  report's random ID (`MetricsContext` assigns one per upload), an entry
+  number, and whether the previous entry is the page's parent. Every entry
+  keeps the Next.js router's own `__`-prefixed keys; without them, Back
+  reloads the page.
+- Back and Forward move between the uploader, sections, and profiles. A page
+  shows the report only when the entry's report ID matches the loaded one
+  (`useIsReportShown`). Back to the uploader keeps the report in memory, so
+  Forward returns to it. **Back to Users** calls `history.back()` when Users
+  opened the profile, otherwise it replaces the entry, so no duplicates pile up.
+- Opening or reloading an address without a report shows the uploader and
+  corrects the address, as do entries of a replaced or reset report and
+  unknown hand-typed addresses. An unknown profile number shows Users.
+  Starting an upload forgets the previous report; **Upload new file** and
+  **Return to upload** add an uploader entry.
+- The page title names the section. New pages scroll to the top. In-page
+  section links scroll and focus without changing the address or history.
+
 ## Code map and ownership
 
 | Location | Responsibility |
@@ -138,7 +168,7 @@ flowchart LR
 | `src/components/layout/` | Shell, navigation, router, typed standard-route registry |
 | `src/components/features/` | Feature views, sections, companions, feature-only charts, CSS modules, and focused tests; route adapters consume feature `index.ts` exports where available |
 | `src/components/ui/`, `src/components/charts/` | Shared primitives, Chart.js visualizations and utilities; charts used by multiple features stay here |
-| `src/state/`, `src/components/MetricsContext.tsx` | Navigation, worker access/lifecycle, aggregate/loading/error/warning state |
+| `src/state/`, `src/components/MetricsContext.tsx` | Navigation and browser history (`state/navigation/`), worker access/lifecycle, aggregate/loading/error/warning state |
 | `src/hooks/`, `src/read-models/` | Upload and reusable interaction hooks; pure feature projections |
 | `src/workers/`, `src/infra/` | Framework-free worker entry, typed client and messages; streaming parser and integrity checks |
 | `src/domain/aggregation/`, `src/domain/calculators/` | Metric-family lifecycles and pure calculations |

@@ -7,6 +7,7 @@ import { useNavigation } from '../../state/NavigationContext';
 import { useMetrics } from '../MetricsContext';
 import { useFileUpload } from '../../hooks/useFileUpload';
 import { useResetAppState } from '../../hooks/useResetAppState';
+import { useIsReportShown } from '../../hooks/useIsReportShown';
 import { FileUploadArea } from '../features/file-upload';
 import { UserDetailsRoute } from '../features/user-details';
 import { StandardRouteOutlet } from './routes';
@@ -14,16 +15,17 @@ import ViewErrorBoundary from './ViewErrorBoundary';
 
 const ViewRouter: React.FC = () => {
   const { status, enterpriseName, aggregatedMetrics, isLoading, error, warning } = useMetrics();
-  const { currentView, selectedUser, selectUser, navigateTo } = useNavigation();
+  const { currentView, selectedUser, selectUser, navigateTo, backToUsers } = useNavigation();
   const { handleFileUpload, handleSampleLoad, uploadProgress } = useFileUpload();
   const resetAppState = useResetAppState();
+  const isReportShown = useIsReportShown();
   const profileUnavailable = currentView === VIEW_MODES.USER_DETAILS && status === 'detailsLost';
 
   const handleUserClick = (userLogin: string, userId: number) => {
     selectUser({ login: userLogin, id: userId });
   };
 
-  if (!aggregatedMetrics) {
+  if (!aggregatedMetrics || !isReportShown) {
     return (
       <FileUploadArea
         onFileUpload={handleFileUpload}
@@ -45,7 +47,7 @@ const ViewRouter: React.FC = () => {
             description="The metrics worker stopped. Summary views still work. Upload your files or load the sample again to restore user details."
             primaryAction={<Banner.PrimaryAction onClick={resetAppState}>Return to upload</Banner.PrimaryAction>}
             secondaryAction={profileUnavailable
-              ? <Banner.SecondaryAction onClick={() => navigateTo(VIEW_MODES.USERS)}>Back to Users</Banner.SecondaryAction>
+              ? <Banner.SecondaryAction onClick={backToUsers}>Back to Users</Banner.SecondaryAction>
               : undefined}
           />
         </div>

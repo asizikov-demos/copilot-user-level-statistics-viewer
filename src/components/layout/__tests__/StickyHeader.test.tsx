@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   resetAppState: vi.fn(),
 }));
 
-vi.mock('../../MetricsContext', () => ({
-  useMetrics: () => ({ hasData: mocks.hasData }),
+vi.mock('../../../hooks/useIsReportShown', () => ({
+  useIsReportShown: () => mocks.hasData,
 }));
 
 vi.mock('../../../state/NavigationContext', () => ({

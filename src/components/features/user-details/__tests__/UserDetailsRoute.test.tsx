@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => {
     selectedUser: null as SelectedUser | null,
     aggregatedMetrics: null as AggregatedMetrics | null,
     navigateTo: vi.fn(),
+    backToUsers: vi.fn(),
     computeUserDetails,
     workerOperations: {
       computeUserDetails,
@@ -58,6 +59,7 @@ vi.mock('../../../../state/NavigationContext', () => ({
     currentView: mocks.currentView,
     selectedUser: mocks.selectedUser,
     navigateTo: mocks.navigateTo,
+    backToUsers: mocks.backToUsers,
   }),
 }));
 
@@ -168,7 +170,7 @@ describe('UserDetailsRoute', () => {
     const { container } = render(<UserDetailsRoute />);
 
     expect(container.firstChild).toBeNull();
-    expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS);
+    expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS, { replace: true });
     expect(mocks.computeUserDetails).not.toHaveBeenCalled();
   });
 
@@ -208,7 +210,7 @@ describe('UserDetailsRoute', () => {
 
     // Primer renders both responsive copies of each banner action in jsdom.
     fireEvent.click(screen.getAllByRole('button', { name: 'Back to Users' })[0]);
-    expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS);
+    expect(mocks.backToUsers).toHaveBeenCalledOnce();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Retry' })[0]);
     expect(mocks.computeUserDetails).toHaveBeenCalledTimes(2);

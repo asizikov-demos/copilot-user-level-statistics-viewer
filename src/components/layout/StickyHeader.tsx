@@ -3,9 +3,9 @@
 import React from 'react';
 import { ActionList, ActionMenu, Button, Header } from '@primer/react';
 import { ListUnorderedIcon, MarkGithubIcon, MoonIcon, SunIcon } from '@primer/octicons-react';
-import { useMetrics } from '../MetricsContext';
 import { useNavigation } from '../../state/NavigationContext';
 import { useResetAppState } from '../../hooks/useResetAppState';
+import { useIsReportShown } from '../../hooks/useIsReportShown';
 import { useAppTheme } from '../../state/AppThemeProvider';
 import { getActiveNavItem, NAV_ITEMS } from './navigationItems';
 import styles from './StickyHeader.module.css';
@@ -19,7 +19,7 @@ interface StickyHeaderProps {
 }
 
 const StickyHeader: React.FC<StickyHeaderProps> = ({ sections, activeSectionId }) => {
-  const { hasData } = useMetrics();
+  const hasData = useIsReportShown();
   const { currentView, navigateTo } = useNavigation();
   const resetAppState = useResetAppState();
   const { theme, setTheme } = useAppTheme();

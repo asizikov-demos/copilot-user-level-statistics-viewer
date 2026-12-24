@@ -2,13 +2,13 @@
 
 import { AppHeader, ViewRouter, StickyHeader, SideNav, ContextPanel, DataInfoBar } from '../components/layout';
 import { Link } from '@primer/react';
-import { useMetrics } from '../components/MetricsContext';
+import { useIsReportShown } from '../hooks/useIsReportShown';
 import { useState } from 'react';
 import styles from '../components/layout/AppShell.module.css';
 import { useContextSections } from '../components/layout/useContextSections';
 
 export default function Home() {
-  const { hasData } = useMetrics();
+  const hasData = useIsReportShown();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { sections, activeId } = useContextSections();
 
