@@ -3,11 +3,12 @@ import { BaseStyles, ThemeProvider } from '@primer/react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { isOriginalGitHubPagesDeployment } from '../../../../utils/deployment';
+import { isGitHubPagesBuild, isOriginalGitHubPagesDeployment } from '../../../../utils/deployment';
 import { DomainMovedModal } from '../DomainMovedModal';
 
 vi.mock(import('../../../../utils/deployment'), async importOriginal => ({
   ...await importOriginal(),
+  isGitHubPagesBuild: vi.fn(),
   isOriginalGitHubPagesDeployment: vi.fn(),
 }));
 
@@ -23,6 +24,7 @@ function renderNotice() {
 
 describe('DomainMovedModal', () => {
   beforeEach(() => {
+    vi.mocked(isGitHubPagesBuild).mockReset().mockReturnValue(true);
     vi.mocked(isOriginalGitHubPagesDeployment).mockReset().mockReturnValue(true);
     window.localStorage.clear();
   });
@@ -35,6 +37,12 @@ describe('DomainMovedModal', () => {
   it('renders nothing during static rendering, even for an eligible visitor', () => {
     expect(renderToString(<DomainMovedModal />)).toBe('');
     expect(isOriginalGitHubPagesDeployment).not.toHaveBeenCalled();
+  });
+
+  it('does not show in builds other than the production Pages build', () => {
+    vi.mocked(isGitHubPagesBuild).mockReturnValue(false);
+    renderNotice();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('does not show on other deployments', () => {
