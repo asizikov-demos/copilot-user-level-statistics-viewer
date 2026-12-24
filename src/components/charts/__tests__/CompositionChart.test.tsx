@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CompositionChart from '../CompositionChart';
 import type { CompositionEntry } from '../utils/compositionChart';
@@ -29,6 +29,7 @@ const rowTexts = (list: HTMLElement) =>
 afterEach(() => {
   cleanup();
   doughnut.mockClear();
+  vi.restoreAllMocks();
 });
 
 describe('CompositionChart', () => {
@@ -119,6 +120,36 @@ describe('CompositionChart', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(otherList?.hidden).toBe(false);
     expect(rowTexts(otherList as HTMLElement)).toEqual(['Go4 generations4.0%', 'Rust2 generations2.0%']);
+  });
+
+  it('middle-truncates long labels while preserving their full name on focus and hover', async () => {
+    const label = 'github-copilot-connector-east-prod';
+    const tailLabel = 'github-copilot-connector-west-prod';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return new DOMRect(0, 0, this.classList.contains('w-max') ? (this.textContent?.length ?? 0) * 8 : 144, 20);
+    });
+    render(
+      <CompositionChart
+        variant="doughnut"
+        entries={[entry(label, 50), entry('One', 20), entry('Two', 15), entry('Three', 10),
+          entry(tailLabel, 4), entry('Five', 1)]}
+        unit="connections"
+        label="MCP servers"
+      />,
+    );
+
+    const trigger = screen.getByRole('button', { name: label });
+    expect(trigger.textContent).toBe('github-…-east-prod');
+    const tooltip = screen.getByText(label, { exact: true });
+    expect(tooltip.matches(':popover-open')).toBe(false);
+    act(() => trigger.focus());
+    expect(tooltip.matches(':popover-open')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: /Other \(2\)/ }));
+    const tailTrigger = screen.getByRole('button', { name: tailLabel });
+    expect(tailTrigger.textContent).toBe('github-…-west-prod');
+    fireEvent.mouseOver(tailTrigger);
+    await waitFor(() => expect(screen.getByText(tailLabel, { exact: true }).matches(':popover-open')).toBe(true));
   });
 
   it('renders nothing without positive values', () => {

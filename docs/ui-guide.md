@@ -78,7 +78,9 @@ particular:
 - Every standalone doughnut uses `CompositionChartCard` (shared
   `ChartContainer` + `CompositionChart`) for headings, spacing, controls,
   and empty states. `CompositionChart` shows at most the top four slices
-  plus expandable Other, with values/shares in an HTML legend. Callers own
+  plus expandable Other, with values/shares in an HTML legend. Labels stay on
+  one line, preserving both ends when truncated; hover or focus a truncated
+  label to read its full name. Callers own
   data preparation, selector state, and units; keep controls available even
   for empty selections. Hide the center total for overlapping populations:
   the sum is not a unique-user count.
