@@ -28,6 +28,15 @@
   --breakpoint-2xl: 87.5rem;
 }
 
+/*
+ * Primer's stock Dialog backdrop is only 40% alpha, so page text stays readable behind modals.
+ * Use a near-black scrim in both themes. Primer's ThemeProvider repeats the theme attributes on its
+ * own element, so match every theme root; three attributes outrank the theme files' two.
+ */
+[data-color-mode][data-light-theme][data-dark-theme] {
+  --overlay-backdrop-bgColor: color-mix(in srgb, var(--bgColor-black) 50%, transparent);
+}
+
 /* Primer overlays (e.g. the header ActionMenu) must stack above the fixed z-50 app shell. */
 #__primerPortalRoot__ {
   z-index: 60;
