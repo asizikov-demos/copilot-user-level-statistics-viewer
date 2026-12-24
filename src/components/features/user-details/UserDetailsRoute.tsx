@@ -10,6 +10,7 @@ import { LazyUserDetailsView } from './lazyUserDetailsView';
 import LoadingState from '../../ui/LoadingState';
 import { useMetrics } from '../../MetricsContext';
 import { runUserDetailsRequest } from './userDetailsRequest';
+import ReportPageReady from '../../ui/ReportPageReady';
 import {
   resolveUserDetailsRouteState,
   type UserDetailsLoadState,
@@ -127,6 +128,7 @@ export default function UserDetailsRoute() {
             <Banner.SecondaryAction onClick={backToUsers}>Back to Users</Banner.SecondaryAction>
           }
         />
+        <ReportPageReady />
       </div>
     );
   }

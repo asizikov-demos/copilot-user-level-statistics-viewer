@@ -58,6 +58,7 @@ vi.mock('../../MetricsContext', () => ({
 }));
 
 vi.mock('../../../state/NavigationContext', () => ({
+  useNavigationEntry: () => null,
   useNavigation: function useNavigation() {
     useContext(ContextRevision);
     return {

@@ -13,6 +13,7 @@ import { UserDetailsRoute } from '../features/user-details';
 import { StandardRouteOutlet } from './routes';
 import { useSectionPrefetch } from './routes/sectionPrefetch';
 import ViewErrorBoundary from './ViewErrorBoundary';
+import ReportPageReady from '../ui/ReportPageReady';
 
 const ViewRouter: React.FC = () => {
   const { status, enterpriseName, aggregatedMetrics, isLoading, error, warning } = useMetrics();
@@ -29,13 +30,16 @@ const ViewRouter: React.FC = () => {
 
   if (!aggregatedMetrics || !isReportShown) {
     return (
-      <FileUploadArea
-        onFileUpload={handleFileUpload}
-        onSampleLoad={handleSampleLoad}
-        isLoading={isLoading}
-        error={error}
-        uploadProgress={uploadProgress}
-      />
+      <>
+        <FileUploadArea
+          onFileUpload={handleFileUpload}
+          onSampleLoad={handleSampleLoad}
+          isLoading={isLoading}
+          error={error}
+          uploadProgress={uploadProgress}
+        />
+        <ReportPageReady />
+      </>
     );
   }
 
@@ -52,6 +56,7 @@ const ViewRouter: React.FC = () => {
               ? <Banner.SecondaryAction onClick={backToUsers}>Back to Users</Banner.SecondaryAction>
               : undefined}
           />
+          {profileUnavailable && <ReportPageReady />}
         </div>
       )}
       <ViewErrorBoundary

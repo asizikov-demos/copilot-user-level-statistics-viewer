@@ -1,11 +1,11 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { Button, Checkbox, FormControl, Label, TextInput } from '@primer/react';
 import { FilterIcon, PeopleIcon, SearchIcon } from '@primer/octicons-react';
 import type { UserSummary } from '../../../../types/metrics';
-import { useUserFilters } from '../../../../hooks/useUserFilters';
-import { useSortableTable } from '../../../../hooks/useSortableTable';
+import { useUserFilters, type UserFilterState } from '../../../../hooks/useUserFilters';
+import { useSortableTable, type SortDirection } from '../../../../hooks/useSortableTable';
 import { usePagedList } from '../../../../hooks/usePagedList';
 import { formatAiCreditCost, formatDeletedLines } from '../../../../utils/formatters';
 import { formatIDEName } from '../../../../utils/ideNames';
@@ -23,9 +23,19 @@ interface UsersTableSectionProps {
   sectionId: string;
   users: UserSummary[];
   onUserClick: (userLogin: string, userId: number) => void;
+  entryKey?: object;
 }
 
 type SortField = 'user_login' | 'total_ai_credits_used' | 'days_active' | 'net_loc_contribution' | 'cloud_agent_days' | 'code_review_days' | 'top_client';
+
+interface UsersTableState extends UserFilterState {
+  sortField: SortField | null;
+  sortDirection: SortDirection;
+  currentPage: number;
+}
+
+// The history store releases these keys when a report is forgotten.
+const savedTables = new WeakMap<object, UsersTableState>();
 
 const USERS_PER_PAGE = 200;
 
@@ -64,10 +74,13 @@ export default function UsersTableSection({
   sectionId,
   users,
   onUserClick,
+  entryKey,
 }: UsersTableSectionProps) {
+  const [initial] = useState(() => entryKey ? savedTables.get(entryKey) : undefined);
   const {
     searchQuery,
     setSearchQuery,
+    isSearchPending,
     selectedClients,
     setSelectedClients,
     selectedFeatures,
@@ -79,17 +92,26 @@ export default function UsersTableSection({
     hasActiveFilters,
     clearFilters,
     filteredUsers,
-  } = useUserFilters(users);
+  } = useUserFilters(users, initial);
   const clientFilterOptions = useMemo(
     () => clientOptions.map(option => ({ ...option, leadingVisual: getIDEIcon(option.value) })),
     [clientOptions]
   );
   const { sortField, sortDirection, sortedItems: sortedUsers, handleSort } = useSortableTable<UserSummary, SortField>(
     filteredUsers,
-    'days_active',
-    'desc'
+    initial?.sortField ?? 'days_active',
+    initial?.sortDirection ?? 'desc'
   );
-  const { currentPage, pagedItems: pagedUsers, setPage: setCurrentPage } = usePagedList(sortedUsers, USERS_PER_PAGE);
+  const { currentPage, pagedItems: pagedUsers, setPage: setCurrentPage } = usePagedList(sortedUsers, USERS_PER_PAGE, initial?.currentPage);
+
+  useLayoutEffect(() => {
+    if (entryKey) {
+      savedTables.set(entryKey, {
+        searchQuery, selectedClients, selectedFeatures, serverSideOnlyTelemetry, sortField, sortDirection,
+        currentPage: isSearchPending ? 1 : currentPage,
+      });
+    }
+  }, [entryKey, searchQuery, isSearchPending, selectedClients, selectedFeatures, serverSideOnlyTelemetry, sortField, sortDirection, currentPage]);
 
   const handleUserClick = (user: UserSummary) => {
     onUserClick(user.user_login, user.user_id);

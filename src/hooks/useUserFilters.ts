@@ -19,19 +19,23 @@ export const USER_FEATURE_FILTERS = [
 
 export type UserFeatureFilter = typeof USER_FEATURE_FILTERS[number]['value'];
 
+export interface UserFilterState {
+  searchQuery: string;
+  selectedClients: string[];
+  selectedFeatures: UserFeatureFilter[];
+  serverSideOnlyTelemetry: boolean;
+}
+
 interface ClientFilterOption {
   value: string;
   label: string;
 }
 
-interface UseUserFiltersResult {
-  searchQuery: string;
+interface UseUserFiltersResult extends UserFilterState {
   setSearchQuery: (value: string) => void;
-  selectedClients: string[];
+  isSearchPending: boolean;
   setSelectedClients: (value: string[]) => void;
-  selectedFeatures: UserFeatureFilter[];
   setSelectedFeatures: (value: UserFeatureFilter[]) => void;
-  serverSideOnlyTelemetry: boolean;
   setServerSideOnlyTelemetry: (value: boolean) => void;
   clientOptions: ClientFilterOption[];
   featureOptions: typeof USER_FEATURE_FILTERS[number][];
@@ -80,12 +84,12 @@ function matchesFeature(user: UserSummary, feature: UserFeatureFilter): boolean 
   }
 }
 
-export function useUserFilters(users: UserSummary[]): UseUserFiltersResult {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
-  const [selectedClients, setSelectedClients] = useState<string[]>([]);
-  const [selectedFeatures, setSelectedFeatures] = useState<UserFeatureFilter[]>([]);
-  const [serverSideOnlyTelemetry, setServerSideOnlyTelemetry] = useState(false);
+export function useUserFilters(users: UserSummary[], initial?: UserFilterState): UseUserFiltersResult {
+  const [searchQuery, setSearchQuery] = useState(initial?.searchQuery ?? '');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState(() => searchQuery.trim().toLowerCase());
+  const [selectedClients, setSelectedClients] = useState<string[]>(initial?.selectedClients ?? []);
+  const [selectedFeatures, setSelectedFeatures] = useState<UserFeatureFilter[]>(initial?.selectedFeatures ?? []);
+  const [serverSideOnlyTelemetry, setServerSideOnlyTelemetry] = useState(initial?.serverSideOnlyTelemetry ?? false);
 
   const clientOptions = useMemo(() => {
     const options = new Map<string, string>();
@@ -161,6 +165,7 @@ export function useUserFilters(users: UserSummary[]): UseUserFiltersResult {
   return {
     searchQuery,
     setSearchQuery,
+    isSearchPending: searchQuery.trim().toLowerCase() !== debouncedSearchQuery,
     selectedClients,
     setSelectedClients,
     selectedFeatures,

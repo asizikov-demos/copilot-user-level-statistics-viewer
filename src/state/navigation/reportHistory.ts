@@ -31,6 +31,7 @@ export interface NavigationSnapshot {
 
 interface HistoryLike {
   readonly state: unknown;
+  scrollRestoration?: ScrollRestoration;
   pushState(data: unknown, unused: string, url?: string): void;
   replaceState(data: unknown, unused: string, url?: string): void;
   back(): void;
@@ -75,6 +76,7 @@ export class ReportHistory {
   private readonly listeners = new Set<() => void>();
   private readonly userTokens = new Map<string, string>();
   private readonly usersByToken = new Map<string, SelectedUser>();
+  private readonly entryKeys = new Map<number, object>();
   /** Next.js keeps its router state in `history.state`; entries must keep it or Back reloads the page. */
   private nextState: Record<string, unknown> = {};
 
@@ -82,10 +84,15 @@ export class ReportHistory {
 
   /** Corrects the current address to the uploader (reports live only in memory) and listens for Back and Forward. */
   start(): () => void {
+    const previousScrollRestoration = this.host.history.scrollRestoration;
+    if (previousScrollRestoration !== undefined) this.host.history.scrollRestoration = 'manual';
     this.captureNextState();
     if (this.activeReport === null) this.write('replace', null, OVERVIEW_ROUTE, false, 'start');
     this.host.addEventListener('popstate', this.handlePopState);
-    return () => this.host.removeEventListener('popstate', this.handlePopState);
+    return () => {
+      this.host.removeEventListener('popstate', this.handlePopState);
+      if (previousScrollRestoration !== undefined) this.host.history.scrollRestoration = previousScrollRestoration;
+    };
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -94,6 +101,11 @@ export class ReportHistory {
   };
 
   getSnapshot = (): NavigationSnapshot => this.snapshot;
+
+  /** Opaque identity for transient UI state; never written to browser history. */
+  entryKey(entry: number): object | undefined {
+    return this.entryKeys.get(entry);
+  }
 
   /** Shows a newly loaded report on Overview. Its user tokens replace the previous report's. */
   openReport(report: number): void {
@@ -107,6 +119,7 @@ export class ReportHistory {
     this.activeReport = null;
     this.userTokens.clear();
     this.usersByToken.clear();
+    this.entryKeys.clear();
   }
 
   /** Drops the report and adds an uploader entry. */
@@ -189,6 +202,7 @@ export class ReportHistory {
   }
 
   private set(report: number | null, route: ReportRoute, entry: number, cause: NavigationCause): void {
+    if (report !== null && !this.entryKeys.has(entry)) this.entryKeys.set(entry, {});
     this.snapshot = { report, route, entry, cause };
     this.listeners.forEach(listener => listener());
   }

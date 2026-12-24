@@ -2,6 +2,7 @@
 
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Banner } from '@primer/react';
+import ReportPageReady from '../ui/ReportPageReady';
 
 interface ViewErrorBoundaryProps {
   children: ReactNode;
@@ -68,6 +69,7 @@ export default class ViewErrorBoundary extends Component<
               </Banner.SecondaryAction>
             }
           />
+          <ReportPageReady />
         </div>
       );
     }

@@ -12,6 +12,10 @@ vi.mock('../../../hooks/useIsReportShown', () => ({
   useIsReportShown: () => true,
 }));
 
+vi.mock('../../../state/NavigationContext', () => ({
+  useReportPage: () => ({ mainRef: null, announcement: '' }),
+}));
+
 vi.mock('../useContextSections', () => ({
   useContextSections: () => ({ sections: mocks.sections, activeId: null }),
 }));
@@ -34,7 +38,7 @@ describe('page navigation layout', () => {
   it('reserves rail space only while sections are rendered', () => {
     const { rerender } = render(<Home />);
     // The rail is reserved by a CSS Module class; jsdom has no layout, so the class is the observable behaviour.
-    const content = screen.getByText('Page content').parentElement?.parentElement;
+    const content = screen.getByRole('main').parentElement?.parentElement;
     expect(content?.classList.contains(styles.withContextPanel)).toBe(false);
 
     mocks.sections = [{ id: 'overview', label: 'Overview' }];

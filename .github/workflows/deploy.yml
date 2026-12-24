@@ -71,11 +71,11 @@ jobs:
         env:
           NODE_ENV: production
 
-      - name: Install Chromium for browser test
+      - name: Install Chromium for browser tests
         if: github.event_name == 'pull_request'
         run: npx playwright install --with-deps chromium --only-shell
 
-      - name: Test upload in Chromium
+      - name: Test the static export in Chromium
         if: github.event_name == 'pull_request'
         run: node --test scripts/tests/upload-dashboard.mjs
         
