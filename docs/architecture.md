@@ -129,6 +129,16 @@ flowchart LR
    overview navigation, and resets on view, selected-user identity, or
    aggregate reference change. Worker loss on the active profile replaces a
    stale retry fallback with upload recovery.
+5. Section views and the user profile download on demand. `routes/sectionViews.ts`
+   wraps each view's `import()` in `lazySection` (`components/ui`), so the upload
+   screen ships neither section code nor Chart.js. Each section shows an empty
+   `status` region for 400 ms, then "Loading <section>…", and a failed download
+   shows "Could not load <section>" with **Try again**. Unlike `React.lazy`, a
+   failure is not cached: retrying or revisiting starts a new download, and
+   render errors still reach `ViewErrorBoundary`. `useSectionPrefetch` downloads
+   Overview while a report processes and the other sections one at a time when
+   idle; sidebar hover or focus and a profile request download theirs early.
+   Loading never changes navigation or history.
 
 ### Navigation and browser history
 
@@ -166,7 +176,7 @@ is the only code that calls the History API; components use
 |---|---|
 | `src/app/` | App Router entry points and providers |
 | `src/components/layout/` | Shell, navigation, router, typed standard-route registry |
-| `src/components/features/` | Feature views, sections, companions, feature-only charts, CSS modules, and focused tests; route adapters consume feature `index.ts` exports where available |
+| `src/components/features/` | Feature views, sections, companions, feature-only charts, CSS modules, and focused tests; route adapters import section views by file path through `routes/sectionViews.ts` so each downloads separately |
 | `src/components/ui/`, `src/components/charts/` | Shared primitives, Chart.js visualizations and utilities; charts used by multiple features stay here |
 | `src/state/`, `src/components/MetricsContext.tsx` | Navigation and browser history (`state/navigation/`), worker access/lifecycle, aggregate/loading/error/warning state |
 | `src/hooks/`, `src/read-models/` | Upload and reusable interaction hooks; pure feature projections |

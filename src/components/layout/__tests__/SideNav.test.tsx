@@ -9,7 +9,10 @@ import { NAV_ITEMS } from '../navigationItems';
 const mocks = vi.hoisted(() => ({
   view: 'overview',
   navigateTo: vi.fn(),
+  preloadSection: vi.fn(() => Promise.resolve()),
 }));
+
+vi.mock('../routes/sectionPrefetch', () => ({ preloadSection: mocks.preloadSection }));
 
 vi.mock('../../../state/NavigationContext', () => ({
   useNavigation: () => ({ currentView: mocks.view, navigateTo: mocks.navigateTo }),
@@ -34,6 +37,7 @@ describe('SideNav', () => {
   beforeEach(() => {
     mocks.view = 'overview';
     mocks.navigateTo.mockClear();
+    mocks.preloadSection.mockClear();
     vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
       matches: false,
       media: query,
@@ -86,6 +90,15 @@ describe('SideNav', () => {
 
     expect(mocks.navigateTo).toHaveBeenCalledTimes(1);
     expect(mocks.navigateTo).toHaveBeenCalledWith('executiveSummary');
+  });
+
+  it('starts downloading a section on hover or keyboard focus without navigating', () => {
+    renderSideNav();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Languages' }));
+    fireEvent.focus(screen.getByRole('button', { name: 'Model Usage' }));
+
+    expect(mocks.preloadSection.mock.calls).toEqual([['languages'], ['modelDetails']]);
+    expect(mocks.navigateTo).not.toHaveBeenCalled();
   });
 
   it('collapses to labeled icons and expands again without losing the active view', () => {

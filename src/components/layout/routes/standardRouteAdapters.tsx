@@ -17,21 +17,24 @@ import {
 } from '../../../read-models/overview';
 import { selectUsersReadModel } from '../../../read-models/users';
 import { selectSurfaceProductivityReadModel } from '../../../read-models/surfaceProductivity';
-import { AboutView } from '../../features/about';
-import { AiCreditsView } from '../../features/ai-credits';
-import CustomizationsView from '../../features/customizations/CustomizationsView';
 import { selectCustomizationsReadModel } from '../../../read-models/customizations';
-import { ClientsView } from '../../features/clients';
-import { ExecutiveSummaryView } from '../../features/executive-summary';
-import { ModelDetailsView } from '../../features/models';
-import { AiAdoptionPhaseView } from '../../features/ai-adoption-phases';
-import { CopilotAdoptionView, CopilotAppAdoptionView } from '../../features/adoption';
-import { FleetHealthView } from '../../features/client-versions';
-import { CopilotImpactView } from '../../features/impact';
-import { LanguagesView } from '../../features/languages';
-import { OverviewDashboard } from '../../features/overview';
-import { UsersView } from '../../features/users';
-import { SurfaceProductivityView } from '../../features/surface-productivity';
+import {
+  AboutView,
+  AiAdoptionPhaseView,
+  AiCreditsView,
+  ClientsView,
+  CopilotAdoptionView,
+  CopilotAppAdoptionView,
+  CopilotImpactView,
+  CustomizationsView,
+  ExecutiveSummaryView,
+  FleetHealthView,
+  LanguagesView,
+  ModelDetailsView,
+  OverviewDashboard,
+  SurfaceProductivityView,
+  UsersView,
+} from './sectionViews';
 
 export interface StandardRouteContext {
   aggregatedMetrics: AggregatedMetrics;

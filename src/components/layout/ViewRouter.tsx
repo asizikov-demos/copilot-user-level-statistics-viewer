@@ -11,6 +11,7 @@ import { useIsReportShown } from '../../hooks/useIsReportShown';
 import { FileUploadArea } from '../features/file-upload';
 import { UserDetailsRoute } from '../features/user-details';
 import { StandardRouteOutlet } from './routes';
+import { useSectionPrefetch } from './routes/sectionPrefetch';
 import ViewErrorBoundary from './ViewErrorBoundary';
 
 const ViewRouter: React.FC = () => {
@@ -19,6 +20,7 @@ const ViewRouter: React.FC = () => {
   const { handleFileUpload, handleSampleLoad, uploadProgress } = useFileUpload();
   const resetAppState = useResetAppState();
   const isReportShown = useIsReportShown();
+  useSectionPrefetch(isLoading, aggregatedMetrics !== null);
   const profileUnavailable = currentView === VIEW_MODES.USER_DETAILS && status === 'detailsLost';
 
   const handleUserClick = (userLogin: string, userId: number) => {

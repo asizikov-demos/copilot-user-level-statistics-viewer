@@ -6,7 +6,7 @@ import { selectUserDetailsRouteReadModel } from '../../../read-models/userDetail
 import { useNavigation } from '../../../state/NavigationContext';
 import { useMetricsWorker } from '../../../state/MetricsWorkerContext';
 import { VIEW_MODES } from '../../../types/navigation';
-import UserDetailsView from './UserDetailsView';
+import { LazyUserDetailsView } from './lazyUserDetailsView';
 import LoadingState from '../../ui/LoadingState';
 import { useMetrics } from '../../MetricsContext';
 import { runUserDetailsRequest } from './userDetailsRequest';
@@ -61,6 +61,7 @@ export default function UserDetailsRoute() {
       return;
     }
 
+    void LazyUserDetailsView.preload();
     const activeRequestVersion = requestVersion.current + 1;
     requestVersion.current = activeRequestVersion;
     setLoadState({
@@ -130,5 +131,5 @@ export default function UserDetailsRoute() {
     );
   }
 
-  return <UserDetailsView model={routeState.model} />;
+  return <LazyUserDetailsView model={routeState.model} />;
 }
