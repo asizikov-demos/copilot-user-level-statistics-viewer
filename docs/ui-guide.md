@@ -25,6 +25,8 @@ when deciding what belongs in shared UI or a feature.
   restores the saved Light or GitHub Dimmed choice. The toggle works before
   upload. Both stylesheets are bundled; changing theme updates the root,
   Primer context, and Chart.js token cache/defaults without remounting views.
+  The provider calls `refreshChartTheme` in `chartTheme.ts`; `chartSetup`
+  subscribes when Chart.js loads, so the shell never imports Chart.js.
   `BaseStyles` and Tailwind share Primer's system font stack.
 
 ## Navigation

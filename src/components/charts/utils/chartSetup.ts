@@ -15,17 +15,14 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
-import { resetChartThemeCache, resolveChartTheme } from './chartTheme';
+import { onChartThemeRefresh, resolveChartTheme } from './chartTheme';
 
 let isRegistered = false;
 
 /**
  * Applies Primer tokens (font stack, text and grid colors) to Chart.js defaults.
- * Pass `refresh` to re-read tokens after the document theme changes.
  */
-export function applyChartTheme({ refresh = false }: { refresh?: boolean } = {}): void {
-  if (refresh) resetChartThemeCache();
-
+export function applyChartTheme(): void {
   const theme = resolveChartTheme();
   ChartJS.defaults.font.family = theme.fontFamily;
   ChartJS.defaults.color = theme.textColor;
@@ -57,5 +54,7 @@ export function registerChartJS(): void {
 
   isRegistered = true;
 }
+
+onChartThemeRefresh(applyChartTheme);
 
 export { ChartJS };

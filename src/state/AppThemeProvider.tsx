@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { BaseStyles, ThemeProvider } from '@primer/react';
-import { applyChartTheme } from '../components/charts/utils/chartSetup';
+import { refreshChartTheme } from '../components/charts/utils/chartTheme';
 
 type AppTheme = 'light' | 'dimmed';
 
@@ -19,7 +19,7 @@ function applyDocumentTheme(theme: AppTheme) {
   root.dataset.darkTheme = 'dark_dimmed';
   root.style.colorScheme = theme === 'dimmed' ? 'dark' : 'light';
   // Canvas builders must read the new root tokens before theme consumers render.
-  applyChartTheme({ refresh: true });
+  refreshChartTheme();
 }
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
