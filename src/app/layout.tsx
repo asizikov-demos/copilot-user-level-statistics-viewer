@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 import Providers from './providers';
 import { getBasePath } from '../utils/basePath';
+import { CANONICAL_APP_URL, GITHUB_PAGES_HOSTNAME } from '../utils/deployment';
 import { APP_TITLE } from '../state/navigation/routes';
 
 const basePath = getBasePath();
 const siteUrl = basePath
-  ? `https://asizikov-demos.github.io${basePath}/`
-  : 'https://copilot-adoption.cloud-eng.nl/';
+  ? `https://${GITHUB_PAGES_HOSTNAME}${basePath}/`
+  : CANONICAL_APP_URL;
 const socialTitle = 'Copilot Metrics Viewer';
 const socialDescription = 'Explore GitHub Copilot adoption, activity, and insights. Open source; your data stays in the browser.';
 const socialImage = {
