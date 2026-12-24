@@ -131,7 +131,8 @@ describe('ContextPanel', () => {
     expect(within(nav).getByRole('heading', { name: 'On this page' })).toBeTruthy();
   });
 
-  it('scrolls to the section and updates the hash without default navigation', () => {
+  it('scrolls to the section without default navigation or touching browser history', () => {
+    window.history.replaceState({ kept: true }, '', '/#/users/1');
     const scrollIntoView = vi.fn();
     sections[1].scrollIntoView = scrollIntoView;
     renderPanel();
@@ -146,7 +147,8 @@ describe('ContextPanel', () => {
 
     expect(defaultPrevented).toBe(true);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    expect(window.location.hash).toBe('#user-details-cli-customizations');
+    expect(window.location.hash).toBe('#/users/1');
+    expect(window.history.state).toEqual({ kept: true });
   });
 
   it('jumps without smooth scrolling when reduced motion is preferred', () => {
