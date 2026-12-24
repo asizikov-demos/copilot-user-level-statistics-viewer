@@ -42,7 +42,6 @@ export function navigateToSection(id: string) {
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   element.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
-  window.history.replaceState(null, '', `#${id}`);
   if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
   window.requestAnimationFrame(() => {
     if (element.isConnected) element.focus({ preventScroll: true });

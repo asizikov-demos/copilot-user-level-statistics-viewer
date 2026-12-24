@@ -5,6 +5,7 @@ import type { ImportDiagnostics, MetricRejectionCode } from '../types/importDiag
 import type { MultiFileProgress, ParseAndAggregateResult } from '../workers/metricsWorkerClient';
 import { useMetricsWorker } from '../state/MetricsWorkerContext';
 import { useMetrics } from '../components/MetricsContext';
+import { useNavigation } from '../state/NavigationContext';
 import { getBasePath } from '../utils/basePath';
 
 const MAX_ERROR_DETAILS_TO_DISPLAY = 3;
@@ -50,9 +51,11 @@ async function fetchSample(): Promise<File[]> {
 export function useFileUpload(): UseFileUploadReturn {
   const metricsWorker = useMetricsWorker();
   const { isLoading, error, uploadProgress, beginUpload } = useMetrics();
+  const { openReport, forgetReport } = useNavigation();
 
   const load = useCallback(async (source: File[] | 'sample') => {
     const upload = beginUpload();
+    forgetReport();
     try {
       const files = source === 'sample' ? await fetchSample() : source;
       if (!upload.isCurrent()) return;
@@ -64,18 +67,19 @@ export function useFileUpload(): UseFileUploadReturn {
 
       const response = await metricsWorker.parseAndAggregate(files, upload.progress);
       if (!upload.isCurrent()) return;
-      upload.succeed({
+      const reportId = upload.succeed({
         aggregatedMetrics: response.result,
         enterpriseName: response.enterpriseName,
         filename: files.length === 1 ? files[0].name : `${files.length} files`,
         recordCount: response.recordCount,
         warning: reportWarning(response),
       });
+      if (reportId !== null) openReport(reportId);
     } catch (err) {
       const prefix = source === 'sample' ? 'Failed to load sample report' : 'Failed to parse files';
       upload.fail(`${prefix}: ${err instanceof Error ? err.message : 'Unknown error'}`);
     }
-  }, [metricsWorker, beginUpload]);
+  }, [metricsWorker, beginUpload, openReport, forgetReport]);
 
   const handleFileUpload = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const fileList = event.target.files;

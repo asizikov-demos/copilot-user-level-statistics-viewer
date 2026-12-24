@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, type MouseEvent } from 'react';
 import { Banner, Details, Label, Link } from '@primer/react';
 import { AlertIcon, CheckIcon, ChevronRightIcon, InfoIcon } from '@primer/octicons-react';
 import type { PluginVersion } from '../../../hooks/usePluginVersions';
@@ -9,6 +9,7 @@ import { getIDEIcon } from '../../icons/IDEIcons';
 import EmptyState from '../../ui/EmptyState';
 import MetricsTable, { type TableColumn } from '../../ui/MetricsTable';
 import TableCard from '../../ui/TableCard';
+import { navigateToSection } from '../../layout/useContextSections';
 import TablePagination, { TABLE_PAGE_SIZE } from '../../ui/TablePagination';
 import type {
   ClientPlatformHealth,
@@ -190,7 +191,14 @@ function HealthSummary({
                 {platform.outdatedUsers === null ? (
                   <span className="text-muted">{platform.uniqueVersions} versions observed</span>
                 ) : platform.outdatedUsers > 0 ? (
-                  <Link href={`#${sectionIds.drift}`} className="font-medium">
+                  <Link
+                    href={`#${sectionIds.drift}`}
+                    className="font-medium"
+                    onClick={(event: MouseEvent<HTMLAnchorElement>) => {
+                      event.preventDefault();
+                      navigateToSection(sectionIds.drift);
+                    }}
+                  >
                     Review {platform.outdatedUsers.toLocaleString()} {platform.outdatedUsers === 1 ? 'user' : 'users'}
                   </Link>
                 ) : (platform.unclassifiedUsers ?? 0) > 0 ? (

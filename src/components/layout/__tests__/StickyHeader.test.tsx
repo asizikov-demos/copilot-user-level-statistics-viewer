@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   resetAppState: vi.fn(),
 }));
 
-vi.mock('../../MetricsContext', () => ({
-  useMetrics: () => ({ hasData: mocks.hasData }),
+vi.mock('../../../hooks/useIsReportShown', () => ({
+  useIsReportShown: () => mocks.hasData,
 }));
 
 vi.mock('../../../state/NavigationContext', () => ({
@@ -115,7 +115,7 @@ describe('StickyHeader', () => {
     expect(item.getAttribute('aria-checked')).toBe('true');
     fireEvent.click(item);
     expect(section.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    expect(window.location.hash).toBe('#usage-trend');
+    expect(window.location.hash).not.toBe('#usage-trend');
     await waitFor(() => expect(document.activeElement).toBe(section));
 
     rerender(

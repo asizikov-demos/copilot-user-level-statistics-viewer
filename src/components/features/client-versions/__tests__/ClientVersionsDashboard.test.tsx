@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import ClientVersionsDashboard from '../ClientVersionsDashboard';
 import type { ClientPlatformHealth } from '../clientVersionAnalysis';
@@ -63,6 +63,24 @@ function anchor(container: HTMLElement, id: string): HTMLElement {
 }
 
 describe('ClientVersionsDashboard', () => {
+  it('scrolls to version drift from the review link without browser navigation', () => {
+    window.history.replaceState({ kept: true }, '', '/#/fleet-health');
+    const { container } = render(<ClientVersionsDashboard
+      platforms={platforms} reportStartDay="2026-03-05" vsCodeUpdatedAt="2026-03-05"
+      sectionIds={{ health: 'health', drift: 'drift', methodology: 'methodology' }} />);
+    const scrollIntoView = vi.fn();
+    anchor(container, 'drift').scrollIntoView = scrollIntoView;
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })));
+
+    const notPrevented = fireEvent.click(screen.getByRole('link', { name: 'Review 3 users' }));
+
+    expect(notPrevented).toBe(false);
+    expect(scrollIntoView).toHaveBeenCalledOnce();
+    expect(window.location.hash).toBe('#/fleet-health');
+    expect(window.history.state).toEqual({ kept: true });
+    vi.unstubAllGlobals();
+  });
+
   it('paginates version drift into ten-row pages and resets for changed cohorts', () => {
     const withCohorts = (count: number): ClientPlatformHealth[] => [{
       ...platforms[0],

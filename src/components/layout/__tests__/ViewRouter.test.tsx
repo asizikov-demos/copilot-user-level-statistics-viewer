@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   error: null as string | null,
   warning: null as string | null,
   navigateTo: vi.fn(),
+  backToUsers: vi.fn(),
   selectUser: vi.fn(),
   resetAppState: vi.fn(),
   handleFileUpload: vi.fn(),
@@ -63,6 +64,7 @@ vi.mock('../../../state/NavigationContext', () => ({
       currentView: mocks.currentView,
       selectedUser: mocks.selectedUser,
       navigateTo: mocks.navigateTo,
+      backToUsers: mocks.backToUsers,
       selectUser: mocks.selectUser,
     };
   },
@@ -74,6 +76,10 @@ vi.mock('../../../hooks/useFileUpload', () => ({
     handleSampleLoad: mocks.handleSampleLoad,
     uploadProgress: null,
   }),
+}));
+
+vi.mock('../../../hooks/useIsReportShown', () => ({
+  useIsReportShown: () => mocks.aggregatedMetrics !== null,
 }));
 
 vi.mock('../../../hooks/useResetAppState', () => ({
@@ -131,7 +137,7 @@ describe('ViewRouter', () => {
 
     // Primer renders separate action groups for wide and narrow screens.
     fireEvent.click(screen.getAllByRole('button', { name: 'Back to Users' })[0]);
-    expect(mocks.navigateTo).toHaveBeenCalledWith(VIEW_MODES.USERS);
+    expect(mocks.backToUsers).toHaveBeenCalledOnce();
     fireEvent.click(screen.getAllByRole('button', { name: 'Return to upload' })[0]);
     expect(mocks.resetAppState).toHaveBeenCalledOnce();
     expect(mocks.userDetailsRoute).not.toHaveBeenCalled();

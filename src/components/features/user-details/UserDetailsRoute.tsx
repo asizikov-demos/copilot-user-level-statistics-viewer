@@ -17,7 +17,7 @@ import {
 
 export default function UserDetailsRoute() {
   const { aggregatedMetrics } = useMetrics();
-  const { currentView, selectedUser, navigateTo } = useNavigation();
+  const { currentView, selectedUser, navigateTo, backToUsers } = useNavigation();
   const metricsWorker = useMetricsWorker();
   const [loadState, setLoadState] = useState<UserDetailsLoadState>({
     status: 'idle',
@@ -44,7 +44,7 @@ export default function UserDetailsRoute() {
 
   useEffect(() => {
     if (routeState.status === 'redirect') {
-      navigateTo(VIEW_MODES.USERS);
+      navigateTo(VIEW_MODES.USERS, { replace: true });
     }
   }, [routeState.status, navigateTo]);
 
@@ -123,7 +123,7 @@ export default function UserDetailsRoute() {
             <Banner.PrimaryAction onClick={() => setRetryKey((value) => value + 1)}>Retry</Banner.PrimaryAction>
           }
           secondaryAction={
-            <Banner.SecondaryAction onClick={() => navigateTo(VIEW_MODES.USERS)}>Back to Users</Banner.SecondaryAction>
+            <Banner.SecondaryAction onClick={backToUsers}>Back to Users</Banner.SecondaryAction>
           }
         />
       </div>

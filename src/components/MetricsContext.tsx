@@ -4,13 +4,19 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useMetricsWorker } from '../state/MetricsWorkerContext';
 import type { AggregatedMetrics } from '../types/aggregatedMetrics';
 import type { MultiFileProgress } from '../workers/metricsWorkerClient';
+import { createReportId } from '../state/navigation/reportHistory';
 
-interface Report {
+interface ReportData {
   aggregatedMetrics: AggregatedMetrics;
   enterpriseName: string | null;
   filename: string;
   recordCount: number;
   warning: string | null;
+}
+
+interface Report extends ReportData {
+  /** Random per upload, so history entries of an earlier report never match it. */
+  id: number;
 }
 
 type Dataset =
@@ -61,7 +67,13 @@ function useDataset() {
     return {
       isCurrent,
       progress: (progress: MultiFileProgress) => transition({ status: 'loading', progress }),
-      succeed: (report: Report) => transition({ status: 'ready', report, isWarningDismissed: false }),
+      /** Returns the new report's ID, or null when a newer upload or reset superseded this one. */
+      succeed: (report: ReportData): number | null => {
+        if (!isCurrent()) return null;
+        const id = createReportId();
+        transition({ status: 'ready', report: { ...report, id }, isWarningDismissed: false });
+        return id;
+      },
       fail: (error: string) => transition({ status: 'failed', error }),
     };
   }, [worker]);
@@ -77,6 +89,7 @@ function useDataset() {
     return {
       status: state.status,
       hasData: report !== null,
+      reportId: report?.id ?? null,
       aggregatedMetrics: report?.aggregatedMetrics ?? null,
       enterpriseName: report?.enterpriseName ?? null,
       filename: report?.filename ?? null,

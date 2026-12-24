@@ -10,6 +10,7 @@ import type { ParseAndAggregateResult } from '../../workers/metricsWorkerClient'
 import { ExecutiveSummaryView } from '../features/executive-summary';
 import { MetricsContextProvider, useMetrics } from '../MetricsContext';
 import AppHeader from '../layout/AppHeader';
+import { NavigationProvider } from '../../state/NavigationContext';
 
 const worker = vi.hoisted(() => ({
   parseAndAggregate: vi.fn(),
@@ -79,7 +80,7 @@ function dismissBanner() {
 beforeEach(async () => {
   vi.clearAllMocks();
   worker.parseAndAggregate.mockResolvedValue(partialUpload);
-  render(<MetricsContextProvider><TestApp /></MetricsContextProvider>);
+  render(<NavigationProvider><MetricsContextProvider><TestApp /></MetricsContextProvider></NavigationProvider>);
   await act(uploadFiles);
 });
 

@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({
   sections: [] as { id: string; label: string }[],
 }));
 
-vi.mock('../../MetricsContext', () => ({
-  useMetrics: () => ({ hasData: true }),
+vi.mock('../../../hooks/useIsReportShown', () => ({
+  useIsReportShown: () => true,
 }));
 
 vi.mock('../useContextSections', () => ({

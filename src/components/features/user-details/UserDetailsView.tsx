@@ -29,7 +29,6 @@ import UserDetailsImpactBreakdownSection from './sections/UserDetailsImpactBreak
 import UserDetailsOverviewSection from './sections/UserDetailsOverviewSection';
 import UserDetailsPullRequestsSection from './sections/UserDetailsPullRequestsSection';
 import { ViewPanel } from '../../ui';
-import { VIEW_MODES } from '../../../types/navigation';
 import { useNavigation } from '../../../state/NavigationContext';
 import { registerChartJS } from '../../charts/utils/chartSetup';
 import {
@@ -51,7 +50,7 @@ interface UserDetailsViewProps {
 export default function UserDetailsView({ model }: UserDetailsViewProps) {
   const { colorScheme } = useTheme();
   const { userDetails, userSummary, userLogin, userId } = model;
-  const { navigateTo } = useNavigation();
+  const { backToUsers } = useNavigation();
   const { onDayClick, modalProps } = useUserDayDialog(userId, userDetails);
   const [isImpactBreakdownExpanded, setIsImpactBreakdownExpanded] = useState(false);
   const impact = useMemo(() => selectUserDetailsImpact(userDetails), [userDetails]);
@@ -125,7 +124,7 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
           userId={userId}
           aiAdoptionPhase={userSummary.ai_adoption_phase}
           summary={headerSummary}
-          onBackToUsers={() => navigateTo(VIEW_MODES.USERS)}
+          onBackToUsers={backToUsers}
           onCopyUserLogin={() => copyUserLogin(userLogin)}
         />
       )}
