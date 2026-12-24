@@ -174,7 +174,8 @@ is the only code that calls the History API; components use
   changing the address or history.
 - Users search, filters, sort, and page are kept in memory per history entry,
   so returning from a profile restores the list without exposing its state in
-  the address or `history.state`.
+  the address or `history.state`. `ReportHistory` owns these per-entry keys and
+  scroll positions; replacing an entry or forgetting the report releases them.
 
 ## Code map and ownership
 
