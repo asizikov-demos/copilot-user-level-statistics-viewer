@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Dialog, Link, Text } from '@primer/react';
-import { CANONICAL_APP_URL, isOriginalGitHubPagesDeployment } from '../../../utils/deployment';
+import { CANONICAL_APP_URL, isGitHubPagesBuild, isOriginalGitHubPagesDeployment } from '../../../utils/deployment';
 import styles from './DomainMovedModal.module.css';
 
 const STORAGE_KEY = 'copilot-metrics-domain-moved-dismissed';
@@ -12,7 +12,7 @@ export function DomainMovedModal() {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    if (!isOriginalGitHubPagesDeployment(window.location)) return;
+    if (!isGitHubPagesBuild() || !isOriginalGitHubPagesDeployment(window.location)) return;
 
     let dismissed = false;
     try {

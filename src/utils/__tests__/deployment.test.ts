@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isOriginalGitHubPagesDeployment } from '../deployment';
+import { isGitHubPagesBuild, isOriginalGitHubPagesDeployment } from '../deployment';
 
 describe('isOriginalGitHubPagesDeployment', () => {
   it.each([
@@ -13,5 +13,17 @@ describe('isOriginalGitHubPagesDeployment', () => {
     ['http://localhost:3000/copilot-user-level-statistics-viewer/', false],
   ])('matches %s: %s', (url, expected) => {
     expect(isOriginalGitHubPagesDeployment(new URL(url))).toBe(expected);
+  });
+});
+
+describe('isGitHubPagesBuild', () => {
+  it.each([
+    ['production', '/copilot-user-level-statistics-viewer', true],
+    ['production', '', false],
+    ['development', '', false],
+    ['development', '/copilot-user-level-statistics-viewer', false],
+    ['test', '/copilot-user-level-statistics-viewer', false],
+  ])('NODE_ENV=%s basePath=%j: %s', (nodeEnv, basePath, expected) => {
+    expect(isGitHubPagesBuild(nodeEnv, basePath)).toBe(expected);
   });
 });
