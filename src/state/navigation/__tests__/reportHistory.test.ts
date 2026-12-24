@@ -183,3 +183,77 @@ describe('ReportHistory with an in-memory history', () => {
     expect(history.closeUserDetails()).toBeNull();
   });
 });
+
+describe('ReportHistory transient entry state', () => {
+  function openUsers() {
+    const host = createMemoryHost();
+    const history = new ReportHistory(host);
+    history.start();
+    history.openReport(1);
+    const overview = history.getSnapshot().entry;
+    history.navigate({ view: VIEW_MODES.USERS, detail: null });
+    return { host, history, overview, users: history.getSnapshot().entry };
+  }
+
+  it('gives each report entry its own key and keeps it across Back', () => {
+    const { history, overview, users } = openUsers();
+    const usersKey = history.entryKey(users);
+
+    expect(history.entryKey(overview)).toBeDefined();
+    expect(usersKey).toBeDefined();
+    expect(usersKey).not.toBe(history.entryKey(overview));
+
+    history.navigate({ view: VIEW_MODES.USER_DETAILS, detail: history.userToken(OCTOCAT) }, { parent: true });
+    history.closeUserDetails();
+    expect(history.getSnapshot().entry).toBe(users);
+    expect(history.entryKey(users)).toBe(usersKey);
+  });
+
+  it('remembers scroll positions only for live entries of the current report', () => {
+    const { history, users } = openUsers();
+    history.saveScrollPosition(users, { left: 0, top: 300 });
+    history.saveScrollPosition(9999, { left: 0, top: 10 });
+
+    expect(history.scrollPosition(users)).toEqual({ left: 0, top: 300 });
+    expect(history.scrollPosition(9999)).toBeUndefined();
+  });
+
+  it('releases the state of an entry it replaces', () => {
+    const { history, users } = openUsers();
+    history.saveScrollPosition(users, { left: 0, top: 300 });
+
+    history.navigate({ view: VIEW_MODES.LANGUAGES, detail: null }, { replace: true });
+    expect(history.entryKey(users)).toBeUndefined();
+    expect(history.scrollPosition(users)).toBeUndefined();
+    history.saveScrollPosition(users, { left: 0, top: 300 });
+    expect(history.scrollPosition(users)).toBeUndefined();
+    expect(history.entryKey(history.getSnapshot().entry)).toBeDefined();
+  });
+
+  it('clears keys and scroll positions when the report is forgotten or replaced', () => {
+    const { history, overview, users } = openUsers();
+    history.saveScrollPosition(users, { left: 0, top: 300 });
+
+    history.forgetReport();
+    expect(history.entryKey(overview)).toBeUndefined();
+    expect(history.entryKey(users)).toBeUndefined();
+    expect(history.scrollPosition(users)).toBeUndefined();
+
+    history.openReport(2);
+    const entry = history.getSnapshot().entry;
+    history.saveScrollPosition(entry, { left: 0, top: 50 });
+    history.openReport(3);
+    expect(history.entryKey(entry)).toBeUndefined();
+    expect(history.scrollPosition(entry)).toBeUndefined();
+  });
+
+  it('takes over scroll restoration while started and hands it back on cleanup', () => {
+    const host = createMemoryHost();
+    host.history.scrollRestoration = 'auto';
+    const stop = new ReportHistory(host).start();
+
+    expect(host.history.scrollRestoration).toBe('manual');
+    stop();
+    expect(host.history.scrollRestoration).toBe('auto');
+  });
+});

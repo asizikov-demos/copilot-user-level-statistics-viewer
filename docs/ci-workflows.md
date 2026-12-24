@@ -1,5 +1,17 @@
 # CI workflows
 
+## Static-export browser tests
+
+On pull requests, the build job serves the exported site under the GitHub Pages
+base path and uses Chromium to test uploads, worker rendering, and browser
+history. To run the same tests locally:
+
+```bash
+npm run build
+npx playwright install chromium --only-shell
+node --test scripts/tests/upload-dashboard.mjs
+```
+
 ## Dependency projections
 
 The **Projections** workflow uploads a `projections` artifact and writes a job

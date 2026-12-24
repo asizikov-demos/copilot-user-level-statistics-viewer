@@ -55,6 +55,7 @@ vi.mock('../../../MetricsContext', () => ({
 }));
 
 vi.mock('../../../../state/NavigationContext', () => ({
+  useNavigationEntry: () => null,
   useNavigation: () => ({
     currentView: mocks.currentView,
     selectedUser: mocks.selectedUser,
@@ -184,7 +185,7 @@ describe('UserDetailsRoute', () => {
     expect(screen.getByText('Loading user details...')).toBeTruthy();
 
     await act(async () => { request.resolve(details); });
-    expect(screen.getByText('testuser')).toBeTruthy();
+    expect(await screen.findByText('testuser')).toBeTruthy();
     expect(mocks.deliverDetails).toHaveBeenCalledWith(details);
 
     expect(mocks.userDetailsView).toHaveBeenCalledWith({
@@ -216,6 +217,7 @@ describe('UserDetailsRoute', () => {
     expect(mocks.computeUserDetails).toHaveBeenCalledTimes(2);
 
     await act(async () => { retryRequest.resolve(details); });
+    await screen.findByText('testuser');
     expect(mocks.userDetailsView).toHaveBeenCalledOnce();
   });
 
@@ -253,6 +255,7 @@ describe('UserDetailsRoute', () => {
     expect(mocks.userDetailsView).not.toHaveBeenCalled();
 
     await act(async () => { replacementRequest.resolve(details); });
+    await screen.findByText(expected.userLogin);
     expect(mocks.userDetailsView).toHaveBeenCalledOnce();
     expect(mocks.userDetailsView).toHaveBeenCalledWith(
       expect.objectContaining(expected)
@@ -294,6 +297,7 @@ describe('UserDetailsRoute', () => {
     expect(mocks.computeUserDetails).toHaveBeenCalledOnce();
 
     await act(async () => { activeRequest.resolve(details); });
+    await screen.findByText('testuser');
     expect(mocks.userDetailsView).toHaveBeenCalled();
   });
 });

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Banner, Spinner } from '@primer/react';
+import ReportPageReady from './ReportPageReady';
 
 export const SECTION_LOADING_DELAY_MS = 400;
 
@@ -64,7 +65,12 @@ export function lazySection<P extends object>(
 
   function LoadedSection(props: P) {
     const Section = loaded ?? use(current());
-    return <Section {...props} />;
+    return (
+      <>
+        <Section {...props} />
+        <ReportPageReady />
+      </>
+    );
   }
 
   function Section(props: P) {
@@ -148,6 +154,7 @@ class SectionLoadBoundary extends Component<SectionLoadBoundaryProps, { error: u
             </Banner.PrimaryAction>
           }
         />
+        <ReportPageReady />
       </div>
     );
   }

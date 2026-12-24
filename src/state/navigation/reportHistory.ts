@@ -31,6 +31,7 @@ export interface NavigationSnapshot {
 
 interface HistoryLike {
   readonly state: unknown;
+  scrollRestoration?: ScrollRestoration;
   pushState(data: unknown, unused: string, url?: string): void;
   replaceState(data: unknown, unused: string, url?: string): void;
   back(): void;
@@ -42,6 +43,11 @@ export interface HistoryHost {
   readonly location: { readonly pathname: string; readonly search: string; readonly hash: string };
   addEventListener(type: 'popstate', listener: () => void): void;
   removeEventListener(type: 'popstate', listener: () => void): void;
+}
+
+export interface ScrollPosition {
+  left: number;
+  top: number;
 }
 
 export interface NavigateOptions {
@@ -75,6 +81,8 @@ export class ReportHistory {
   private readonly listeners = new Set<() => void>();
   private readonly userTokens = new Map<string, string>();
   private readonly usersByToken = new Map<string, SelectedUser>();
+  private readonly entryKeys = new Map<number, object>();
+  private readonly scrollPositions = new Map<number, ScrollPosition>();
   /** Next.js keeps its router state in `history.state`; entries must keep it or Back reloads the page. */
   private nextState: Record<string, unknown> = {};
 
@@ -82,10 +90,15 @@ export class ReportHistory {
 
   /** Corrects the current address to the uploader (reports live only in memory) and listens for Back and Forward. */
   start(): () => void {
+    const previousScrollRestoration = this.host.history.scrollRestoration;
+    if (previousScrollRestoration !== undefined) this.host.history.scrollRestoration = 'manual';
     this.captureNextState();
     if (this.activeReport === null) this.write('replace', null, OVERVIEW_ROUTE, false, 'start');
     this.host.addEventListener('popstate', this.handlePopState);
-    return () => this.host.removeEventListener('popstate', this.handlePopState);
+    return () => {
+      this.host.removeEventListener('popstate', this.handlePopState);
+      if (previousScrollRestoration !== undefined) this.host.history.scrollRestoration = previousScrollRestoration;
+    };
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -94,6 +107,20 @@ export class ReportHistory {
   };
 
   getSnapshot = (): NavigationSnapshot => this.snapshot;
+
+  /** Opaque identity for transient UI state; never written to browser history. */
+  entryKey(entry: number): object | undefined {
+    return this.entryKeys.get(entry);
+  }
+
+  /** Remembers where a live entry of the current report was scrolled; ignored for other entries. */
+  saveScrollPosition(entry: number, position: ScrollPosition): void {
+    if (this.entryKeys.has(entry)) this.scrollPositions.set(entry, position);
+  }
+
+  scrollPosition(entry: number): ScrollPosition | undefined {
+    return this.scrollPositions.get(entry);
+  }
 
   /** Shows a newly loaded report on Overview. Its user tokens replace the previous report's. */
   openReport(report: number): void {
@@ -107,6 +134,8 @@ export class ReportHistory {
     this.activeReport = null;
     this.userTokens.clear();
     this.usersByToken.clear();
+    this.entryKeys.clear();
+    this.scrollPositions.clear();
   }
 
   /** Drops the report and adds an uploader entry. */
@@ -162,7 +191,7 @@ export class ReportHistory {
         else this.write('replace', null, OVERVIEW_ROUTE, false, 'traverse');
         return;
       }
-      if (route === null) this.write('replace', state.report, OVERVIEW_ROUTE, state.parent, 'traverse');
+      if (route === null) this.write('replace', state.report, OVERVIEW_ROUTE, state.parent, 'traverse', state.entry);
       else this.set(state.report, route, state.entry, 'traverse');
       return;
     }
@@ -178,7 +207,14 @@ export class ReportHistory {
     route: ReportRoute,
     parent: boolean,
     cause: NavigationCause = mode,
+    // After Back or Forward the browser's current entry is the popped one, not the snapshot's.
+    replacedEntry: number | undefined = cause === 'traverse' ? undefined : this.snapshot.entry,
   ): void {
+    if (mode === 'replace' && replacedEntry !== undefined) {
+      // The overwritten entry can never be revisited, so release its transient state.
+      this.entryKeys.delete(replacedEntry);
+      this.scrollPositions.delete(replacedEntry);
+    }
     const entry = this.nextEntry++;
     const { pathname, search } = this.host.location;
     const url = report === null ? `${pathname}${search}` : `${pathname}${search}${formatRouteHash(route)}`;
@@ -189,6 +225,7 @@ export class ReportHistory {
   }
 
   private set(report: number | null, route: ReportRoute, entry: number, cause: NavigationCause): void {
+    if (report !== null && !this.entryKeys.has(entry)) this.entryKeys.set(entry, {});
     this.snapshot = { report, route, entry, cause };
     this.listeners.forEach(listener => listener());
   }

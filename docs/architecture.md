@@ -167,8 +167,15 @@ is the only code that calls the History API; components use
   unknown hand-typed addresses. An unknown profile number shows Users.
   Starting an upload forgets the previous report; **Upload new file** and
   **Return to upload** add an uploader entry.
-- The page title names the section. New pages scroll to the top. In-page
-  section links scroll and focus without changing the address or history.
+- The page title names the section. Navigation focuses the main landmark and
+  announces the new title politely, without stealing focus on startup. New
+  pages scroll to the top; Back and Forward restore each entry's position
+  after its content mounts. In-page section links scroll and focus without
+  changing the address or history.
+- Users search, filters, sort, and page are kept in memory per history entry,
+  so returning from a profile restores the list without exposing its state in
+  the address or `history.state`. `ReportHistory` owns these per-entry keys and
+  scroll positions; replacing an entry or forgetting the report releases them.
 
 ## Code map and ownership
 

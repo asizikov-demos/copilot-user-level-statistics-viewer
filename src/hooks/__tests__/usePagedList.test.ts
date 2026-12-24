@@ -107,4 +107,22 @@ describe('usePagedList', () => {
     expect(() => renderHook(() => usePagedList([], pageSize)))
       .toThrow('Table page size must be a positive safe integer.');
   });
+
+  it('starts on a saved page clamped to the available pages', () => {
+    const items = [1, 2, 3, 4, 5];
+    expect(renderHook(() => usePagedList(items, 2, 2)).result.current.pagedItems).toEqual([3, 4]);
+    expect(renderHook(() => usePagedList(items, 2, 9)).result.current.currentPage).toBe(3);
+    expect(renderHook(() => usePagedList(items, 2, 0)).result.current.currentPage).toBe(1);
+  });
+
+  it('still resets a saved page to the first when the items change', () => {
+    const { result, rerender } = renderHook(
+      ({ items }) => usePagedList(items, 2, 3),
+      { initialProps: { items: [1, 2, 3, 4, 5] } },
+    );
+
+    expect(result.current.currentPage).toBe(3);
+    rerender({ items: [1, 2, 3, 4, 5] });
+    expect(result.current.currentPage).toBe(1);
+  });
 });

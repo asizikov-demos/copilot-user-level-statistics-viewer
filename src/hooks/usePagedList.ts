@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 
-export function usePagedList<T>(items: readonly T[], pageSize: number) {
-  const [pagination, setPagination] = useState({ items, pageSize, page: 1 });
+export function usePagedList<T>(items: readonly T[], pageSize: number, initialPage = 1) {
+  const [pagination, setPagination] = useState({ items, pageSize, page: initialPage });
   if (!Number.isSafeInteger(pageSize) || pageSize < 1) {
     throw new Error('Table page size must be a positive safe integer.');
   }
