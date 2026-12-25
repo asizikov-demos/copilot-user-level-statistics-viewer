@@ -38,7 +38,6 @@ export default function FusionModelSelectionCharts({ data }: FusionModelSelectio
     return data.fusionTiers.map(({ tier, models }) => ({
       tier,
       label: TIER_LABELS[tier],
-      total: models.reduce((sum, entry) => sum + entry.requestCount, 0),
       entries: models.map(({ model, requestCount }) => {
         const index = colorIndex.get(model);
         return {
@@ -50,30 +49,21 @@ export default function FusionModelSelectionCharts({ data }: FusionModelSelectio
     }));
   }, [data.fusionTiers, colorScheme]);
 
-  const fusionTotal = tiers.reduce((sum, tier) => sum + tier.total, 0);
-
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted">
-        Models chosen by Fusion routing, using successful model requests across all clients.
-        {' '}{fusionTotal.toLocaleString()} requests were routed by Fusion. Each chart shows which models
-        received a tier&apos;s requests; requests are model calls, not prompts or user interactions.
-      </p>
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {tiers.map(({ tier, label, entries }) => (
-          <CompositionChartCard
-            key={tier}
-            title={label}
-            description="Models selected by request count."
-            emptyState={data.reportedRecords === 0
-              ? 'Client model traffic not reported'
-              : `No ${label} requests reported`}
-            entries={entries}
-            unit="requests"
-            label={`${label} model selection`}
-          />
-        ))}
-      </div>
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      {tiers.map(({ tier, label, entries }) => (
+        <CompositionChartCard
+          key={tier}
+          title={label}
+          description="Models selected by request count."
+          emptyState={data.reportedRecords === 0
+            ? 'Client model traffic not reported'
+            : `No ${label} requests reported`}
+          entries={entries}
+          unit="requests"
+          label={`${label} model selection`}
+        />
+      ))}
     </div>
   );
 }

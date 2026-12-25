@@ -188,6 +188,7 @@ describe('ClientActivityChart traffic', () => {
     expect(props.options.scales.x.stacked).toBe(false);
     expect(props.options.scales.y.title.text).toBe('Reported sessions');
     expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.queryByText(/Client sessions reported in/)).toBeNull();
   });
 
   it('uses zero for a client absent on a reported day and null for unavailable traffic', () => {

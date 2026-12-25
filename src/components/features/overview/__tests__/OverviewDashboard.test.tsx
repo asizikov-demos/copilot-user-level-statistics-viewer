@@ -59,7 +59,8 @@ describe('Overview two lenses', () => {
     expect(screen.queryByText('Daily Chat Users Trends')).toBeNull();
     expect(screen.queryByText('Daily Chat Requests')).toBeNull();
     expect(screen.queryByText('Daily User Engagement')).toBeNull();
-    expect(screen.getByText(/not licensed seats/)).toBeTruthy();
+    expect(screen.queryByText(/Reach uses .* distinct users/)).toBeNull();
+    expect(screen.queryByText(/Client reach combines/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Explore Clients' }));
     fireEvent.click(screen.getByRole('button', { name: 'Explore Adoption' }));

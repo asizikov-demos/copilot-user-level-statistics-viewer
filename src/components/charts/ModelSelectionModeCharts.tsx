@@ -16,7 +16,6 @@ export default function ModelSelectionModeCharts({ data }: { data: ModelSelectio
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted">
-        Model types by selection mode, using successful model requests across all clients.
         Requests are model calls, not prompts or user interactions. Client traffic reported for{' '}
         {data.reportedRecords.toLocaleString()} of {data.recordCount.toLocaleString()} uploaded user-day records.
         {' '}{data.excludedRequestCount.toLocaleString()} requests with other, unknown, or unrecognized selection modes are excluded;

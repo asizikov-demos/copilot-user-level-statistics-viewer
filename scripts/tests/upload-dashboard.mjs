@@ -103,7 +103,7 @@ test('uploads a report through the metrics worker and renders the dashboard', { 
       makeMetricLine({ user_id: 1, user_initiated_interaction_count: 7 }),
       makeMetricLine({ user_id: 2, user_initiated_interaction_count: 5 }),
     ]);
-    await page.getByText(/^Reach uses 2 distinct users in the uploaded records/).waitFor();
+    await page.getByRole('heading', { name: 'Where people work', exact: true }).waitFor();
     assert.ok(workerPaths.includes(`${basePath}/workers/metricsWorker.js`), 'The browser ran the bundled metrics worker');
 
     await page.getByRole('button', { name: 'Explore Adoption' }).click();

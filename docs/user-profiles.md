@@ -82,9 +82,9 @@ Join client IDs across legacy activity and server traffic for the table,
 including traffic-only clients. Join `github_app` and legacy `copilot_app`
 as one App row for display; raw identities don't change. Show all available
 measure columns, use **Not reported** for unavailable values, and paginate
-10 clients per page. Coverage is by uploaded user-day. Session totals only
-include reported records, aren't deduplicated across clients/days, and
-aren't added to legacy CLI/App counts. Version history uses five rows.
+10 clients per page. Session totals only include reported user-days, aren't
+deduplicated across clients/days, and aren't added to legacy CLI/App counts.
+Version history shows sampled versions (not support status) in five-row pages.
 
 ## Summary measures and Usage Profile
 

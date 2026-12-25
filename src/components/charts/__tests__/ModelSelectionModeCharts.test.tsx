@@ -44,6 +44,7 @@ describe('ModelSelectionModeCharts', () => {
     }
     expect(screen.getAllByText('75.0%')).toHaveLength(3);
     expect(screen.getAllByText('25.0%')).toHaveLength(3);
+    expect(screen.queryByText(/Model types by selection mode, using successful/)).toBeNull();
     expect(screen.getByText(/8 of 10 uploaded user-day records/)).toBeTruthy();
     expect(screen.getByText(/7 requests with other, unknown, or unrecognized selection modes are excluded/)).toBeTruthy();
     expect(screen.getAllByText(/requests/).length).toBeGreaterThan(0);

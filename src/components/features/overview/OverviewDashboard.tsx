@@ -163,15 +163,13 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
       </div>
 
       <p className="text-xs text-muted">
-        Reach uses {formatNumber(header.uniqueUsers)} distinct users in the uploaded records, not licensed seats.
         Users may appear in multiple rows; percentages are not additive.
         The workflow preview is not exhaustive; editor Agent Mode is distinct from the VS Code Agents window.
       </p>
       <p className="text-xs text-muted">
-        Client reach combines observed IDE activity, CLI/App usage signals, and positive client traffic.
         {clientTrafficSummary.reportedRecords > 0
-          ? ` Client traffic fields were reported in ${formatNumber(clientTrafficSummary.reportedRecords)} of ${formatNumber(clientTrafficSummary.recordCount)} uploaded records.`
-          : ' Client traffic fields were not reported in the uploaded records.'}
+          ? `Client traffic fields were reported in ${formatNumber(clientTrafficSummary.reportedRecords)} of ${formatNumber(clientTrafficSummary.recordCount)} uploaded records.`
+          : 'Client traffic fields were not reported in the uploaded records.'}
         {' '}Unreported activity is not zero; requests, sessions, and workflow interactions remain separate measures.
       </p>
     </div>
