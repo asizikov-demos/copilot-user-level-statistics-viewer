@@ -73,7 +73,7 @@ export default function ModelVendorBreakdown({ vendorTables }: ModelVendorBreakd
       <div className="px-6 py-4 border-b border-default">
         <h3 className="text-lg font-semibold text-default">Models by Vendor</h3>
         <p className="text-sm text-muted mt-1">
-          Expand a vendor to see its models. Share is the model&apos;s portion of all user-initiated
+          Share is the model&apos;s portion of all user-initiated
           interactions in the report.
         </p>
       </div>

@@ -59,14 +59,15 @@ describe('Overview two lenses', () => {
     expect(screen.queryByText('Daily Chat Users Trends')).toBeNull();
     expect(screen.queryByText('Daily Chat Requests')).toBeNull();
     expect(screen.queryByText('Daily User Engagement')).toBeNull();
-    expect(screen.getByText(/not licensed seats/)).toBeTruthy();
+    expect(screen.queryByText(/Reach uses .* distinct users/)).toBeNull();
+    expect(screen.queryByText(/Client reach combines/)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Explore Clients' }));
     fireEvent.click(screen.getByRole('button', { name: 'Explore Adoption' }));
     expect(navigateTo.mock.calls).toEqual([[VIEW_MODES.CLIENT_ANALYSIS], [VIEW_MODES.COPILOT_ADOPTION]]);
   });
 
-  it('bounds the client preview and distinguishes coverage from reach', () => {
+  it('bounds the client preview', () => {
     const metrics = makeAggregatedMetrics({
       overview: { clientReachData: Array.from({ length: 9 }, (_, index) => ({ client: `client_${index}`, users: 9 - index })) },
     });
@@ -78,7 +79,7 @@ describe('Overview two lenses', () => {
     const clients = screen.getByRole('list', { name: 'Observed users by client' });
     expect(within(clients).getAllByRole('listitem')).toHaveLength(6);
     expect(screen.getByText('Top 6 of 9 clients')).toBeTruthy();
-    expect(screen.getByText(/Client traffic fields were reported in 2 of 5 uploaded records/)).toBeTruthy();
+    expect(screen.queryByText(/Client traffic fields were reported/)).toBeNull();
     expect(screen.queryByRole('button', { name: /show all/i })).toBeNull();
   });
 
@@ -108,7 +109,6 @@ describe('Overview two lenses', () => {
     renderOverview(selectOverviewReadModel(makeAggregatedMetrics()));
     expect(screen.getByRole('heading', { name: 'No client usage observed' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'No usage observed for these workflows' })).toBeTruthy();
-    expect(screen.getByText(/Client traffic fields were not reported/)).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Observed users by client' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Observed users by workflow' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Explore Adoption' }));

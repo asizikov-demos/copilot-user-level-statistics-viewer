@@ -30,20 +30,17 @@ describe('feature read models', () => {
       reportEndDay: metrics.overview.stats.reportEndDay,
       clientReachData: metrics.overview.clientReachData,
       featureAdoptionData: metrics.adoption.featureAdoptionData,
-      clientTrafficSummary: metrics.clients.traffic.summary,
       workingPatterns: metrics.overview.workingPatterns,
       header: expect.any(Object),
     });
     expect(model.clientReachData).toBe(metrics.overview.clientReachData);
     expect(model.featureAdoptionData).toBe(metrics.adoption.featureAdoptionData);
-    expect(model.clientTrafficSummary).toBe(metrics.clients.traffic.summary);
     expect(model.workingPatterns).toBe(metrics.overview.workingPatterns);
     expect(Object.keys(model)).toEqual([
       'reportStartDay',
       'reportEndDay',
       'clientReachData',
       'featureAdoptionData',
-      'clientTrafficSummary',
       'workingPatterns',
       'header',
     ]);

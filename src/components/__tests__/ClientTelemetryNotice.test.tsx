@@ -28,7 +28,7 @@ const queryNotice = () => screen.queryByRole('region', { name: noticeName });
 describe('client telemetry notice', () => {
   afterEach(cleanup);
 
-  it('shows historical versions, upgrade guidance, uncertainty, and the announcement', () => {
+  it('shows historical versions, upgrade guidance, and the announcement', () => {
     render(<ClientTelemetryNotice warnings={[makeWarning()]} />);
 
     const notice = within(screen.getByRole('region', { name: noticeName }));
@@ -38,7 +38,6 @@ describe('client telemetry notice', () => {
     expect(notice.queryAllByRole('heading')).toHaveLength(0);
     expect(warning.textContent).toContain('(1 user)');
     expect(warning.textContent).toContain('Update VS Code to 1.139.0 or later.');
-    expect(notice.getByText(/not proof of a current installation or telemetry loss/)).toBeTruthy();
     const link = notice.getByRole('link', { name: /Read the GitHub announcement/ });
     expect(link.getAttribute('href')).toBe(CLIENT_TELEMETRY_ANNOUNCEMENT_URL);
     expect(link.getAttribute('rel')).toBe('noopener noreferrer');
@@ -90,6 +89,6 @@ describe('client telemetry notice', () => {
     expect(screen.queryByText(/Historical October guidance/)).toBeNull();
     expect(screen.queryByText(/Update VS Code to/)).toBeNull();
     expect(queryNotice()).toBeNull();
-    expect(screen.getByText(/An outdated version is not proof/)).toBeTruthy();
+    expect(screen.getByText(/uses release metadata, not API-reported minimum requirements/)).toBeTruthy();
   });
 });

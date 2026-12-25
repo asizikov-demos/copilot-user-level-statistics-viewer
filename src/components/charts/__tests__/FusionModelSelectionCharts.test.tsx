@@ -42,7 +42,7 @@ describe('FusionModelSelectionCharts', () => {
     expect(new Set([standardColors[0], standardColors[1], highColors[1]]).size).toBe(3);
     expect(screen.getByRole('list', { name: 'Fusion Standard model selection' })).toBeTruthy();
     expect(screen.getByText(/No Fusion Max requests reported/)).toBeTruthy();
-    expect(screen.getByText(/12 requests were routed by Fusion/)).toBeTruthy();
+    expect(screen.queryByText(/Models chosen by Fusion routing|requests were routed by Fusion/)).toBeNull();
   });
 
   it('shows unreported traffic separately from tiers without requests', () => {

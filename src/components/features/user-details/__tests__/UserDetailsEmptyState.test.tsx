@@ -138,8 +138,7 @@ describe('user profile empty state', () => {
       expect(section.getByText('Copilot App')).toBeTruthy();
       expect(section.getByText('1.2.3')).toBeTruthy();
       expect(section.getByText('2024-01-15T10:30:00.123Z')).toBeTruthy();
-      expect(section.getByText(/reported observations/)).toBeTruthy();
-      expect(section.getByText(/not indicate whether a version is current or supported/)).toBeTruthy();
+      expect(section.queryByText(/not indicate whether a version is current or supported/)).toBeNull();
     });
 
     it('keeps repeated versions as separate reported samples instead of choosing a cross-report latest', () => {

@@ -233,22 +233,14 @@ export default function ClientActivityChart({
       )}
       {hasTraffic && (
         <p className="mt-4 text-xs text-muted">
-          Client sessions reported in {traffic?.summary.reportedRecords.toLocaleString()} of {traffic?.summary.recordCount.toLocaleString()} uploaded records.
-          {' '}Missing session records are gaps, not zero usage. Reported zeros can accompany model requests.
-          {' '}Model requests are model calls, not user interactions or prompts.
+          Missing session records are gaps, not zero usage. Reported zeros can accompany model requests.
           {' '}Sessions, model requests, and legacy interactions are separate measures; sessions are not deduplicated across clients or days.
-          {' '}Table session totals cover only reported records.
         </p>
       )}
 
       {allVersions.length > 0 && (
         <div className="mt-8">
           <h4 className="text-md font-semibold text-default mb-4">Client Version Observations</h4>
-          {appVersions && appVersions.length > 0 && (
-            <p className="mb-3 text-xs text-muted">
-              Copilot App versions are reported observations; they do not indicate whether a version is current or supported.
-            </p>
-          )}
           <MetricsTable
             data={allVersions}
             columns={versionColumns}
