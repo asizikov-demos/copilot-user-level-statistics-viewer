@@ -224,7 +224,7 @@ export default function ReportingQualitySection({
           <p className="mt-1 text-sm text-muted">
             Affected anywhere in the uploaded period{quality.reportStartDay && quality.reportEndDay
               ? `: ${formatReportDay(quality.reportStartDay)} to ${formatReportDay(quality.reportEndDay)}`
-              : ''}. Historical observations, not current installation status.
+              : ''}.
           </p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">

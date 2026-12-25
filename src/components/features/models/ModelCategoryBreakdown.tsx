@@ -74,7 +74,7 @@ export default function ModelCategoryBreakdown({ categoryTables }: ModelCategory
       <div className="px-6 py-4 border-b border-default">
         <h3 className="text-lg font-semibold text-default">Models by Category</h3>
         <p className="text-sm text-muted mt-1">
-          Expand a category to see which models it covers. Share is the model&apos;s portion of all
+          Share is the model&apos;s portion of all
           user-initiated interactions in the report.
         </p>
       </div>

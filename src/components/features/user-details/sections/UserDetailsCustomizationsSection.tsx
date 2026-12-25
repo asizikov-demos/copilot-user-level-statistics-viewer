@@ -145,7 +145,6 @@ function CustomizationsTable({ summaries }: { summaries: CustomizationSummary[] 
     <div className="mt-4 rounded-md border border-default bg-default">
       <div className="border-b border-default px-6 py-4">
         <h3 className="text-lg font-semibold text-default">Reported items</h3>
-        <p className="mt-1 text-sm text-muted">Expand a category to see its reported items.</p>
       </div>
       <div className="space-y-3 px-6 py-4">
         {summaries.map(summary => {

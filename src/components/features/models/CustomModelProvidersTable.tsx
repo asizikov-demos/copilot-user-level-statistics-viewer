@@ -56,7 +56,7 @@ export default function CustomModelProvidersTable({
     <TableCard
       title="Custom Model Providers"
       className="print:break-inside-avoid"
-      description="Expand a provider to see its reported models. Share is the portion of all model interactions in the report, including assumed code-completion interactions, not API requests. Users are distinct and may overlap between rows. Prefixes (or URL origins) are reported labels, not proof of vendor identity or BYOK usage."
+      description="Share is the portion of all model interactions in the report, including assumed code-completion interactions, not API requests. Users are distinct and may overlap between rows. Prefixes (or URL origins) are reported labels, not proof of vendor identity or BYOK usage."
       footer={providers.length > 0 && (
         <TablePagination
           itemCount={providers.length}

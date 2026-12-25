@@ -234,9 +234,7 @@ export default function ClientActivityChart({
       {hasTraffic && (
         <p className="mt-4 text-xs text-muted">
           Missing session records are gaps, not zero usage. Reported zeros can accompany model requests.
-          {' '}Model requests are model calls, not user interactions or prompts.
           {' '}Sessions, model requests, and legacy interactions are separate measures; sessions are not deduplicated across clients or days.
-          {' '}Table session totals cover only reported records.
         </p>
       )}
 

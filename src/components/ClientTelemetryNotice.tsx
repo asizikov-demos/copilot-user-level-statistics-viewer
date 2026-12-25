@@ -52,7 +52,6 @@ export default function ClientTelemetryNotice({
           </Button>
         )}
         <p>
-          Observed versions are historical, not proof of a current installation or telemetry loss.{' '}
           <Link
             inline
             href={CLIENT_TELEMETRY_ANNOUNCEMENT_URL}

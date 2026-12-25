@@ -75,7 +75,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
   model,
   enterpriseName,
 }) => {
-  const { clientReachData, featureAdoptionData, clientTrafficSummary, header } = model;
+  const { clientReachData, featureAdoptionData, header } = model;
   const { navigateTo } = useNavigation();
   const clients = clientReachData.slice(0, CLIENT_PREVIEW_SIZE).map(row => ({
     key: row.client, label: formatIDEName(row.client), users: row.users,
@@ -167,10 +167,7 @@ const OverviewDashboard: React.FC<OverviewDashboardProps> = ({
         The workflow preview is not exhaustive; editor Agent Mode is distinct from the VS Code Agents window.
       </p>
       <p className="text-xs text-muted">
-        {clientTrafficSummary.reportedRecords > 0
-          ? `Client traffic fields were reported in ${formatNumber(clientTrafficSummary.reportedRecords)} of ${formatNumber(clientTrafficSummary.recordCount)} uploaded records.`
-          : 'Client traffic fields were not reported in the uploaded records.'}
-        {' '}Unreported activity is not zero; requests, sessions, and workflow interactions remain separate measures.
+        Unreported activity is not zero; requests, sessions, and workflow interactions remain separate measures.
       </p>
     </div>
   );

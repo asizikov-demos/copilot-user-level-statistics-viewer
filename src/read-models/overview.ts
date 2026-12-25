@@ -6,7 +6,6 @@ export interface OverviewReadModel {
   reportEndDay: string;
   clientReachData: AggregatedMetrics['overview']['clientReachData'];
   featureAdoptionData: AggregatedMetrics['adoption']['featureAdoptionData'];
-  clientTrafficSummary: AggregatedMetrics['clients']['traffic']['summary'];
   workingPatterns: AggregatedMetrics['overview']['workingPatterns'];
   header: OverviewHeaderModel;
 }
@@ -24,7 +23,6 @@ export function selectOverviewReadModel(metrics: AggregatedMetrics): OverviewRea
     reportEndDay: stats.reportEndDay,
     clientReachData: metrics.overview.clientReachData,
     featureAdoptionData: metrics.adoption.featureAdoptionData,
-    clientTrafficSummary: metrics.clients.traffic.summary,
     workingPatterns: metrics.overview.workingPatterns,
     header: buildOverviewHeaderModel({
       uniqueUsers: stats.uniqueUsers,

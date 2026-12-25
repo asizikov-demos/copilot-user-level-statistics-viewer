@@ -85,7 +85,6 @@ export default function FleetHealthView({ model, onUserClick }: FleetHealthViewP
       />
       <p className="text-sm text-muted">
         The version comparison below uses release metadata, not API-reported minimum requirements.
-        An outdated version is not proof of missing telemetry or an unmet requirement.
       </p>
       <ClientVersionsDashboard
         platforms={platforms}
