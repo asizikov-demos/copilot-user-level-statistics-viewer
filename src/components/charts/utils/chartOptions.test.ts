@@ -72,6 +72,19 @@ describe('createDualAxisChartOptions', () => {
     });
     expect(options.scales.y1.ticks!.callback).toBe(formatTick);
   });
+
+  it('forwards tooltip title, footer, and filter options for mixed charts', () => {
+    const title = (items: TooltipItem<'line' | 'bar'>[]) => items[0]?.label ?? '';
+    const footer = (items: TooltipItem<'line' | 'bar'>[]) => `${items.length} total`;
+    const filter = (item: TooltipItem<'line' | 'bar'>) => item.parsed.y !== null;
+    const { tooltip } = createDualAxisChartOptions({
+      tooltipTitleCallback: title,
+      tooltipFooterCallback: footer,
+      tooltipFilter: filter,
+    }).plugins;
+
+    expect(tooltip).toMatchObject({ filter, callbacks: { title, footer } });
+  });
 });
 
 describe('grid colors', () => {

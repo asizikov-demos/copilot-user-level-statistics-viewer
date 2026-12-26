@@ -257,7 +257,6 @@ export default function UserDetailsView({ model }: UserDetailsViewProps) {
         <div id={clientActivitySection.id} className="scroll-mt-28">
           <ClientActivityChart
             key={userId}
-            traffic={userDetails.clientTraffic}
             activity={presentationSummary.clientActivity}
             reportStartDay={userDetails.reportStartDay}
             reportEndDay={userDetails.reportEndDay}

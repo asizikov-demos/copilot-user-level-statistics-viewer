@@ -102,8 +102,8 @@ flowchart LR
   daily and period summaries from the same observations on request. The worker
   memoizes at most one detail response and clears it on new upload.
 - `UserDetailedMetrics.presentationSummary` carries selected-user feature
-  totals, distributions, daily credits, CLI totals, and client table and
-  interaction series. Labels and colors stay in presentation. The
+  totals, distributions, daily credits, CLI totals, and data for the client
+  table and daily activity charts. Labels and colors stay in presentation. The
   [profile selector](../src/read-models/userDetails.ts) prepares impact series
   and section visibility; [the day hook](../src/components/features/user-details/day-details/useUserDayDialog.ts)
   owns day selection and navigation.

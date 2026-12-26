@@ -72,31 +72,24 @@ function renderProfile(model: UserDetailsViewModel) {
 
 describe('UserDetailsCustomizationsSection', () => {
   it('surfaces reported client sessions in the profile independently of legacy client activity', () => {
-    const model = makeUserDetailsViewModel();
-    model.userDetails.clientTraffic.summary = {
-      recordCount: 2, reportedRecords: 1, activeUsers: 1,
-      clients: [{
-        client: 'opencode', reportedSessionCount: 0, requestCount: 20,
-        activeUsers: 1, promptTokens: 20, outputTokens: 10, avgTokensPerRequest: 1.5, models: [],
-      }],
-    };
+    const userDetails = makeUserDetails({ clientTraffic: {
+      summary: {
+        recordCount: 2, reportedRecords: 1, activeUsers: 1,
+        clients: [{
+          client: 'opencode', reportedSessionCount: 0, requestCount: 20,
+          activeUsers: 1, promptTokens: 20, outputTokens: 10, avgTokensPerRequest: 1.5, models: [],
+        }],
+      },
+      daily: [],
+    } });
+    const model = makeUserDetailsViewModel({ userDetails });
     const { container, rerender } = render(renderProfile(model));
     expect(container.querySelector('#user-details-client-activity')).not.toBeNull();
     expect(container.querySelector('#user-details-client-sessions')).toBeNull();
     expectSelected('Client activity measure', 'Model requests');
     expect(screen.getAllByText('OpenCode').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('user-details-empty-state')).toBeNull();
-    const { userDetails } = model;
-    rerender(renderProfile({
-      ...model,
-      userDetails: {
-        ...userDetails,
-        clientTraffic: {
-          ...userDetails.clientTraffic,
-          summary: { ...userDetails.clientTraffic.summary, reportedRecords: 0 },
-        },
-      },
-    }));
+    rerender(renderProfile(makeUserDetailsViewModel()));
     expect(container.querySelector('#user-details-client-activity')).toBeNull();
   });
 

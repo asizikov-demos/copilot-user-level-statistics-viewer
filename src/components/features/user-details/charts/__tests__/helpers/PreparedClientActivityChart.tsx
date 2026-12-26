@@ -4,13 +4,13 @@ import ClientActivityChart from '../../ClientActivityChart';
 
 type Props = Omit<ComponentProps<typeof ClientActivityChart>, 'activity'> & Pick<
   Parameters<typeof computeUserClientActivity>[0], 'ideAggregates' | 'days'
->;
+> & { traffic?: Parameters<typeof computeUserClientActivity>[0]['clientTraffic'] };
 
-export default function PreparedClientActivityChart({ ideAggregates, days, ...props }: Props) {
+export default function PreparedClientActivityChart({ ideAggregates, days, traffic, ...props }: Props) {
   const activity = computeUserClientActivity({
     ideAggregates,
     days,
-    clientTraffic: props.traffic ?? {
+    clientTraffic: traffic ?? {
       summary: { recordCount: 0, reportedRecords: 0, activeUsers: 0, clients: [] },
       daily: [],
     },

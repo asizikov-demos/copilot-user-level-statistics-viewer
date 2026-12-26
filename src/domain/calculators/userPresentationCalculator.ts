@@ -23,10 +23,17 @@ export interface UserClientRow {
   traffic?: Pick<ClientTrafficSummary, 'reportedSessionCount' | 'requestCount' | 'promptTokens' | 'outputTokens'>;
 }
 
+type DailyClientTrafficCounts = Pick<ClientTrafficSummary, 'reportedSessionCount' | 'requestCount'>;
+
 export interface UserClientActivitySummary {
   rows: UserClientRow[];
   dates: string[];
   interactions: Array<{ client: string; values: number[] }>;
+  traffic: {
+    reported: boolean;
+    clients: string[];
+    daily: Array<{ date: string; counts: Map<string, DailyClientTrafficCounts> }>;
+  };
 }
 
 export interface UserModelActivitySummary {
@@ -136,9 +143,12 @@ export function computeUserClientActivity(
       loc_suggested_to_delete_sum: existing.loc_suggested_to_delete_sum + activity.loc_suggested_to_delete_sum,
     } : activity });
   }
-  if (clientTraffic.summary.reportedRecords > 0) {
+  const trafficReported = clientTraffic.summary.reportedRecords > 0;
+  const trafficClients = new Set<string>();
+  if (trafficReported) {
     for (const client of clientTraffic.summary.clients) {
       const key = getClientActivityKey(client.client);
+      trafficClients.add(key);
       const existing = rows.get(key);
       rows.set(key, { ...existing, ide: key, traffic: {
         reportedSessionCount: (existing?.traffic?.reportedSessionCount ?? 0) + client.reportedSessionCount,
@@ -148,6 +158,18 @@ export function computeUserClientActivity(
       } });
     }
   }
+  const trafficDaily = trafficReported ? clientTraffic.daily.filter(day => day.reportedRecords > 0).map(day => {
+    const counts = new Map<string, DailyClientTrafficCounts>();
+    for (const client of day.clients) {
+      const key = getClientActivityKey(client.client);
+      const previous = counts.get(key);
+      counts.set(key, {
+        reportedSessionCount: (previous?.reportedSessionCount ?? 0) + client.reportedSessionCount,
+        requestCount: (previous?.requestCount ?? 0) + client.requestCount,
+      });
+    }
+    return { date: day.day, counts };
+  }) : [];
   return {
     rows: [...rows.values()].sort((a, b) =>
       (b.activity?.user_initiated_interaction_count ?? 0) - (a.activity?.user_initiated_interaction_count ?? 0)
@@ -155,6 +177,7 @@ export function computeUserClientActivity(
       || a.ide.localeCompare(b.ide)),
     dates: padded.map(day => day.day),
     interactions,
+    traffic: { reported: trafficReported, clients: [...trafficClients], daily: trafficDaily },
   };
 }
 

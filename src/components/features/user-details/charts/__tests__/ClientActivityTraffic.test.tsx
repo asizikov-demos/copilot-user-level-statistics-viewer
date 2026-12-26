@@ -76,7 +76,7 @@ describe('ClientActivityChart traffic', () => {
     expect(data.summary.clients[0].client).toBe(trafficKey);
   });
 
-  it('preserves both App identities and signed LOC when they coexist in activity and traffic', () => {
+  it('combines App aliases in the traffic chart and table without changing the raw identities', () => {
     const activity = {
       ide: 'copilot_app', user_initiated_interaction_count: 7,
       assumed_user_initiated_interaction_count: 2,
@@ -84,9 +84,11 @@ describe('ClientActivityChart traffic', () => {
       loc_added_sum: -100, loc_deleted_sum: -3,
       loc_suggested_to_add_sum: 200, loc_suggested_to_delete_sum: 5,
     };
+    const data = traffic([client('github_app', 4, 13), client('copilot_app', 2, 6)]);
+    data.daily.push({ day: '2026-10-24', clients: [], reportedRecords: 1, recordCount: 1, activeUsers: 0 });
     render(
       <ClientActivityChart
-        traffic={traffic([client('github_app', 4, 13), client('copilot_app', 0, 6)])}
+        traffic={data}
         ideAggregates={[activity, { ...activity, ide: 'github_app' }]}
         days={[]}
         reportStartDay="2026-10-22" reportEndDay="2026-10-24"
@@ -95,7 +97,57 @@ describe('ClientActivityChart traffic', () => {
     const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(1);
     expect(within(rows[0]).getAllByRole('cell').map(cell => cell.textContent)).toEqual([
-      'Copilot App', '18', '40', '20', '4', '-200 / -6', '19', '40', '20',
+      'Copilot App', '18', '40', '20', '6', '-200 / -6', '19', '40', '20',
+    ]);
+    expectMeasure('sessions');
+    expect(bar.mock.lastCall?.[0].data.datasets).toMatchObject([
+      { clientKey: 'copilot_app', label: 'Copilot App', data: [null, 6, 0] },
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Copilot App', pressed: true }));
+    pick('requests');
+    expect(bar.mock.lastCall?.[0].data.datasets).toMatchObject([
+      { clientKey: 'copilot_app', label: 'Copilot App', data: [null, 19, 0], hidden: true },
+    ]);
+    expect(data.daily[0].clients.map(row => [row.client, row.requestCount]))
+      .toEqual([['github_app', 13], ['copilot_app', 6]]);
+  });
+
+  it('keeps the App legend selection across measures when legacy activity uses the other alias', () => {
+    const app = makeIdeTotal('github_app', 7);
+    const day = makeUserDay({ day: '2026-10-23', totals_by_ide: [app] });
+    render(
+      <ClientActivityChart traffic={traffic([client('github_app', 2), client('copilot_app', 4)])}
+        ideAggregates={[app]} days={[day]} reportStartDay={day.day} reportEndDay={day.day} />,
+    );
+    expectMeasure('interactions');
+    selectSessions();
+    fireEvent.click(screen.getByRole('button', { name: 'Copilot App', pressed: true }));
+    pick('interactions');
+    expect(screen.getByRole('button', { name: 'Copilot App', pressed: false })).toBeTruthy();
+    expect(bar.mock.lastCall?.[0].data.datasets).toMatchObject([
+      { clientKey: 'github_app', data: [7], hidden: true },
+    ]);
+  });
+
+  it('keeps legacy App series independently toggleable when both aliases are reported', () => {
+    const apps = [makeIdeTotal('copilot_app', 3), makeIdeTotal('github_app', 7)];
+    const day = makeUserDay({ day: '2026-10-23', totals_by_ide: apps });
+    render(
+      <ClientActivityChart traffic={traffic([client('github_app', 2), client('copilot_app', 4)])}
+        ideAggregates={apps} days={[day]} reportStartDay={day.day} reportEndDay={day.day} />,
+    );
+    const [legacy, current] = screen.getAllByRole('button', { name: 'Copilot App', pressed: true });
+    fireEvent.click(legacy);
+    expect(bar.mock.lastCall?.[0].data.datasets).toMatchObject([
+      { clientKey: 'copilot_app', hidden: true },
+      { clientKey: 'github_app', hidden: false },
+    ]);
+    fireEvent.click(current);
+    selectSessions();
+    pick('interactions');
+    expect(bar.mock.lastCall?.[0].data.datasets).toMatchObject([
+      { clientKey: 'copilot_app', hidden: true },
+      { clientKey: 'github_app', hidden: true },
     ]);
   });
 

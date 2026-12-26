@@ -72,6 +72,8 @@ causal productivity.
   per user and distinct users per full seven-day block, aligned to the report
   end. Users first seen in the last seven days have had less than a week to
   return, so show them separately and exclude them from the came-back share.
+  The days-of-use chart also exposes both cohort counts per bucket as text
+  for screen readers.
 - VS Code Agents window is separate from editor Agent Mode. Keep optional
   flags and counts null or absent when unreported. The
   [calculator](../src/domain/calculators/vscodeAgentUsageCalculator.ts) counts

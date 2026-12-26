@@ -10,9 +10,8 @@ import { getIDEIcon, formatIDEName } from '../../../icons/IDEIcons';
 import { createBarDataset } from '../../../charts/utils/chartStyles';
 import { createBaseChartOptions, yAxisFormatters } from '../../../charts/utils/chartOptions';
 import { createDailyReportRangeChartConfig } from '../../../charts/utils/dailyBarChart';
-import type { ClientTrafficMetrics } from '../../../../types/clientTraffic';
 import { getIdeColor } from '../../../charts/utils/chartColors';
-import type { ClientActivityMetricsRow } from '../../../../domain/calculators/clientActivityRows';
+import { getClientActivityKey, type ClientActivityMetricsRow } from '../../../../domain/clientActivityRows';
 import type { UserClientActivitySummary, UserClientRow as ClientRow } from '../../../../domain/calculators/userPresentationCalculator';
 import { formatDeletedLines, formatShortDate } from '../../../../utils/formatters';
 import ChartContainer from '../../../ui/ChartContainer';
@@ -21,7 +20,6 @@ import MetricsTable, { type TableColumn } from '../../../ui/MetricsTable';
 registerChartJS();
 
 interface ClientActivityChartProps {
-  traffic?: ClientTrafficMetrics;
   activity: UserClientActivitySummary;
   title?: string;
   reportStartDay: string;
@@ -108,7 +106,6 @@ const trafficDetailColumns: TableColumn<ClientRow>[] = [
 ];
 
 export default function ClientActivityChart({
-  traffic,
   activity,
   title = 'Activity by Client',
   reportStartDay,
@@ -120,7 +117,8 @@ export default function ClientActivityChart({
   const { colorScheme } = useTheme();
   const [selectedMeasure, setSelectedMeasure] = useState<ClientActivityMeasure | null>(null);
   const [hiddenClients, setHiddenClients] = useState<ReadonlySet<string>>(new Set());
-  const hasTraffic = (traffic?.summary.reportedRecords ?? 0) > 0;
+  const { traffic, rows: clientRows } = activity;
+  const hasTraffic = traffic.reported;
   const barChartData = useMemo(() => ({
     labels: activity.dates.map(formatShortDate),
     datasets: activity.interactions.map(({ client, values }) => ({
@@ -143,29 +141,24 @@ export default function ClientActivityChart({
   const hasInteractions = barChartData.datasets.some(dataset => dataset.data.some(value => value > 0));
   const defaultMeasure: ClientActivityMeasure = hasInteractions
     ? 'interactions'
-    : traffic?.summary.clients.some(client => client.reportedSessionCount > 0)
+    : clientRows.some(row => (row.traffic?.reportedSessionCount ?? 0) > 0)
       ? 'sessions'
-      : traffic?.summary.clients.some(client => client.requestCount > 0)
+      : clientRows.some(row => (row.traffic?.requestCount ?? 0) > 0)
         ? 'requests'
         : 'interactions';
   const measure = hasTraffic ? selectedMeasure ?? defaultMeasure : 'interactions';
   const measureLabel = measure === 'requests' ? 'Model requests' : 'Reported sessions';
 
-  const clientRows = activity.rows;
   const trafficChart = useMemo(() => measure === 'interactions' ? null : createDailyReportRangeChartConfig({
-    data: (traffic?.daily ?? []).map(day => ({ ...day, date: day.day })),
+    data: traffic.daily,
     reportStartDay,
     reportEndDay,
     type: 'bar',
-    series: (hasTraffic ? traffic?.summary.clients ?? [] : []).map(client => ({
-      label: formatIDEName(client.client),
-      color: getIdeColor(client.client),
-      getValue: (entry: (ClientTrafficMetrics['daily'][number] & { date: string }) | undefined) =>
-        entry && entry.reportedRecords > 0
-          ? entry.clients.find(row => row.client === client.client)?.[
-            measure === 'requests' ? 'requestCount' : 'reportedSessionCount'
-          ] ?? 0
-          : null,
+    series: traffic.clients.map(client => ({
+      label: formatIDEName(client),
+      color: getIdeColor(client),
+      getValue: (entry: (typeof traffic.daily)[number] | undefined) =>
+        entry ? entry.counts.get(client)?.[measure === 'requests' ? 'requestCount' : 'reportedSessionCount'] ?? 0 : null,
     })),
     createDataset: (series, values) => createBarDataset(series.color, series.label, values),
     options: {
@@ -176,11 +169,17 @@ export default function ClientActivityChart({
       xAutoSkip: true,
       tooltipLabelCallback: context => `${context.dataset.label}: ${context.parsed.y?.toLocaleString()} ${measureLabel.toLowerCase()}`,
     },
-  }), [measure, measureLabel, traffic, hasTraffic, reportStartDay, reportEndDay, colorScheme]);
+  }), [measure, measureLabel, traffic, reportStartDay, reportEndDay, colorScheme]);
   const chartData = trafficChart?.chartData ?? barChartData;
   const clientKeys = measure === 'interactions'
     ? barChartData.datasets.map(dataset => dataset.clientKey)
-    : (traffic?.summary.clients ?? []).map(client => client.client);
+    : traffic.clients;
+  const legacyAppSeries = activity.interactions.filter(({ client }) => getClientActivityKey(client) === 'copilot_app');
+  const trafficAppVisibilityKey = legacyAppSeries.length === 1 ? legacyAppSeries[0].client : 'copilot_app';
+  const visibilityKey = (clientKey: string) => measure !== 'interactions' && clientKey === 'copilot_app'
+    ? trafficAppVisibilityKey
+    : clientKey;
+  const hiddenKeys = new Set(clientKeys.filter(key => hiddenClients.has(visibilityKey(key))));
   const displayData = {
     ...chartData,
     datasets: chartData.datasets.map((dataset, index) => {
@@ -189,7 +188,7 @@ export default function ClientActivityChart({
       return {
         ...dataset,
         clientKey,
-        hidden: hiddenClients.has(clientKey),
+        hidden: hiddenKeys.has(clientKey),
         backgroundColor: color,
       };
     }),
@@ -290,11 +289,12 @@ export default function ClientActivityChart({
             </div>
             <ClientChartLegend
               entries={clientKeys.map(clientKey => ({ clientKey, label: formatIDEName(clientKey), color: getIdeColor(clientKey) }))}
-              hiddenKeys={hiddenClients}
+              hiddenKeys={hiddenKeys}
               onToggle={key => setHiddenClients(previous => {
                 const next = new Set(previous);
-                if (next.has(key)) next.delete(key);
-                else next.add(key);
+                const client = visibilityKey(key);
+                if (next.has(client)) next.delete(client);
+                else next.add(client);
                 return next;
               })}
             />
