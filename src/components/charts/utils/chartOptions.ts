@@ -158,6 +158,9 @@ export function createDualAxisChartOptions(config: DualAxisChartConfig = {}) {
     xAutoSkip,
     tooltipLabelCallback,
     tooltipAfterBodyCallback,
+    tooltipTitleCallback,
+    tooltipFooterCallback,
+    tooltipFilter,
   } = config;
 
   return {
@@ -177,9 +180,12 @@ export function createDualAxisChartOptions(config: DualAxisChartConfig = {}) {
       },
       tooltip: {
         ...createPrimerTooltipStyle(),
+        ...(tooltipFilter && { filter: tooltipFilter }),
         callbacks: {
+          ...(tooltipTitleCallback && { title: tooltipTitleCallback }),
           ...(tooltipLabelCallback && { label: tooltipLabelCallback }),
           ...(tooltipAfterBodyCallback && { afterBody: tooltipAfterBodyCallback }),
+          ...(tooltipFooterCallback && { footer: tooltipFooterCallback }),
         },
       },
     },
