@@ -133,6 +133,7 @@ describe('AI adoption phase sections', () => {
     expect(ribbonName()).toContain('v1 Phase 2: 30 (30%)');
     expect(ribbonName()).toContain('v2 Phase 2: 70 (70%)');
     const table = within(screen.getByRole('table'));
+    expect(table.queryByRole('columnheader', { name: 'Avg Interactions' })).toBeNull();
     expect(table.getByText('Phase 2 — Agent first')).toBeTruthy();
     expect(table.getByText('Phase 2 — Agent use')).toBeTruthy();
   });
