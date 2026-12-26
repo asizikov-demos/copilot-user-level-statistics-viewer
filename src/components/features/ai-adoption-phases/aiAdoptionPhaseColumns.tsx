@@ -44,13 +44,6 @@ export function createAiAdoptionPhaseColumns(showVersion = false): TableColumn<A
       renderCell: (phase) => phase.userCount.toLocaleString(),
     },
     {
-      id: 'avgUserInitiatedInteractions',
-      header: 'Avg Interactions',
-      headerClassName: rightHeaderClass,
-      className: rightCellClass,
-      renderCell: (phase) => formatAverage(phase.avgUserInitiatedInteractions),
-    },
-    {
       id: 'avgLocImpact',
       header: 'Avg LOC Impact',
       headerClassName: rightHeaderClass,
