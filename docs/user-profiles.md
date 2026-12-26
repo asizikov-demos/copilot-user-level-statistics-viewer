@@ -79,10 +79,10 @@ reported zeros, use null for missing days, and never backfill with legacy
 interactions.
 
 Join client IDs across legacy activity and server traffic for the table,
-including traffic-only clients. Join `github_app` and legacy `copilot_app`
-as one App row for display; raw identities don't change. Show all available
-measure columns, use **Not reported** for unavailable values, and paginate
-10 clients per page. Session totals only include reported user-days, aren't
+including traffic-only clients. Combine `github_app` and legacy `copilot_app`
+into one App row and one series per daily traffic measure; raw identities
+don't change. Show all available measure columns, use **Not reported** for
+unavailable values, and paginate 10 clients per page. Session totals only include reported user-days, aren't
 deduplicated across clients/days, and aren't added to legacy CLI/App counts.
 Version history shows sampled versions (not support status) in five-row pages.
 
