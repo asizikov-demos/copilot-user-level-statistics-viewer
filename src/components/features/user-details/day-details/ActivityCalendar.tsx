@@ -265,7 +265,7 @@ export default function ActivityCalendar({ days, activity, reportingQuality, rep
         key={previewDay}
         renderAnchor={null}
         anchorRef={anchorRef}
-        open={previewDay != null}
+        open
         onClose={closePreview}
         width="medium"
         side="outside-bottom"
