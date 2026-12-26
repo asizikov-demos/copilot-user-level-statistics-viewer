@@ -85,38 +85,45 @@ Perform a full dependency audit, apply safe updates, and open a pull request.
 2. Run `npm outdated --json` and save the output. Identify all outdated packages, noting which have **major** version bumps vs minor/patch.
 3. If there are **no** vulnerabilities and **no** outdated packages, call `noop` with the message "All dependencies are up to date and no vulnerabilities found." and stop.
 
+## Validation and commit protocol (Phases 2–4)
+
+Use the current `HEAD` as the baseline for each phase's update and each
+individual major upgrade. It includes any earlier successful update commits.
+After the update command, before building or linting, run
+`git diff --exit-code HEAD -- package.json package-lock.json`.
+
+- Exit code 0: Neither file changed. Record the attempt as a no-op and move on
+  without building, linting, or committing.
+- Exit code 1: At least one file changed. Run `npm run build` and `npm run lint`.
+  If both pass, create the phase's atomic commit containing only
+  `package.json` and `package-lock.json`. If either fails, restore both files
+  to the baseline with `git restore --source=HEAD --staged --worktree -- package.json package-lock.json`,
+  record which checks failed, and move on.
+- Any other exit code or a denied comparison: Report the comparison failure as
+  an incomplete run and stop without opening a PR. Do not assume the files
+  were unchanged.
+
 ## Phase 2 — Fix vulnerabilities
 
 1. First run `npm audit fix --dry-run` to check if any non-breaking fixes are available. If no fixes would be applied, skip to Phase 3.
 2. If fixes are available, run `npm audit fix` (without `--force`).
-3. Run `npm run build` to verify the build still passes.
-4. Run `npm run lint` to verify linting still passes.
-5. If the build or lint fails, revert the changes with `git checkout -- .` and skip to Phase 3.
-6. If changes were made and everything passes, create an atomic commit:
-   - Message: `fix(deps): resolve npm audit vulnerabilities`
-   - Include only `package.json` and `package-lock.json`.
+3. Follow the validation and commit protocol with commit message
+   `fix(deps): resolve npm audit vulnerabilities`, then continue to Phase 3.
 
 ## Phase 3 — Update minor and patch versions
 
 1. Run `npm update` to apply all semver-compatible (minor + patch) updates.
-2. Run `npm run build` to verify the build still passes.
-3. Run `npm run lint` to verify linting still passes.
-4. If the build or lint fails, revert the changes with `git checkout -- .` and skip to Phase 4.
-5. If changes were made and everything passes, create an atomic commit:
-   - Message: `chore(deps): update minor and patch dependencies`
-   - Include only `package.json` and `package-lock.json`.
+2. Follow the validation and commit protocol with commit message
+   `chore(deps): update minor and patch dependencies`, then continue to Phase 4.
 
 ## Phase 4 — Major version updates (one at a time)
 
 For each outdated package that has a **major** version update available (from the Phase 1 assessment):
 
 1. Run `npm install <package>@latest` for that single package.
-2. Run `npm run build` to verify the build still passes.
-3. Run `npm run lint` to verify linting still passes.
-4. If the build or lint fails, revert with `git checkout -- .` and note this package as "skipped — breaks build" for the PR description.
-5. If everything passes, create an atomic commit:
-   - Message: `feat(deps): update <package> to v<new-version>`
-   - Include only `package.json` and `package-lock.json`.
+2. Follow the validation and commit protocol with commit message
+   `feat(deps): update <package> to v<new-version>` before attempting the next
+   package. Record any skipped upgrade and its actual reason for the PR description.
 
 ## Phase 5 — Create the pull request
 
@@ -146,8 +153,11 @@ If **any** commits were made in Phases 2–4, create a pull request:
    | Package | Current | Wanted | Latest | Update type |
    |---------|---------|--------|--------|-------------|
 
-5. **Skipped Updates** — list any major updates that were skipped and why (e.g., "breaks build", "breaks lint"). If none, state "None".
+5. **Skipped Updates** — list any major updates that were skipped and why (e.g., "no dependency file changes", "breaks build", "breaks lint"). If none, state "None".
 
 6. **Validation** — confirm that every commit passed build and lint checks.
 
-If no commits were made (all updates failed validation), call `noop` with a message explaining that updates were attempted but none passed validation.
+If no commits were made, call `noop` and explain why: no eligible fixes,
+attempts that made no dependency file changes, failed validation, or a mix of
+these. Do not report no-op attempts as validation failures or claim the
+dependencies are up to date unless Phase 1 confirmed it.
