@@ -55,7 +55,11 @@ describe('CopilotAppAdoptionView', () => {
     render(<CopilotAppAdoptionView model={selectCopilotAppAdoptionReadModel(metrics)} />);
 
     expect(screen.getByText('Active on 2+ Days').parentElement?.textContent).toContain('1 of 3 users');
-    expect(screen.getByText('Avg Users per Active Day').parentElement?.textContent).toContain('3 of 31 days had activity');
+    const averages = screen.getAllByText('Avg Users per Active Day').map(label => label.parentElement?.textContent);
+    expect(averages).toHaveLength(2);
+    // Four user-days over three active days; the day without App use must not lower either average.
+    for (const average of averages) expect(average).toContain('1.3');
+    expect(averages[0]).toContain('3 of 31 days had activity');
     expect(screen.getByText(/1 of the 2 people first seen before Jan 25/)).toBeTruthy();
     expect(screen.queryByText(/retention/i)).toBeNull();
   });

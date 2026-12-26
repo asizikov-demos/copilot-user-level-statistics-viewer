@@ -23,15 +23,17 @@ export default function CLIUsersChart({ data, client = 'CLI' }: CLIUsersChartPro
   const values: number[] = [];
   let sum = 0;
   let max = 0;
+  let activeDays = 0;
 
   for (const d of data) {
     labels.push(formatShortDate(d.date));
     values.push(d.uniqueUsers);
     sum += d.uniqueUsers;
     if (d.uniqueUsers > max) max = d.uniqueUsers;
+    if (d.uniqueUsers > 0) activeDays++;
   }
 
-  const avg = data.length > 0 ? sum / data.length : 0;
+  const avg = activeDays > 0 ? sum / activeDays : 0;
 
   const chartData = {
     labels,
@@ -56,7 +58,7 @@ export default function CLIUsersChart({ data, client = 'CLI' }: CLIUsersChartPro
       isEmpty={data.length === 0}
       emptyState={`No ${client} user data available`}
       summaryStats={[
-        { value: avg.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), label: 'Avg Daily Users' },
+        { value: avg.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), label: 'Avg Users per Active Day' },
         { value: max.toLocaleString(), label: 'Peak Daily Users' },
       ]}
     >
