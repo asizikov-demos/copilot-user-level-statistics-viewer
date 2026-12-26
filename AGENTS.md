@@ -52,11 +52,13 @@ Exception: if the user's original prompt explicitly requests commits/PR (e.g., "
 
 Validate changes according to their scope:
 
-- **Application logic or non-trivial source changes** — run a read-only code-review sub-agent, then `npm run build && npm run lint && npm run test:run`.
+- **Application logic or non-trivial source changes** — run `npm run build && npm run lint && npm run test:run`.
 - **Test-only changes** — run the affected tests and, if needed, `npm run typecheck` or a build to cover changed contracts.
 - **Configuration changes** — validate the changed configuration and run only directly affected checks.
 - **Documentation-only changes** — no application validation is required unless documentation checks exist.
 
 Use `npm run typecheck` for a standalone type check; it generates the required Next.js types without running a build.
 
-If a validation fix changes application logic, repeat the code review. After validation, follow the Commit Gate before committing, pushing, or creating a PR.
+Consider an independent, read-only review for material risks that automated checks may miss, such as changes to metric semantics or worker/UI contracts. Focus it on the final substantive diff, and revisit it only if later changes introduce or materially alter a risk.
+
+After validation, follow the Commit Gate before committing, pushing, or creating a PR.
