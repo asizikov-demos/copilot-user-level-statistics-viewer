@@ -9,7 +9,11 @@ import { selectCopilotAppAdoptionReadModel } from '../../../../read-models/copil
 import CopilotAppAdoptionView from '../CopilotAppAdoptionView';
 
 vi.mock('react-chartjs-2', () => ({
-  Bar: () => <div role="img" aria-label="Mock bar chart" />,
+  Bar: ({ 'aria-labelledby': labelledBy, 'aria-describedby': describedBy }: {
+    'aria-labelledby'?: string;
+    'aria-describedby'?: string;
+  }) => <canvas role="img" aria-label={labelledBy ? undefined : 'Mock bar chart'}
+    aria-labelledby={labelledBy} aria-describedby={describedBy} />,
   Chart: () => <div role="img" aria-label="Mock mixed chart" />,
 }));
 
@@ -43,7 +47,7 @@ describe('CopilotAppAdoptionView', () => {
       expect(container.querySelector(`[id="${id}"]`)).not.toBeNull();
     }
     expect(container.textContent).not.toContain('CLI');
-    expect(screen.getAllByRole('img', { name: /^Mock (bar|mixed) chart$/ })).toHaveLength(6);
+    expect(screen.getAllByRole('img')).toHaveLength(6);
   });
 
   it('shows repeat use from the worker instead of a returning-share retention rate', () => {
@@ -61,6 +65,10 @@ describe('CopilotAppAdoptionView', () => {
     for (const average of averages) expect(average).toContain('1.3');
     expect(averages[0]).toContain('3 of 31 days had activity');
     expect(screen.getByText(/1 of the 2 people first seen before Jan 25/)).toBeTruthy();
+    expect(screen.getByRole('img', {
+      name: 'Days of use per person',
+      description: /first seen before Jan 25.*Jan 25 or later.*1 day: 1 earlier, 1 recent.*2–4 days: 1 earlier, 0 recent.*5–9 days: 0 earlier, 0 recent.*10\+ days: 0 earlier, 0 recent/i,
+    })).toBeTruthy();
     expect(screen.queryByText(/retention/i)).toBeNull();
   });
 });

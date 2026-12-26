@@ -2,7 +2,7 @@
 
 import { Heading, useTheme } from '@primer/react';
 import { Bar } from 'react-chartjs-2';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { registerChartJS } from './utils/chartSetup';
 import {
   createAdoptionTrendChartConfig,
@@ -40,6 +40,7 @@ export default function CLIAdoptionTrendChart({
   clientUsers = stats.cliUsers,
 }: CLIAdoptionTrendChartProps) {
   useTheme();
+  const daysActiveId = useId();
   const metrics = getAdoptionTrendMetrics(data);
   const insights = computeCliInsights(stats, data, repeatUsage, { client, clientUsers });
   const paddedData = useMemo(
@@ -48,6 +49,7 @@ export default function CLIAdoptionTrendChart({
   );
   const daily = createAdoptionTrendChartConfig({ data: paddedData, yAxisLabel: 'Daily Active Users' });
   const daysActive = createDaysActiveChartConfig(repeatUsage);
+  const [earlier, recent] = daysActive.chartData.datasets;
 
   return (
     <ChartContainer
@@ -97,9 +99,16 @@ export default function CLIAdoptionTrendChart({
           </div>
         </div>
         <div className="min-w-0">
-          <Heading as="h4" variant="small" className="mb-2">Days of use per person</Heading>
+          <Heading as="h4" variant="small" className="mb-2" id={daysActiveId}>Days of use per person</Heading>
+          <p id={`${daysActiveId}-description`} hidden>
+            Earlier users: {earlier.label}. Recent users: {recent.label}.{' '}
+            {repeatUsage.daysActive.map(({ label, earlierUsers, recentUsers }) =>
+              `${label}: ${earlierUsers.toLocaleString()} earlier, ${recentUsers.toLocaleString()} recent.`
+            ).join(' ')}
+          </p>
           <div className="h-80 print:h-56">
-            <Bar data={daysActive.chartData} options={daysActive.options} />
+            <Bar data={daysActive.chartData} options={daysActive.options}
+              aria-labelledby={daysActiveId} aria-describedby={`${daysActiveId}-description`} />
           </div>
         </div>
       </div>
