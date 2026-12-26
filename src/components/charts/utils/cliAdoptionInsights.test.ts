@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { computeCliInsights } from './cliAdoptionInsights';
 import type { MetricsStats } from '../../../types/metrics';
+import type { RepeatUsage } from '../../../domain/calculators/repeatUsageCalculator';
 import type { DailyCliAdoptionTrend } from '../../../domain/calculators/metricCalculators';
 
 function makeStats(overrides: Partial<MetricsStats> = {}): MetricsStats {
@@ -40,9 +41,29 @@ function makeTrend(days: Array<{ date: string; newUsers: number; returningUsers:
   });
 }
 
+function makeUsage(overrides: Partial<RepeatUsage> = {}): RepeatUsage {
+  return {
+    totalUsers: 0,
+    repeatUsers: 0,
+    earlierUsers: 0,
+    earlierRepeatUsers: 0,
+    recentStartDay: '2024-01-08',
+    daysActive: [],
+    weeklyActiveUsers: [],
+    ...overrides,
+  };
+}
+
+function makeWeeks(previous: number, latest: number): RepeatUsage['weeklyActiveUsers'] {
+  return [
+    { startDay: '2024-01-01', endDay: '2024-01-07', activeUsers: previous },
+    { startDay: '2024-01-08', endDay: '2024-01-14', activeUsers: latest },
+  ];
+}
+
 describe('computeCliInsights', () => {
   it('uses App users and App wording rather than CLI users', () => {
-    const insights = computeCliInsights(makeStats({ cliUsers: 90 }), [], {
+    const insights = computeCliInsights(makeStats({ cliUsers: 90 }), [], makeUsage(), {
       client: 'Copilot App', clientUsers: 0,
     });
     expect(insights).toHaveLength(1);
@@ -50,7 +71,7 @@ describe('computeCliInsights', () => {
   });
 
   it('should return "CLI Not in Use" when cliUsers is 0', () => {
-    const insights = computeCliInsights(makeStats({ cliUsers: 0 }), []);
+    const insights = computeCliInsights(makeStats({ cliUsers: 0 }), [], makeUsage());
     expect(insights).toHaveLength(1);
     expect(insights[0].title).toBe('CLI Not in Use');
     expect(insights[0].variant).toBe('red');
@@ -60,7 +81,7 @@ describe('computeCliInsights', () => {
     const stats = makeStats({ cliUsers: 5 });
     const trend = makeTrend([{ date: '2024-01-15', newUsers: 5, returningUsers: 0 }]);
 
-    const insights = computeCliInsights(stats, trend);
+    const insights = computeCliInsights(stats, trend, makeUsage());
     expect(insights).toHaveLength(1);
     expect(insights[0].title).toBe('Collecting Data');
     expect(insights[0].variant).toBe('blue');
@@ -74,73 +95,74 @@ describe('computeCliInsights', () => {
       { date: '2024-01-03', newUsers: 1, returningUsers: 0 },
     ]);
 
-    const insights = computeCliInsights(stats, trend);
+    const insights = computeCliInsights(stats, trend, makeUsage());
     const lowAdoption = insights.find(i => i.title === 'Low CLI Adoption');
     expect(lowAdoption).toBeDefined();
     expect(lowAdoption!.variant).toBe('orange');
   });
 
-  it('should detect growing adoption', () => {
-    const stats = makeStats({ cliUsers: 10 });
-    const trend = makeTrend([
-      { date: '2024-01-01', newUsers: 0, returningUsers: 2 },
-      { date: '2024-01-02', newUsers: 1, returningUsers: 2 },
-      { date: '2024-01-03', newUsers: 0, returningUsers: 3 },
-      { date: '2024-01-04', newUsers: 2, returningUsers: 3 },
-      { date: '2024-01-05', newUsers: 3, returningUsers: 4 },
-      { date: '2024-01-06', newUsers: 2, returningUsers: 4 },
+  describe('weekly users', () => {
+    const steadyArrivals = makeTrend([
+      { date: '2024-01-07', newUsers: 9, returningUsers: 0 },
+      { date: '2024-01-08', newUsers: 3, returningUsers: 4 },
+      { date: '2024-01-09', newUsers: 3, returningUsers: 5 },
+      { date: '2024-01-10', newUsers: 3, returningUsers: 6 },
     ]);
 
-    const insights = computeCliInsights(stats, trend);
-    const growing = insights.find(i => i.title === 'Growing Adoption');
-    expect(growing).toBeDefined();
-    expect(growing!.variant).toBe('green');
+    it.each([
+      { previous: 10, latest: 12, title: 'Weekly Users Up', variant: 'green' },
+      { previous: 10, latest: 11, title: 'Weekly Users Steady', variant: 'blue' },
+      { previous: 10, latest: 8, title: 'Weekly Users Steady', variant: 'blue' },
+      { previous: 10, latest: 7, title: 'Weekly Users Down', variant: 'orange' },
+    ])('reports $title for $previous then $latest', ({ previous, latest, title, variant }) => {
+      const [insight] = computeCliInsights(
+        makeStats({ cliUsers: 10 }), steadyArrivals, makeUsage({ weeklyActiveUsers: makeWeeks(previous, latest) })
+      );
+      expect(insight).toMatchObject({ title, variant });
+      expect(insight.message).toContain(`${previous} → ${latest}`);
+    });
+
+    it('attributes growth to a one-day jump and reports where daily use ended', () => {
+      const trend = makeTrend([
+        { date: '2024-01-07', newUsers: 5, returningUsers: 0 },
+        { date: '2024-01-08', newUsers: 2, returningUsers: 3 },
+        { date: '2024-01-09', newUsers: 20, returningUsers: 4 },
+        { date: '2024-01-10', newUsers: 1, returningUsers: 8 },
+      ]);
+      const [insight] = computeCliInsights(
+        makeStats({ cliUsers: 10 }), trend, makeUsage({ weeklyActiveUsers: makeWeeks(5, 27) })
+      );
+      expect(insight).toMatchObject({ title: 'Weekly Users Up After a One-Day Jump', variant: 'blue' });
+      expect(insight.message).toContain('20 of the week’s 23 first-seen users arrived on Jan 9');
+      expect(insight.message).toContain('peaked at 24 that week and stood at 9 on Jan 10');
+    });
   });
 
-  it('should detect strong retention', () => {
-    const stats = makeStats({ cliUsers: 10 });
-    const trend = makeTrend([
-      { date: '2024-01-01', newUsers: 5, returningUsers: 0 },
-      { date: '2024-01-02', newUsers: 1, returningUsers: 4 },
-      { date: '2024-01-03', newUsers: 0, returningUsers: 5 },
-      { date: '2024-01-04', newUsers: 0, returningUsers: 5 },
-    ]);
-
-    const insights = computeCliInsights(stats, trend);
-    const retention = insights.find(i => i.title === 'Strong Retention');
-    expect(retention).toBeDefined();
-    expect(retention!.variant).toBe('green');
-  });
-
-  it('should detect declining activity', () => {
-    const stats = makeStats({ cliUsers: 10 });
-    const trend = makeTrend([
-      { date: '2024-01-01', newUsers: 3, returningUsers: 5 },
-      { date: '2024-01-02', newUsers: 2, returningUsers: 4 },
-      { date: '2024-01-03', newUsers: 1, returningUsers: 3 },
-      { date: '2024-01-04', newUsers: 0, returningUsers: 1 },
-      { date: '2024-01-05', newUsers: 0, returningUsers: 1 },
-      { date: '2024-01-06', newUsers: 0, returningUsers: 0 },
-    ]);
-
-    const insights = computeCliInsights(stats, trend);
-    const declining = insights.find(i => i.title === 'Declining Activity');
-    expect(declining).toBeDefined();
-    expect(declining!.variant).toBe('orange');
-  });
-
-  it('should flag healthy adoption when above 20%', () => {
-    const stats = makeStats({ cliUsers: 25, uniqueUsers: 100 });
+  describe('repeat use', () => {
     const trend = makeTrend([
       { date: '2024-01-01', newUsers: 10, returningUsers: 0 },
-      { date: '2024-01-02', newUsers: 5, returningUsers: 8 },
-      { date: '2024-01-03', newUsers: 5, returningUsers: 10 },
-      { date: '2024-01-04', newUsers: 5, returningUsers: 12 },
+      { date: '2024-01-02', newUsers: 0, returningUsers: 10 },
     ]);
+    const repeatInsight = (usage: Partial<RepeatUsage>) =>
+      computeCliInsights(makeStats({ cliUsers: 10 }), trend, makeUsage(usage)).find(i => i.title.endsWith('Came Back'));
 
-    const insights = computeCliInsights(stats, trend);
-    const healthy = insights.find(i => i.title === 'Healthy CLI Adoption');
-    expect(healthy).toBeDefined();
-    expect(healthy!.variant).toBe('green');
+    it.each([
+      { earlierRepeatUsers: 5, title: 'Most Users Came Back', variant: 'green' },
+      { earlierRepeatUsers: 3, title: 'Some Users Came Back', variant: 'blue' },
+      { earlierRepeatUsers: 2, title: 'Few Users Came Back', variant: 'orange' },
+    ])('reports $title for $earlierRepeatUsers of 10', ({ earlierRepeatUsers, title, variant }) => {
+      expect(repeatInsight({ totalUsers: 10, earlierUsers: 10, earlierRepeatUsers })).toMatchObject({ title, variant });
+    });
+
+    it('bases the share on users with a week to return and discloses the rest', () => {
+      const message = repeatInsight({ totalUsers: 50, earlierUsers: 10, earlierRepeatUsers: 8 })?.message;
+      expect(message).toContain('8 of the 10 people first seen before Jan 8');
+      expect(message).toContain('(80%)');
+      expect(message).toContain('The 40 first seen since then are left out');
+    });
+
+    it('makes no claim when nobody has had a week to return', () => {
+      expect(repeatInsight({ totalUsers: 10, repeatUsers: 9 })).toBeUndefined();
+    });
   });
 });

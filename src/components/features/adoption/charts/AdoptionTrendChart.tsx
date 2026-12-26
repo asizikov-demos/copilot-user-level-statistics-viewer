@@ -1,12 +1,13 @@
 'use client';
 
 import { useTheme } from '@primer/react';
-import { Chart } from 'react-chartjs-2';
+import { Bar } from 'react-chartjs-2';
 import { useMemo } from 'react';
 import { registerChartJS } from '../../../charts/utils/chartSetup';
 import {
   createAdoptionTrendChartConfig,
   createAdoptionTrendSummaryStats,
+  FIRST_SEEN_NOTE,
   getAdoptionTrendMetrics,
   padAdoptionTrendData,
 } from '../../../charts/utils/adoptionTrendChart';
@@ -31,19 +32,18 @@ export default function AdoptionTrendChart({ data, reportStartDay, reportEndDay 
   const { chartData, options } = createAdoptionTrendChartConfig({
     data: paddedData,
     yAxisLabel: 'Daily Active Users',
-    y1AxisLabel: 'Cumulative Users',
   });
 
   return (
     <ChartContainer
       title="User Adoption Trend"
-      description="New vs returning users per day across all surfaces, with cumulative growth and retention rate."
+      description={`Daily users across all surfaces, split by whether they appeared on an earlier day in this report. ${FIRST_SEEN_NOTE}`}
       isEmpty={data.length === 0}
       emptyState="No adoption data available"
       summaryStats={createAdoptionTrendSummaryStats(metrics, { totalUsersLabel: 'Total Users' })}
     >
       <div className="h-full">
-        <Chart type="bar" data={chartData} options={options} />
+        <Bar data={chartData} options={options} />
       </div>
     </ChartContainer>
   );

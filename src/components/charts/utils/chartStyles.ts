@@ -166,20 +166,3 @@ export function createDoughnutDataset(
     ...options,
   };
 }
-
-export function computeRetentionRates(
-  data: Array<{ returningUsers: number; totalActiveUsers: number }>
-): (number | null)[] {
-  return data.map(d =>
-    d.totalActiveUsers > 0 ? Math.round((d.returningUsers / d.totalActiveUsers) * 1000) / 10 : null
-  );
-}
-
-export function computeAverageRetention(
-  data: Array<{ returningUsers: number; totalActiveUsers: number }>
-): number {
-  const totalReturning = data.reduce((sum, d) => sum + d.returningUsers, 0);
-  const totalActive = data.reduce((sum, d) => sum + d.totalActiveUsers, 0);
-  if (totalActive === 0) return 0;
-  return Math.round((totalReturning / totalActive) * 1000) / 10;
-}

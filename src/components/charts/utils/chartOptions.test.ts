@@ -54,14 +54,13 @@ describe.each([
 });
 
 describe('createDualAxisChartOptions', () => {
-  it('adds a right-hand y1 axis and configurable extra axes while propagating callbacks', () => {
+  it('adds a right-hand y1 axis while propagating callbacks', () => {
     const label = (item: TooltipItem<'line' | 'bar'>) => `${item.parsed.y} tokens`;
     const options = createDualAxisChartOptions({
       y1AxisLabel: 'Average',
       stacked: true,
       y1TicksCallback: formatTick,
       tooltipLabelCallback: label,
-      extraYAxes: { y2: { display: false, min: 0, max: 100 } },
     });
 
     expect(options.plugins.tooltip.callbacks.label).toBe(label);
@@ -72,12 +71,6 @@ describe('createDualAxisChartOptions', () => {
       grid: { drawOnChartArea: false },
     });
     expect(options.scales.y1.ticks!.callback).toBe(formatTick);
-    expect((options.scales as Record<string, unknown>).y2).toMatchObject({
-      display: false,
-      position: 'right',
-      min: 0,
-      max: 100,
-    });
   });
 });
 
