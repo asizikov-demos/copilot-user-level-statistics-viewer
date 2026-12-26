@@ -16,7 +16,7 @@ vi.mock('react-chartjs-2', () => ({
 afterEach(cleanup);
 
 describe('CopilotAppAdoptionView', () => {
-  it('renders all five App charts and matching section anchors without CLI labels', () => {
+  it('renders all App charts and matching section anchors without CLI labels', () => {
     const metrics = aggregateMetrics([
       makeMetric({
         used_copilot_app: true,
@@ -43,6 +43,24 @@ describe('CopilotAppAdoptionView', () => {
       expect(container.querySelector(`[id="${id}"]`)).not.toBeNull();
     }
     expect(container.textContent).not.toContain('CLI');
-    expect(screen.getAllByRole('img', { name: /^Mock (bar|mixed) chart$/ })).toHaveLength(5);
+    expect(screen.getAllByRole('img', { name: /^Mock (bar|mixed) chart$/ })).toHaveLength(6);
+  });
+
+  it('shows repeat use from the worker instead of a returning-share retention rate', () => {
+    const app = (user_id: number, day: string) => makeMetric({ user_id, day, used_copilot_app: true });
+    const metrics = aggregateMetrics([
+      app(1, '2024-01-02'), app(1, '2024-01-03'), app(2, '2024-01-02'), app(3, '2024-01-31'),
+      makeMetric({ user_id: 4, day: '2024-01-04' }),
+    ]).aggregated;
+    render(<CopilotAppAdoptionView model={selectCopilotAppAdoptionReadModel(metrics)} />);
+
+    expect(screen.getByText('Active on 2+ Days').parentElement?.textContent).toContain('1 of 3 users');
+    const averages = screen.getAllByText('Avg Users per Active Day').map(label => label.parentElement?.textContent);
+    expect(averages).toHaveLength(2);
+    // Four user-days over three active days; the day without App use must not lower either average.
+    for (const average of averages) expect(average).toContain('1.3');
+    expect(averages[0]).toContain('3 of 31 days had activity');
+    expect(screen.getByText(/1 of the 2 people first seen before Jan 25/)).toBeTruthy();
+    expect(screen.queryByText(/retention/i)).toBeNull();
   });
 });

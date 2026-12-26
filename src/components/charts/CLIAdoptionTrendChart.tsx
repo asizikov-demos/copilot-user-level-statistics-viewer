@@ -1,12 +1,19 @@
 'use client';
 
-import { useTheme } from '@primer/react';
-import { Chart } from 'react-chartjs-2';
+import { Heading, useTheme } from '@primer/react';
+import { Bar } from 'react-chartjs-2';
 import { useMemo } from 'react';
 import { registerChartJS } from './utils/chartSetup';
-import { createAdoptionTrendChartConfig, createAdoptionTrendSummaryStats, getAdoptionTrendMetrics, padAdoptionTrendData } from './utils/adoptionTrendChart';
+import {
+  createAdoptionTrendChartConfig,
+  createDaysActiveChartConfig,
+  FIRST_SEEN_NOTE,
+  getAdoptionTrendMetrics,
+  padAdoptionTrendData,
+} from './utils/adoptionTrendChart';
 import { computeCliInsights } from './utils/cliAdoptionInsights';
 import type { DailyCliAdoptionTrend } from '../../domain/calculators/metricCalculators';
+import type { RepeatUsage } from '../../domain/calculators/repeatUsageCalculator';
 import ChartContainer from '../ui/ChartContainer';
 import InsightsCard from '../ui/InsightsCard';
 import type { MetricsStats } from '../../types/metrics';
@@ -15,33 +22,61 @@ registerChartJS();
 
 interface CLIAdoptionTrendChartProps {
   data: DailyCliAdoptionTrend[];
+  repeatUsage: RepeatUsage;
   stats: MetricsStats;
   client?: 'CLI' | 'Copilot App';
   clientUsers?: number;
 }
 
-export default function CLIAdoptionTrendChart({ data, stats, client = 'CLI', clientUsers = stats.cliUsers }: CLIAdoptionTrendChartProps) {
+function formatShare(count: number, total: number): string {
+  return `${total > 0 ? Math.round((count / total) * 1000) / 10 : 0}%`;
+}
+
+export default function CLIAdoptionTrendChart({
+  data,
+  repeatUsage,
+  stats,
+  client = 'CLI',
+  clientUsers = stats.cliUsers,
+}: CLIAdoptionTrendChartProps) {
   useTheme();
   const metrics = getAdoptionTrendMetrics(data);
-  const insights = computeCliInsights(stats, data, { client, clientUsers });
+  const insights = computeCliInsights(stats, data, repeatUsage, { client, clientUsers });
   const paddedData = useMemo(
     () => padAdoptionTrendData(data, stats.reportStartDay, stats.reportEndDay),
     [data, stats.reportStartDay, stats.reportEndDay]
   );
-  const { chartData, options } = createAdoptionTrendChartConfig({
-    data: paddedData,
-    yAxisLabel: 'Daily Active Users',
-    y1AxisLabel: 'Cumulative Users',
-    yStepSize: 1,
-  });
+  const daily = createAdoptionTrendChartConfig({ data: paddedData, yAxisLabel: 'Daily Active Users' });
+  const daysActive = createDaysActiveChartConfig(repeatUsage);
 
   return (
     <ChartContainer
       title={`${client} Adoption Trend`}
-      description={`New vs returning ${client} users per day, with cumulative growth and retention rate.`}
+      description={`Daily ${client} users, split by whether they appeared on an earlier day in this report. ${FIRST_SEEN_NOTE}`}
       isEmpty={data.length === 0}
       emptyState={`No ${client} adoption data available`}
-      summaryStats={createAdoptionTrendSummaryStats(metrics, { totalUsersLabel: `Total ${client} Users` })}
+      chartHeight="h-auto"
+      summaryStats={[
+        { value: metrics.cumulativeTotal, label: `Total ${client} Users`, colorClass: 'text-done' },
+        {
+          value: formatShare(clientUsers, stats.uniqueUsers),
+          label: 'Share of Copilot Users',
+          sublabel: `${clientUsers.toLocaleString()} of ${stats.uniqueUsers.toLocaleString()} users`,
+          colorClass: 'text-done',
+        },
+        {
+          value: metrics.avgDailyActive.toFixed(1),
+          label: 'Avg Users per Active Day',
+          sublabel: `${metrics.activeDays} of ${paddedData.length} days had activity`,
+          colorClass: 'text-success',
+        },
+        {
+          value: formatShare(repeatUsage.repeatUsers, repeatUsage.totalUsers),
+          label: 'Active on 2+ Days',
+          sublabel: `${repeatUsage.repeatUsers.toLocaleString()} of ${repeatUsage.totalUsers.toLocaleString()} users`,
+          colorClass: 'text-success',
+        },
+      ]}
       footer={
         insights.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -54,8 +89,19 @@ export default function CLIAdoptionTrendChart({ data, stats, client = 'CLI', cli
         ) : undefined
       }
     >
-      <div className="h-full">
-        <Chart type="bar" data={chartData} options={options} />
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="min-w-0 lg:col-span-2">
+          <Heading as="h4" variant="small" className="mb-2">Users per day</Heading>
+          <div className="h-80 print:h-56">
+            <Bar data={daily.chartData} options={daily.options} />
+          </div>
+        </div>
+        <div className="min-w-0">
+          <Heading as="h4" variant="small" className="mb-2">Days of use per person</Heading>
+          <div className="h-80 print:h-56">
+            <Bar data={daysActive.chartData} options={daysActive.options} />
+          </div>
+        </div>
       </div>
     </ChartContainer>
   );

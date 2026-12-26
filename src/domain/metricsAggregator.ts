@@ -152,11 +152,7 @@ export function createMetricsAggregationAccumulator() {
     engagement: createEngagementAdoptionAggregationAccumulator(),
     clients: createClientAggregationAccumulator(),
     cli: createCliAggregationAccumulator(),
-    copilotApp: bindIndependentFamily(
-      createCopilotAppAggregationAccumulator(),
-      accumulateCopilotAppAggregation,
-      finalizeCopilotAppAggregation
-    ),
+    copilotApp: createCopilotAppAggregationAccumulator(),
     customizations: bindIndependentFamily(
       createCustomizationsAggregationAccumulator(),
       accumulateCustomizationsAggregation,
@@ -216,7 +212,7 @@ export function accumulateMetrics(
   accumulator.impact.accumulate(metric);
   accumulateClientAggregation(accumulator.clients, accumulator.dimensionStats, metric);
   accumulateCliAggregation(accumulator.cli, metric);
-  accumulator.copilotApp.accumulate(metric);
+  accumulateCopilotAppAggregation(accumulator.copilotApp, metric);
   accumulator.customizations.accumulate(metric);
   accumulateLanguageAggregation(accumulator.languages, accumulator.dimensionStats, metric);
   accumulateModelAggregation(accumulator.models, accumulator.dimensionStats, metric);
@@ -252,7 +248,7 @@ export function finalizeMetricsAggregation(
       impactAggregation: accumulator.impact.finalize(),
       aiAggregation: finalizeAiAggregation(accumulator.ai, userSummaryAggregation.userSummaries),
       surfaceProductivityAggregation: accumulator.productivity.finalize(),
-      copilotAppAggregation: accumulator.copilotApp.finalize(),
+      copilotAppAggregation: finalizeCopilotAppAggregation(accumulator.copilotApp, stats),
     }),
     userDetailAccumulator,
     recordCount: accumulator.recordCount,

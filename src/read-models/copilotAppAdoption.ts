@@ -6,6 +6,7 @@ export function selectCopilotAppAdoptionReadModel(metrics: AggregatedMetrics) {
     dailyAppSessionData: dailySessionData,
     dailyAppTokenData: dailyTokenData,
     dailyAppAdoptionTrend: dailyAdoptionTrend,
+    appRepeatUsage: repeatUsage,
   } = metrics.copilotApp;
   const { appModels = [], appTotal = 0, dates } = metrics.models.modelBreakdownData;
   const appUsers = dailyAdoptionTrend.at(-1)?.cumulativeUsers ?? 0;
@@ -16,6 +17,7 @@ export function selectCopilotAppAdoptionReadModel(metrics: AggregatedMetrics) {
     dailySessionData,
     dailyTokenData,
     dailyAdoptionTrend,
+    repeatUsage,
     modelEntries: appModels,
     modelDates: dailySessionData.length > 0 ? dailySessionData.map(entry => entry.date) : dates,
     modelTotal: appTotal,

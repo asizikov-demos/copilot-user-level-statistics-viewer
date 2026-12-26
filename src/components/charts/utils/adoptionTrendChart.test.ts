@@ -3,6 +3,7 @@ import type { TooltipItem } from 'chart.js';
 import {
   createAdoptionTrendChartConfig,
   createAdoptionTrendSummaryStats,
+  createDaysActiveChartConfig,
   getAdoptionTrendMetrics,
   padAdoptionTrendData,
 } from './adoptionTrendChart';
@@ -33,133 +34,81 @@ describe('getAdoptionTrendMetrics', () => {
     { date: '2024-01-03', newUsers: 1, returningUsers: 3, totalActiveUsers: 4, cumulativeUsers: 4 },
   ];
 
-  it('computes metrics using all days by default', () => {
+  it('averages over days with activity so empty days do not dilute the result', () => {
     expect(getAdoptionTrendMetrics(data)).toEqual({
-      avgDailyActive: 8 / 3,
-      peakUsers: 4,
-      cumulativeTotal: 4,
-      avgRetention: 50,
-    });
-  });
-
-  it('computes averages using active days only when configured', () => {
-    expect(getAdoptionTrendMetrics(data, { useActiveDaysForAverages: true })).toEqual({
+      activeDays: 2,
       avgDailyActive: 4,
       peakUsers: 4,
       cumulativeTotal: 4,
-      avgRetention: 50,
     });
   });
 });
 
 describe('createAdoptionTrendChartConfig', () => {
-  it('builds the shared datasets and tooltip body', () => {
-    const data = [
-      { date: '2024-01-01', newUsers: 2, returningUsers: 1, totalActiveUsers: 3, cumulativeUsers: 2 },
-      { date: '2024-01-02', newUsers: 0, returningUsers: 0, totalActiveUsers: 0, cumulativeUsers: 2 },
-    ];
+  const data = [
+    { date: '2024-01-01', newUsers: 2, returningUsers: 1, totalActiveUsers: 3, cumulativeUsers: 2 },
+    { date: '2024-01-02', newUsers: 0, returningUsers: 0, totalActiveUsers: 0, cumulativeUsers: 2 },
+  ];
 
-    const { chartData, options, retentionRates } = createAdoptionTrendChartConfig({
-      data,
-      yAxisLabel: 'Daily Active Users',
-      y1AxisLabel: 'Cumulative Users',
-      datasetLabels: { newUsers: 'New Auto Users' },
-    });
+  it('stacks first-seen and seen-earlier users on one axis', () => {
+    const { chartData, options } = createAdoptionTrendChartConfig({ data, yAxisLabel: 'Daily Active Users' });
 
-    expect(chartData.datasets).toHaveLength(4);
-    expect(chartData.datasets[0].label).toBe('New Auto Users');
-    expect(chartData.datasets[2]).toMatchObject({
-      label: 'Cumulative Users',
-      type: 'line',
-      borderDash: [5, 3],
-      yAxisID: 'y1',
-    });
-    expect(chartData.datasets[3]).toMatchObject({
-      label: 'Retention Rate',
-      type: 'line',
-      borderDash: [5, 3],
-      yAxisID: 'y2',
-    });
-    expect(retentionRates).toEqual([33.3, null]);
-    expect(options.scales.x).toMatchObject({
-      stacked: true,
-      ticks: { maxRotation: 45, autoSkip: true },
-    });
-    expect(options.scales.y).toMatchObject({
-      stacked: true,
-      beginAtZero: true,
-    });
-    expect(options.scales.y1).toMatchObject({
-      title: { display: true, text: 'Cumulative Users' },
-      grid: { drawOnChartArea: false },
-    });
-    expect((options.scales as Record<string, unknown>).y2).toMatchObject({
-      display: false,
-      min: 0,
-      max: 100,
-    });
-
-    const tooltipLines = options.plugins.tooltip.callbacks.afterBody!([
-      { dataIndex: 1 } as TooltipItem<'line' | 'bar'>,
+    expect(chartData.datasets.map(({ label, data }) => ({ label, data }))).toEqual([
+      { label: 'First seen in this report', data: [2, 0] },
+      { label: 'Seen earlier in this report', data: [1, 0] },
     ]);
-    expect(tooltipLines).toEqual([
+    expect(Object.keys(options.scales)).toEqual(['x', 'y']);
+    expect([options.scales.x.stacked, options.scales.y.stacked]).toEqual([true, true]);
+    expect(options.plugins.tooltip.callbacks.afterBody!([{ dataIndex: 1 } as TooltipItem<'bar'>])).toEqual([
       '',
-      'Total Active: 0',
-      'New: 0',
-      'Returning: 0',
-      'Cumulative: 2',
-      'Retention: N/A',
+      'Total active: 0',
+      'Users seen so far: 2',
     ]);
+  });
+
+  it('forces whole-number ticks only for small counts', () => {
+    const stepSize = (totalActiveUsers: number) => createAdoptionTrendChartConfig({
+      data: [{ ...data[0], totalActiveUsers }],
+      yAxisLabel: 'Users',
+    }).options.scales.y.ticks.stepSize;
+
+    expect(stepSize(10)).toBe(1);
+    expect(stepSize(11)).toBeUndefined();
   });
 });
 
-describe('padAdoptionTrendData for CLI report range', () => {
-  it('includes inactive report days in display series while raw metrics are unaffected by padding', () => {
-    const rawData = [
-      { date: '2024-01-01', newUsers: 2, returningUsers: 0, totalActiveUsers: 2, cumulativeUsers: 2 },
-      { date: '2024-01-03', newUsers: 1, returningUsers: 1, totalActiveUsers: 2, cumulativeUsers: 3 },
-    ];
-
-    const paddedData = padAdoptionTrendData(rawData, '2024-01-01', '2024-01-03');
-
-    // Display series includes the inactive day
-    expect(paddedData).toHaveLength(3);
-    expect(paddedData[1]).toEqual({
-      date: '2024-01-02',
-      newUsers: 0,
-      returningUsers: 0,
-      totalActiveUsers: 0,
-      cumulativeUsers: 2,
+describe('createDaysActiveChartConfig', () => {
+  it('separates users who have had less than a week to return', () => {
+    const { chartData } = createDaysActiveChartConfig({
+      totalUsers: 6,
+      repeatUsers: 3,
+      earlierUsers: 4,
+      earlierRepeatUsers: 3,
+      recentStartDay: '2026-12-09',
+      daysActive: [
+        { label: '1 day', earlierUsers: 1, recentUsers: 2 },
+        { label: '2–4 days', earlierUsers: 3, recentUsers: 0 },
+      ],
+      weeklyActiveUsers: [],
     });
 
-    // Summary metrics computed from raw data are not diluted by padded zeros
-    const metricsFromRaw = getAdoptionTrendMetrics(rawData);
-    const metricsFromPadded = getAdoptionTrendMetrics(paddedData);
-
-    expect(metricsFromRaw.avgDailyActive).toBe(2);
-    // Padded version includes the zero-filled day so avgDailyActive is lower
-    expect(metricsFromPadded.avgDailyActive).toBeCloseTo(4 / 3, 5);
-    expect(metricsFromRaw.cumulativeTotal).toBe(metricsFromPadded.cumulativeTotal);
+    expect(chartData.labels).toEqual(['1 day', '2–4 days']);
+    expect(chartData.datasets.map(({ label, data }) => ({ label, data }))).toEqual([
+      { label: 'First seen before Dec 9', data: [1, 3] },
+      { label: 'First seen Dec 9 or later', data: [2, 0] },
+    ]);
   });
 });
 
 describe('createAdoptionTrendSummaryStats', () => {
   it('shows a single period-wide user count alongside daily adoption metrics', () => {
-    const summary = createAdoptionTrendSummaryStats(
-      {
-        avgDailyActive: 2.5,
-        peakUsers: 4,
-        cumulativeTotal: 8,
-        avgRetention: 62.5,
-      },
+    expect(createAdoptionTrendSummaryStats(
+      { activeDays: 3, avgDailyActive: 2.5, peakUsers: 4, cumulativeTotal: 8 },
       { totalUsersLabel: 'Total Users' }
-    );
-
-    expect(summary).toEqual([
+    )).toEqual([
       { value: 8, label: 'Total Users', colorClass: 'text-done' },
-      { value: '2.5', label: 'Avg Daily Active', colorClass: 'text-success' },
+      { value: '2.5', label: 'Avg Users per Active Day', colorClass: 'text-success' },
       { value: 4, label: 'Peak Daily Users', colorClass: 'text-done' },
-      { value: '62.5%', label: 'Avg Retention', colorClass: 'text-attention' },
     ]);
   });
 });

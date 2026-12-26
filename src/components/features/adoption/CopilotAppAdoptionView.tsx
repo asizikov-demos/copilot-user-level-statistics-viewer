@@ -21,6 +21,7 @@ export default function CopilotAppAdoptionView({ model }: CopilotAppAdoptionView
     dailySessionData,
     dailyTokenData,
     dailyAdoptionTrend,
+    repeatUsage,
     modelEntries,
     modelDates,
     modelTotal,
@@ -42,7 +43,13 @@ export default function CopilotAppAdoptionView({ model }: CopilotAppAdoptionView
     >
 
       <div id={trendSection.id} className="scroll-mt-28">
-        <CLIAdoptionTrendChart data={dailyAdoptionTrend} stats={stats} client="Copilot App" clientUsers={appUsers} />
+        <CLIAdoptionTrendChart
+          data={dailyAdoptionTrend}
+          repeatUsage={repeatUsage}
+          stats={stats}
+          client="Copilot App"
+          clientUsers={appUsers}
+        />
       </div>
       <div id={usersSection.id} className="scroll-mt-28">
         <CLIUsersChart data={dailySessionData} client="Copilot App" />

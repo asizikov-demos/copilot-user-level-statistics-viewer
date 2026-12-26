@@ -1,11 +1,12 @@
 'use client';
 
 import type { TooltipItem } from 'chart.js';
-import { createDualAxisChartOptions } from './chartOptions';
+import { createStackedBarChartOptions } from './chartOptions';
 import { formatShortDate } from '../../../utils/formatters';
 import { padReportRangeWithCarryForward } from '../../../utils/timeSeries';
-import { createBarDataset, createLineDataset, computeAverageRetention, computeRetentionRates } from './chartStyles';
+import { createBarDataset } from './chartStyles';
 import { chartColors } from './chartColors';
+import type { RepeatUsage } from '../../../domain/calculators/repeatUsageCalculator';
 import type { SummaryStatItem } from '../../ui/ChartContainer';
 
 export interface AdoptionTrendPoint {
@@ -16,78 +17,47 @@ export interface AdoptionTrendPoint {
   cumulativeUsers: number;
 }
 
-interface AdoptionTrendDatasetLabels {
-  newUsers: string;
-  returningUsers: string;
-  cumulativeUsers: string;
-  retentionRate: string;
-}
-
 interface AdoptionTrendChartConfig {
   data: AdoptionTrendPoint[];
   yAxisLabel: string;
-  y1AxisLabel: string;
   newUsersBarColor?: { background: string; border: string };
-  datasetLabels?: Partial<AdoptionTrendDatasetLabels>;
-  yStepSize?: number;
-}
-
-interface AdoptionTrendMetricConfig {
-  useActiveDaysForAverages?: boolean;
 }
 
 interface AdoptionTrendSummaryConfig {
   totalUsersLabel: string;
   avgDailyActiveLabel?: string;
-  retentionLabel?: string;
 }
 
 interface AdoptionTrendMetrics {
+  activeDays: number;
   avgDailyActive: number;
   peakUsers: number;
   cumulativeTotal: number;
-  avgRetention: number;
 }
 
-const defaultDatasetLabels: AdoptionTrendDatasetLabels = {
-  newUsers: 'New Users',
-  returningUsers: 'Returning Users',
-  cumulativeUsers: 'Cumulative Users',
-  retentionRate: 'Retention Rate',
-};
+export const FIRST_SEEN_NOTE =
+  '“First seen” means first seen in this report, so it can include people who were already active before the report started.';
 
-export function getAdoptionTrendMetrics(
-  data: AdoptionTrendPoint[],
-  config: AdoptionTrendMetricConfig = {}
-): AdoptionTrendMetrics {
-  const { useActiveDaysForAverages = false } = config;
-  const avgSourceData = useActiveDaysForAverages ? data.filter(d => d.totalActiveUsers > 0) : data;
+export function getAdoptionTrendMetrics(data: AdoptionTrendPoint[]): AdoptionTrendMetrics {
+  const activeDays = data.filter(d => d.totalActiveUsers > 0).length;
+  const userDays = data.reduce((sum, d) => sum + d.totalActiveUsers, 0);
 
-  const avgDailyActive = avgSourceData.length > 0
-    ? avgSourceData.reduce((sum, d) => sum + d.totalActiveUsers, 0) / avgSourceData.length
-    : 0;
-  const peakUsers = data.reduce((max, d) => Math.max(max, d.totalActiveUsers), 0);
-  const cumulativeTotal = data.length > 0 ? data[data.length - 1].cumulativeUsers : 0;
-  const avgRetention = computeAverageRetention(avgSourceData);
-
-  return { avgDailyActive, peakUsers, cumulativeTotal, avgRetention };
+  return {
+    activeDays,
+    avgDailyActive: activeDays > 0 ? userDays / activeDays : 0,
+    peakUsers: data.reduce((max, d) => Math.max(max, d.totalActiveUsers), 0),
+    cumulativeTotal: data.at(-1)?.cumulativeUsers ?? 0,
+  };
 }
 
 export function createAdoptionTrendSummaryStats(
   metrics: AdoptionTrendMetrics,
-  config: AdoptionTrendSummaryConfig
+  { totalUsersLabel, avgDailyActiveLabel = 'Avg Users per Active Day' }: AdoptionTrendSummaryConfig
 ): SummaryStatItem[] {
-  const {
-    totalUsersLabel,
-    avgDailyActiveLabel = 'Avg Daily Active',
-    retentionLabel = 'Avg Retention',
-  } = config;
-
   return [
     { value: metrics.cumulativeTotal, label: totalUsersLabel, colorClass: 'text-done' },
     { value: metrics.avgDailyActive.toFixed(1), label: avgDailyActiveLabel, colorClass: 'text-success' },
     { value: metrics.peakUsers, label: 'Peak Daily Users', colorClass: 'text-done' },
-    { value: `${metrics.avgRetention}%`, label: retentionLabel, colorClass: 'text-attention' },
   ];
 }
 
@@ -113,108 +83,70 @@ export function padAdoptionTrendData(
   );
 }
 
-export function createAdoptionTrendChartConfig(config: AdoptionTrendChartConfig) {
-  const {
-    data,
-    yAxisLabel,
-    y1AxisLabel,
-    yStepSize,
-    datasetLabels: labelOverrides,
-    newUsersBarColor = { background: chartColors.blue.alpha60, border: chartColors.blue.solid },
-  } = config;
-
-  const labels = { ...defaultDatasetLabels, ...labelOverrides };
-  const retentionRates = computeRetentionRates(data);
+export function createAdoptionTrendChartConfig({
+  data,
+  yAxisLabel,
+  newUsersBarColor = { background: chartColors.blue.alpha60, border: chartColors.blue.solid },
+}: AdoptionTrendChartConfig) {
+  const { peakUsers } = getAdoptionTrendMetrics(data);
 
   const chartData = {
     labels: data.map(d => formatShortDate(d.date)),
     datasets: [
-      createBarDataset(
-        newUsersBarColor.background,
-        labels.newUsers,
-        data.map(d => d.newUsers),
-        {
-          type: 'bar',
-          borderColor: newUsersBarColor.border,
-          yAxisID: 'y',
-          stack: 'users',
-        }
-      ),
-      createBarDataset(
-        chartColors.green.alpha60,
-        labels.returningUsers,
-        data.map(d => d.returningUsers),
-        {
-          type: 'bar',
-          borderColor: chartColors.green.solid,
-          yAxisID: 'y',
-          stack: 'users',
-        }
-      ),
-      createLineDataset(
-        chartColors.purple.solid,
-        labels.cumulativeUsers,
-        data.map(d => d.cumulativeUsers),
-        {
-          type: 'line',
-          borderWidth: 3,
-          borderDash: [5, 3],
-          fill: false,
-          tension: 0.4,
-          pointRadius: 3,
-          pointHoverRadius: 5,
-          backgroundColor: chartColors.purple.alpha,
-          pointBackgroundColor: chartColors.purple.solid,
-          yAxisID: 'y1',
-        }
-      ),
-      createLineDataset(chartColors.amber.solid, labels.retentionRate, retentionRates, {
-        type: 'line',
-        borderWidth: 2,
-        borderDash: [5, 3],
-        fill: false,
-        tension: 0.4,
-        pointRadius: 2,
-        pointHoverRadius: 4,
-        spanGaps: true,
-        backgroundColor: chartColors.amber.alpha,
-        pointBackgroundColor: chartColors.amber.solid,
-        yAxisID: 'y2',
+      createBarDataset(newUsersBarColor.background, 'First seen in this report', data.map(d => d.newUsers), {
+        borderColor: newUsersBarColor.border,
+      }),
+      createBarDataset(chartColors.green.alpha60, 'Seen earlier in this report', data.map(d => d.returningUsers), {
+        borderColor: chartColors.green.solid,
       }),
     ],
   };
 
-  const options = {
-    ...createDualAxisChartOptions({
-      xAxisLabel: 'Date',
-      yAxisLabel,
-      y1AxisLabel,
-      stacked: true,
-      yStepSize,
-      xMaxRotation: 45,
-      xAutoSkip: true,
-      extraYAxes: {
-        y2: {
-          display: false,
-          min: 0,
-          max: 100,
-        },
-      },
-      tooltipAfterBodyCallback: (context: TooltipItem<'line' | 'bar'>[]) => {
-        const dataIndex = context[0].dataIndex;
-        const day = data[dataIndex];
-        const retention = retentionRates[dataIndex];
-        return [
-          '',
-          `Total Active: ${day.totalActiveUsers}`,
-          `New: ${day.newUsers}`,
-          `Returning: ${day.returningUsers}`,
-          `Cumulative: ${day.cumulativeUsers}`,
-          `Retention: ${retention !== null ? `${retention}%` : 'N/A'}`,
-        ];
+  const options = createStackedBarChartOptions({
+    xAxisLabel: 'Date',
+    yAxisLabel,
+    // Keeps small counts on whole-number ticks; larger ranges use automatic rounded steps.
+    yStepSize: peakUsers <= 10 ? 1 : undefined,
+    xMaxRotation: 45,
+    xAutoSkip: true,
+    tooltipAfterBodyCallback: (context: TooltipItem<'bar'>[]) => {
+      const day = data[context[0].dataIndex];
+      return ['', `Total active: ${day.totalActiveUsers}`, `Users seen so far: ${day.cumulativeUsers}`];
+    },
+  });
+
+  return { chartData, options };
+}
+
+export function createDaysActiveChartConfig({ daysActive, recentStartDay }: RepeatUsage) {
+  const recentStart = recentStartDay ? formatShortDate(recentStartDay) : '';
+  const peakUsers = Math.max(0, ...daysActive.map(bucket => bucket.earlierUsers + bucket.recentUsers));
+
+  return {
+    chartData: {
+      labels: daysActive.map(bucket => bucket.label),
+      datasets: [
+        createBarDataset(
+          chartColors.purple.solid,
+          `First seen before ${recentStart}`,
+          daysActive.map(bucket => bucket.earlierUsers)
+        ),
+        createBarDataset(
+          chartColors.purple.alpha,
+          `First seen ${recentStart} or later`,
+          daysActive.map(bucket => bucket.recentUsers),
+          { borderColor: chartColors.purple.solid }
+        ),
+      ],
+    },
+    options: createStackedBarChartOptions({
+      xAxisLabel: 'Days active in this report',
+      yAxisLabel: 'Users',
+      yStepSize: peakUsers <= 10 ? 1 : undefined,
+      tooltipAfterBodyCallback: (context: TooltipItem<'bar'>[]) => {
+        const bucket = daysActive[context[0].dataIndex];
+        return ['', `Total: ${bucket.earlierUsers + bucket.recentUsers}`];
       },
     }),
   };
-
-  return { chartData, options, retentionRates };
 }

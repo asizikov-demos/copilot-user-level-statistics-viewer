@@ -37,19 +37,6 @@ export interface DualAxisChartConfig extends BaseChartConfig<'line' | 'bar'> {
   y1Max?: number;
   y1BeginAtZero?: boolean;
   y1TicksCallback?: (value: unknown) => string | number;
-  extraYAxes?: Record<string, DualAxisExtraAxisConfig>;
-}
-
-export interface DualAxisExtraAxisConfig {
-  axisLabel?: string;
-  beginAtZero?: boolean;
-  display?: boolean;
-  max?: number;
-  min?: number;
-  position?: 'left' | 'right';
-  stepSize?: number;
-  ticksCallback?: (value: unknown) => string | number;
-  drawGridOnChartArea?: boolean;
 }
 
 /**
@@ -171,7 +158,6 @@ export function createDualAxisChartOptions(config: DualAxisChartConfig = {}) {
     xAutoSkip,
     tooltipLabelCallback,
     tooltipAfterBodyCallback,
-    extraYAxes,
   } = config;
 
   return {
@@ -249,34 +235,6 @@ export function createDualAxisChartOptions(config: DualAxisChartConfig = {}) {
           },
         } : {}),
       },
-      ...Object.fromEntries(
-        Object.entries(extraYAxes ?? {}).map(([axisId, axisConfig]) => [
-          axisId,
-          {
-            type: 'linear' as const,
-            display: axisConfig.display ?? true,
-            position: axisConfig.position ?? 'right',
-            title: {
-              display: !!axisConfig.axisLabel,
-              text: axisConfig.axisLabel || '',
-            },
-            beginAtZero: axisConfig.beginAtZero ?? true,
-            ...(axisConfig.min !== undefined && { min: axisConfig.min }),
-            ...(axisConfig.max !== undefined && { max: axisConfig.max }),
-            ...(axisConfig.drawGridOnChartArea !== undefined ? {
-              grid: {
-                drawOnChartArea: axisConfig.drawGridOnChartArea,
-              },
-            } : {}),
-            ...(axisConfig.stepSize !== undefined || axisConfig.ticksCallback ? {
-              ticks: {
-                ...(axisConfig.stepSize !== undefined && { stepSize: axisConfig.stepSize }),
-                ...(axisConfig.ticksCallback && { callback: axisConfig.ticksCallback }),
-              },
-            } : {}),
-          },
-        ])
-      ),
     },
   };
 }
