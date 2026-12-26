@@ -47,6 +47,7 @@ import type { ActivityCalendarData } from '../domain/calculators/activityCalenda
 import type { ClientReach } from '../domain/calculators/clientReachCalculator';
 import type { WorkingPatternsSummary } from '../domain/calculators/workingPatternsCalculator';
 import type { AiCreditsSummary } from '../domain/calculators/aiCreditsCalculator';
+import type { RepeatUsage } from '../domain/calculators/repeatUsageCalculator';
 import type { UserPresentationSummary } from '../domain/calculators/userPresentationCalculator';
 
 export interface OverviewMetricsSlice {
@@ -118,6 +119,7 @@ export interface CopilotAppMetricsSlice {
   dailyAppSessionData: DailyCliSessionData[];
   dailyAppTokenData: DailyCliTokenData[];
   dailyAppAdoptionTrend: DailyCliAdoptionTrend[];
+  appRepeatUsage: RepeatUsage;
 }
 
 export interface AiMetricsSlice {

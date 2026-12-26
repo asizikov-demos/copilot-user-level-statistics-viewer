@@ -45,7 +45,7 @@ export const AGGREGATED_METRICS_SLICE_KEYS = {
   ],
   models: ['modelUsageData', 'modelBreakdownData', 'localByokUsage', 'selectionModeRequests'],
   cli: ['dailyCliSessionData', 'dailyCliTokenData', 'dailyCliAdoptionTrend'],
-  copilotApp: ['dailyAppSessionData', 'dailyAppTokenData', 'dailyAppAdoptionTrend'],
+  copilotApp: ['dailyAppSessionData', 'dailyAppTokenData', 'dailyAppAdoptionTrend', 'appRepeatUsage'],
   customizations: ['dates', 'types'],
   ai: ['creditsSummary', 'aiAdoptionPhaseData', 'aiAdoptionPhaseVersions', 'usageDistributionData', 'dailyAiCreditsData'],
   productivity: [

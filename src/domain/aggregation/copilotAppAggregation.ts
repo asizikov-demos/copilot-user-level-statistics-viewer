@@ -1,5 +1,5 @@
 import type { CopilotAppMetricsSlice } from '../../types/aggregatedMetrics';
-import type { CopilotMetrics } from '../../types/metrics';
+import type { CopilotMetrics, MetricsStats } from '../../types/metrics';
 import { hasCopilotAppPresence } from '../clientActivityEvidence';
 import {
   accumulateClientUsage,
@@ -10,6 +10,7 @@ import {
   ensureCliDates,
   type CliUsageAccumulator,
 } from '../calculators/cliUsageCalculator';
+import { computeRepeatUsage } from '../calculators/repeatUsageCalculator';
 
 export function createCopilotAppAggregationAccumulator(): CliUsageAccumulator {
   return createCliUsageAccumulator();
@@ -32,11 +33,17 @@ export function accumulateCopilotAppAggregation(
 }
 
 export function finalizeCopilotAppAggregation(
-  accumulator: CliUsageAccumulator
+  accumulator: CliUsageAccumulator,
+  { reportStartDay, reportEndDay }: Pick<MetricsStats, 'reportStartDay' | 'reportEndDay'>
 ): CopilotAppMetricsSlice {
   return {
     dailyAppSessionData: computeDailyCliSessionData(accumulator),
     dailyAppTokenData: computeDailyCliTokenData(accumulator),
     dailyAppAdoptionTrend: computeCliAdoptionTrend(accumulator),
+    appRepeatUsage: computeRepeatUsage(
+      new Map(Array.from(accumulator.dailySessions, ([date, { users }]) => [date, users])),
+      reportStartDay,
+      reportEndDay
+    ),
   };
 }
