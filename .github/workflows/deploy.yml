@@ -73,7 +73,7 @@ jobs:
 
       - name: Install Chromium for browser tests
         if: github.event_name == 'pull_request'
-        run: npx playwright install --with-deps chromium --only-shell
+        run: npx playwright install chromium --only-shell
 
       - name: Test the static export in Chromium
         if: github.event_name == 'pull_request'
