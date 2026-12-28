@@ -3,8 +3,9 @@
 ## Static-export browser tests
 
 On pull requests, the build job serves the exported site under the GitHub Pages
-base path and uses Chromium to test uploads, worker rendering, and browser
-history. To run the same tests locally:
+base path and uses Playwright's pinned Chromium headless shell to test uploads,
+worker rendering, and browser history. CI uses the hosted Ubuntu image's system
+libraries rather than installing them on each run. To run the same tests locally:
 
 ```bash
 npm run build
