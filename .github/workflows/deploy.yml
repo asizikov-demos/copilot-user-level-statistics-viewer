@@ -80,7 +80,7 @@ jobs:
         run: node --test scripts/tests/upload-dashboard.mjs
         
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v5.0.0
+        uses: actions/upload-pages-artifact@v5.0.1
         if: github.ref == 'refs/heads/main'
         with:
           path: ./out
@@ -171,7 +171,7 @@ jobs:
 
       - name: Sign in to Azure via OIDC
         if: steps.revision.outputs.current == 'true'
-        uses: azure/login@v3.1.0
+        uses: azure/login@v3.1.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
