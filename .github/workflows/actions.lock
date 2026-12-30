@@ -16,7 +16,7 @@ workflows:
     '.github/workflows/update-plugins.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@v7.2.0'
-        - 'peter-evans/create-pull-request@v7.0.11'
+        - 'peter-evans/create-pull-request@v8.1.4'
 dependencies:
     'actions/cache@v6.1.0':
         ref: 'v6.1.0'
@@ -70,8 +70,8 @@ dependencies:
         commit: 'sha1-dd104cccd42cbd608de2c6d3d0c5822097a29b4e'
         owner_id: 6844498
         repo_id: 210798615
-    'peter-evans/create-pull-request@v7.0.11':
-        ref: 'v7.0.11'
-        commit: 'sha1-22a9089034f40e5a961c8808d113e2c98fb63676'
+    'peter-evans/create-pull-request@v8.1.4':
+        ref: 'v8.1.4'
+        commit: 'sha1-197560e40247a4a511e4a792e6dbcfbcabd37b03'
         owner_id: 18365890
         repo_id: 197176365
