@@ -26,7 +26,10 @@ unrelated changes.
 
 ### Commit-boundary gate
 
-Before staging, inspect the complete intended diff, including untracked files
+Before staging, run `node scripts/agent-guard.mjs check`. Stop and ask the user
+about any unapproved agent configuration change or any file you cannot explain.
+
+Then inspect the complete intended diff, including untracked files
 that belong to the work. Present a brief commit plan with each proposed subject,
 its purpose, and the files or hunks it covers. Do not include unrelated workspace
 changes.

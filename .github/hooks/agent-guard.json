@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "node scripts/agent-guard.mjs hook sessionStart || true",
+        "powershell": "node scripts/agent-guard.mjs hook sessionStart; exit 0"
+      }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "node scripts/agent-guard.mjs hook preToolUse || true",
+        "powershell": "node scripts/agent-guard.mjs hook preToolUse; exit 0"
+      }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "bash": "node scripts/agent-guard.mjs hook postToolUse || true",
+        "powershell": "node scripts/agent-guard.mjs hook postToolUse; exit 0"
+      }
+    ],
+    "postToolUseFailure": [
+      {
+        "type": "command",
+        "command": "node scripts/agent-guard.mjs hook postToolUseFailure"
+      }
+    ],
+    "agentStop": [
+      {
+        "type": "command",
+        "bash": "node scripts/agent-guard.mjs hook agentStop || true",
+        "powershell": "node scripts/agent-guard.mjs hook agentStop; exit 0"
+      }
+    ]
+  }
+}

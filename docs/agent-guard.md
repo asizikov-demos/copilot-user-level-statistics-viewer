@@ -1,0 +1,54 @@
+# Agent guard
+
+Package installs, builds, and test runs execute third-party code that can
+rewrite `AGENTS.md`, add a skill, and hide it with an ignore rule.
+`scripts/agent-guard.mjs` detects this by hashing files on disk, so
+`.gitignore` does not affect what it sees. Hooks in
+`.github/hooks/agent-guard.json` run it in Copilot CLI and cloud agent sessions.
+
+## What is watched
+
+- Instruction, skill, agent, prompt, hook, and MCP files anywhere in the
+  project outside `node_modules` and `.next`.
+- User-level configuration under `~/.copilot` (or `COPILOT_HOME`), `~/.agents`,
+  `~/.claude`, `~/.codex`, and `~/.cursor`, plus `AGENTS.md` and `CLAUDE.md` in
+  parent directories.
+- Ways to hide changes: `.gitignore`, `.git/info/exclude`, the global excludes
+  file, git hooks, `core.hooksPath`, and `assume-unchanged`/`skip-worktree`.
+- The guard script itself.
+
+## When it runs
+
+| Hook | Behavior |
+| --- | --- |
+| `sessionStart` | Records a baseline and reports protected files that already differ from HEAD. |
+| `postToolUse`, `postToolUseFailure` | Reports new drift to the agent, naming the tool call after which it appeared. |
+| `preToolUse` | Asks the user before commit, push, or PR creation while drift is unapproved, and before any `accept`. Autopilot modes deny instead of asking. |
+| `agentStop` | Forces one more turn to report drift not yet seen, such as from a background process. |
+
+Changes made with the agent's or a subagent's edit tools are attributed to the
+session. Editing a file that already has drift does not approve it. Anything
+written through a shell command is reported.
+
+## Commands
+
+```bash
+node scripts/agent-guard.mjs start            # baseline, only where hooks do not run
+node scripts/agent-guard.mjs check            # exit 1 on unapproved drift
+node scripts/agent-guard.mjs accept <path>    # only with the user's approval
+```
+
+`check` also lists all other worktree changes. The guard cannot attribute those,
+because builds and installs legitimately modify files; the agent must confirm
+each one belongs to the task.
+
+Without a matching session ID, as in manual commands and some subagents, the
+newest baseline for the worktree is used, so run one session per worktree.
+
+## Limits
+
+This is a tripwire, not a sandbox. Code running as your user can alter the
+baseline in `~/.copilot/agent-guard`, the guard, or its hooks. It does not scan
+`node_modules`, other locations outside those listed, or remote configuration.
+Symlinks are reported when added or retargeted, but not followed.
+For untrusted dependencies, use a sandbox or `npm ci --ignore-scripts`.
