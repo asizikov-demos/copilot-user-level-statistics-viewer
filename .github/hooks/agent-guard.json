@@ -25,14 +25,15 @@
     "postToolUseFailure": [
       {
         "type": "command",
-        "command": "node scripts/agent-guard.mjs hook postToolUseFailure"
+        "bash": "output=$(node scripts/agent-guard.mjs hook postToolUseFailure); status=$?; if [ \"$status\" -eq 0 ]; then printf '%s' \"$output\"; exit 0; elif [ \"$status\" -eq 2 ] && [ -n \"$output\" ]; then printf '%s' \"$output\"; else printf '%s' 'AGENT GUARD FAILED, agent configuration was not checked. Tell the user.'; fi; exit 2",
+        "powershell": "$output = node scripts/agent-guard.mjs hook postToolUseFailure; $status = $LASTEXITCODE; if ($status -eq 0) { Write-Output $output; exit 0 }; if ($status -eq 2 -and $output) { Write-Output $output } else { Write-Output 'AGENT GUARD FAILED, agent configuration was not checked. Tell the user.' }; exit 2"
       }
     ],
     "agentStop": [
       {
         "type": "command",
-        "bash": "node scripts/agent-guard.mjs hook agentStop || true",
-        "powershell": "node scripts/agent-guard.mjs hook agentStop; exit 0"
+        "bash": "input=$(cat); output=$(printf '%s' \"$input\" | node scripts/agent-guard.mjs hook agentStop); if [ $? -eq 0 ]; then printf '%s' \"$output\"; elif ! printf '%s' \"$input\" | grep -Eq '\"stop_hook_active\"[[:space:]]*:[[:space:]]*true'; then printf '%s' '{\"decision\":\"block\",\"reason\":\"AGENT GUARD FAILED, agent configuration was not checked. Tell the user.\"}'; fi",
+        "powershell": "$inputJson = [Console]::In.ReadToEnd(); $output = $inputJson | node scripts/agent-guard.mjs hook agentStop; if ($LASTEXITCODE -eq 0) { Write-Output $output } else { try { $active = ($inputJson | ConvertFrom-Json).stop_hook_active } catch { $active = $false }; if (-not $active) { Write-Output '{\"decision\":\"block\",\"reason\":\"AGENT GUARD FAILED, agent configuration was not checked. Tell the user.\"}' } }; exit 0"
       }
     ]
   }

@@ -292,7 +292,7 @@ function expectedEdit(root, toolName, toolArgs, key, accepted) {
   }
 }
 
-const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:pr|'pr'|"pr")\s+(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
+const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:(?:-R|--repo)(?:\s+|=)(?:'[^']+'|"[^"]+"|[^\s;&|]+)\s+)*(?:pr|'pr'|"pr")\s+(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
 const shellCommand = (toolName, toolArgs) =>
   toolName === 'bash' || toolName === 'powershell'
     ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')
@@ -310,16 +310,24 @@ export function runHook(event, input, root) {
   if (event === 'sessionStart') {
     const own = sessionId && findSession(root, sessionId) === path.join(stateDir(root), sha(sessionId));
     // A resumed session keeps its baseline so that changes made in between are reported.
-    if (!own) createSession(root, sessionId);
+    let session;
+    if (!own) session = createSession(root, sessionId);
     else {
-      const baseline = path.join(stateDir(root), sha(sessionId), 'baseline.json');
+      session = path.join(stateDir(root), sha(sessionId));
+      const baseline = path.join(session, 'baseline.json');
       const newest = findSession(root);
       const time = Math.max(Date.now(), fs.statSync(path.join(newest, 'baseline.json')).mtimeMs + 1);
       fs.utimesSync(baseline, new Date(time), new Date(time));
     }
     const existing = uncommitted(root);
-    if (!existing.length) return null;
-    return { additionalContext: `AGENT GUARD: these agent configuration files differ from HEAD or have Git index flags. Tell the user before relying on them:\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}` };
+    const changes = drift(root, session);
+    const messages = [];
+    if (existing.length) messages.push(`AGENT GUARD: these agent configuration files differ from HEAD or have Git index flags. Tell the user before relying on them:\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}`);
+    if (changes.length) {
+      messages.push(report(root, changes, 'session start; changes were already present'));
+      for (const { key, now } of changes) writeJson(marker(session, 'reported', key), { key, now });
+    }
+    return messages.length ? { additionalContext: messages.join('\n\n') } : null;
   }
 
   const session = findSession(root, sessionId);
@@ -329,6 +337,9 @@ export function runHook(event, input, root) {
   if (event === 'preToolUse') {
     if (accepts(toolName, toolArgs)) {
       return { permissionDecision: 'ask', permissionDecisionReason: 'Approving agent configuration changes needs the user.' };
+    }
+    if (/^(?:write_bash|write_powershell)$/.test(toolName ?? '')) {
+      return { permissionDecision: 'ask', permissionDecisionReason: 'Interactive shell input requires user approval.' };
     }
     const changes = drift(root, session);
     if ((publishes(toolName, toolArgs) || loadsSkill(toolName)) && changes.length) {
@@ -366,12 +377,12 @@ export function runHook(event, input, root) {
 }
 
 /** A broken guard must not pass for a clean check. */
-export function failure(event, _input, error) {
+export function failure(event, input, error) {
   const message = `AGENT GUARD FAILED, agent configuration was not checked (${error.code ?? error.name}). Tell the user.`;
   if (event === 'preToolUse') {
     return { permissionDecision: 'ask', permissionDecisionReason: message };
   }
-  return event === 'agentStop' ? { decision: 'block', reason: message } : { additionalContext: message };
+  return event === 'agentStop' ? (input.stop_hook_active ? null : { decision: 'block', reason: message }) : { additionalContext: message };
 }
 
 function check(root) {

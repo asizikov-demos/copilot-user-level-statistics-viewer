@@ -151,8 +151,8 @@ it('asks before native publishing, continued shell publishing, and skill loading
 it('selects a resumed session for unmatched subagents without replacing its baseline', () => {
   write('AGENTS.md', 'after first session\n');
   hook('sessionStart', { sessionId: 's2' });
-  hook('sessionStart', { sessionId: 's1' });
-  expect(hook('postToolUse', { ...bash('ls'), sessionId: 'unmatched' }).additionalContext).toContain('modified: "AGENTS.md"');
+  expect(hook('sessionStart', { sessionId: 's1' }).additionalContext).toContain('modified: "AGENTS.md"');
+  expect(hook('preToolUse', { ...bash('git push'), sessionId: 'unmatched' }).permissionDecision).toBe('ask');
 });
 
 it('fails check without a baseline and does not print a clean result', () => {
@@ -356,11 +356,55 @@ it('carries unapproved user-level and hook drift into the next session', () => {
   const gitHook = path.join(root, '.git/hooks/pre-commit');
   write(skill, 'external');
   write(gitHook, 'external');
-  hook('sessionStart', { sessionId: 's2' });
+  const startup = hook('sessionStart', { sessionId: 's2' }).additionalContext;
+  expect(startup).toContain('session start; changes were already present');
+  expect(startup).toContain(skill);
+  expect(startup).toContain(gitHook);
+  expect(hook('postToolUse', { ...bash('ls'), sessionId: 's2' })).toBeNull();
   const message = hook('preToolUse', { ...bash('git push'), sessionId: 's2' }).permissionDecisionReason;
   expect(message).toContain(skill);
   expect(message).toContain(gitHook);
   expect(hook('preToolUse', { toolName: 'skill', sessionId: 's2' }).permissionDecision).toBe('ask');
+});
+
+it.each(['gh -R owner/repo pr create', 'gh --repo owner/repo pr create', 'gh --repo=owner/repo pr new'])(
+  'gates PR creation with repository options: %s',
+  (command) => {
+    expect(hook('preToolUse', bash(command))).toBeNull();
+    write('AGENTS.md', 'unexpected\n');
+    expect(hook('preToolUse', bash(command)).permissionDecision).toBe('ask');
+  },
+);
+
+it.each(['write_bash', 'write_powershell'])('asks for interactive shell input: %s', (toolName) => {
+  expect(hook('preToolUse', { toolName }).permissionDecision).toBe('ask');
+});
+
+it('does not repeatedly block a failed stop hook', () => {
+  expect(failure('agentStop', {}, new Error()).decision).toBe('block');
+  expect(failure('agentStop', { stop_hook_active: true }, new Error())).toBeNull();
+});
+
+it('provides stop and failed-tool fallbacks if the guard cannot start', () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../../.github/hooks/agent-guard.json', import.meta.url), 'utf8'));
+  const stop = config.hooks.agentStop[0].bash;
+  const run = (input) => spawnSync('/bin/sh', ['-c', stop], { cwd: root, encoding: 'utf8', input });
+  expect(JSON.parse(run('{}').stdout).decision).toBe('block');
+  expect(run('{"stop_hook_active":true}').stdout).toBe('');
+  const failed = spawnSync('/bin/sh', ['-c', config.hooks.postToolUseFailure[0].bash], { cwd: root, encoding: 'utf8', input: '{}' });
+  expect(failed.status).toBe(2);
+  expect(failed.stdout).toContain('AGENT GUARD FAILED');
+});
+
+it('preserves ordinary failed-tool reports in the wrapper', () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../../.github/hooks/agent-guard.json', import.meta.url), 'utf8'));
+  write('scripts/agent-guard.mjs', fs.readFileSync(script, 'utf8'));
+  write('AGENTS.md', 'unexpected\n');
+  const result = spawnSync('/bin/sh', ['-c', config.hooks.postToolUseFailure[0].bash], {
+    cwd: root, encoding: 'utf8', input: JSON.stringify({ sessionId: 's1', ...bash('npm ci') }),
+  });
+  expect(result.status).toBe(2);
+  expect(result.stdout).toContain('modified: "AGENTS.md"');
 });
 
 it('carries accepted edits and later deletions into the next session', () => {
