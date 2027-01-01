@@ -217,6 +217,56 @@ it('fails rather than reporting clean when Git is unavailable', () => {
   expect(result.stdout).not.toContain('No unexplained agent configuration changes.');
 });
 
+it.each(['lstatSync', 'readdirSync', 'readFileSync'])('does not silently omit inaccessible watched paths: %s', (method) => {
+  const target = method === 'readdirSync' ? root : path.join(root, 'AGENTS.md');
+  const original = fs[method];
+  const error = Object.assign(new Error('permission denied'), { code: 'EACCES' });
+  const spy = vi.spyOn(fs, method).mockImplementation((file, ...args) => {
+    if (file === target) throw error;
+    return original(file, ...args);
+  });
+  try {
+    expect(() => hook('preToolUse', bash('git push'))).toThrow(error);
+    expect(failure('preToolUse', {}, error).permissionDecision).toBe('ask');
+    expect(failure('postToolUse', {}, error).additionalContext).toContain('EACCES');
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+it('warns when staged protected content differs from HEAD but the worktree does not', () => {
+  write('AGENTS.md', 'staged rules\n');
+  execFileSync('git', ['-C', root, 'add', 'AGENTS.md']);
+  write('AGENTS.md', 'rules\n');
+  expect(hook('sessionStart', { sessionId: 's2' }).additionalContext).toContain('"AGENTS.md"');
+});
+
+it.each([
+  'gh api -X POST repos/OWNER/REPO/pulls',
+  'gh --repo owner/repo api -X PUT repos/OWNER/REPO/contents/file',
+  'gh --hostname github.com api -X POST repos/OWNER/REPO/pulls',
+  "g''h a''pi -X POST repos/OWNER/REPO/pulls",
+  'gh --hostname "example;host" api -X POST repos/OWNER/REPO/pulls',
+  'gh api repos/OWNER/REPO',
+  'gh api graphql -f query=mutation',
+])('gates gh API calls with unapproved drift: %s', (command) => {
+  expect(hook('preToolUse', bash(command))).toBeNull();
+  write('AGENTS.md', 'unexpected\n');
+  expect(hook('preToolUse', bash(command)).permissionDecision).toBe('ask');
+});
+
+it.each(['sessionStart', 'postToolUse'])('warns when the %s guard process cannot start', (event) => {
+  const config = JSON.parse(fs.readFileSync(new URL('../../.github/hooks/agent-guard.json', import.meta.url), 'utf8'));
+  const run = () => spawnSync('/bin/sh', ['-c', config.hooks[event][0].bash], { cwd: root, encoding: 'utf8', input: '{}' });
+  expect(JSON.parse(run().stdout).additionalContext).toContain('AGENT GUARD FAILED');
+  write('scripts/agent-guard.mjs', fs.readFileSync(script, 'utf8'));
+  if (event === 'postToolUse') write('AGENTS.md', 'unexpected\n');
+  const output = run();
+  expect(output.status).toBe(0);
+  if (event === 'postToolUse') expect(JSON.parse(output.stdout).additionalContext).toContain('modified: "AGENTS.md"');
+  else expect(JSON.parse(output.stdout).additionalContext).toContain('scripts/agent-guard.mjs');
+});
+
 it('denies a tool when the pre-tool guard process fails to start', () => {
   const config = JSON.parse(fs.readFileSync(new URL('../../.github/hooks/agent-guard.json', import.meta.url), 'utf8'));
   const result = spawnSync('/bin/sh', ['-c', config.hooks.preToolUse[0].bash], { cwd: root, encoding: 'utf8' });

@@ -4,8 +4,8 @@
     "sessionStart": [
       {
         "type": "command",
-        "bash": "node scripts/agent-guard.mjs hook sessionStart || true",
-        "powershell": "node scripts/agent-guard.mjs hook sessionStart; exit 0"
+        "bash": "output=$(node scripts/agent-guard.mjs hook sessionStart) && printf '%s' \"$output\" || printf '%s' '{\"additionalContext\":\"AGENT GUARD FAILED, agent configuration was not checked. Tell the user.\"}'",
+        "powershell": "$output = node scripts/agent-guard.mjs hook sessionStart; if ($LASTEXITCODE -eq 0) { Write-Output $output } else { Write-Output '{\"additionalContext\":\"AGENT GUARD FAILED, agent configuration was not checked. Tell the user.\"}' }; exit 0"
       }
     ],
     "preToolUse": [
@@ -18,8 +18,8 @@
     "postToolUse": [
       {
         "type": "command",
-        "bash": "node scripts/agent-guard.mjs hook postToolUse || true",
-        "powershell": "node scripts/agent-guard.mjs hook postToolUse; exit 0"
+        "bash": "output=$(node scripts/agent-guard.mjs hook postToolUse) && printf '%s' \"$output\" || printf '%s' '{\"additionalContext\":\"AGENT GUARD FAILED, agent configuration was not checked. Tell the user.\"}'",
+        "powershell": "$output = node scripts/agent-guard.mjs hook postToolUse; if ($LASTEXITCODE -eq 0) { Write-Output $output } else { Write-Output '{\"additionalContext\":\"AGENT GUARD FAILED, agent configuration was not checked. Tell the user.\"}' }; exit 0"
       }
     ],
     "postToolUseFailure": [

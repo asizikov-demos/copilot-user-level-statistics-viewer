@@ -32,14 +32,16 @@ function git(root, ...args) {
 }
 
 const sha = (value) => createHash('sha256').update(value).digest('hex').slice(0, 16);
+const missing = (error) => error.code === 'ENOENT' || error.code === 'ENOTDIR';
 
 function fingerprint(file) {
   try {
     const stat = fs.lstatSync(file);
     if (stat.isSymbolicLink()) return `link:${fs.readlinkSync(file)}`;
     return stat.isFile() ? `file:${stat.mode & 0o111}:${sha(fs.readFileSync(file))}` : 'absent';
-  } catch {
-    return 'absent';
+  } catch (error) {
+    if (missing(error)) return 'absent';
+    throw error;
   }
 }
 
@@ -47,15 +49,17 @@ function walk(target, visit) {
   let stat;
   try {
     stat = fs.lstatSync(target);
-  } catch {
-    return;
+  } catch (error) {
+    if (missing(error)) return;
+    throw error;
   }
   if (!stat.isDirectory()) return visit(target);
   let names;
   try {
     names = fs.readdirSync(target);
-  } catch {
-    return;
+  } catch (error) {
+    if (missing(error)) return;
+    throw error;
   }
   for (const name of names) {
     if (!SKIP_DIRS.has(name)) walk(path.join(target, name), visit);
@@ -81,7 +85,9 @@ export function snapshot(root, home = os.homedir()) {
 
   for (let dir = path.dirname(root); dir !== path.dirname(dir); dir = path.dirname(dir)) {
     for (const name of ['AGENTS.md', 'CLAUDE.md']) {
-      if (fs.existsSync(path.join(dir, name))) add(path.join(dir, name));
+      const file = path.join(dir, name);
+      const value = fingerprint(file);
+      if (value !== 'absent') files[file] = value;
     }
   }
 
@@ -205,12 +211,13 @@ function readBaseline(session) {
 export function uncommitted(root) {
   const list = (...args) => git(root, 'ls-files', '-z', ...args).split('\0').filter(Boolean);
   const changed = git(root, 'diff', '--name-only', '--no-renames', '-z', 'HEAD').split('\0').filter(Boolean);
+  const staged = git(root, 'diff', '--cached', '--name-only', '--no-renames', '-z', 'HEAD').split('\0').filter(Boolean);
   const untracked = list('--others', '--exclude-standard');
   const local = Object.keys(snapshot(root)).filter((key) => !path.isAbsolute(key) && !key.startsWith('git '));
   const tracked = new Set(list());
   const flagged = git(root, 'ls-files', '-v', '-z').split('\0').filter((line) => /^([a-z]|S) /.test(line))
     .map((line) => line.slice(2)).filter(isProtected);
-  return [...new Set([...changed.filter(isProtected), ...untracked.filter(isProtected), ...local.filter((key) => !tracked.has(key)), ...flagged])].sort();
+  return [...new Set([...changed.filter(isProtected), ...staged.filter(isProtected), ...untracked.filter(isProtected), ...local.filter((key) => !tracked.has(key)), ...flagged])].sort();
 }
 
 function describe(root, key) {
@@ -298,9 +305,13 @@ const shellCommand = (toolName, toolArgs) =>
     ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')
     : '';
 const accepts = (toolName, toolArgs) => /agent-guard\.mjs["']?\s+(?:accept\b|'accept'|"accept")/.test(shellCommand(toolName, toolArgs));
+const invokesGhApi = (command) => {
+  const unquoted = command.replace(/['"`\\]/g, '');
+  return /\bgh(?:\.exe)?\b/i.test(unquoted) && /\bapi\b/i.test(unquoted);
+};
 const publishes = (toolName, toolArgs) =>
   /(?:^|[-_.])(?:create_pull_request|report_progress|push_files|create_or_update_file|delete_file)$/.test(toolName ?? '')
-  || PUBLISH.test(shellCommand(toolName, toolArgs));
+  || PUBLISH.test(shellCommand(toolName, toolArgs)) || invokesGhApi(shellCommand(toolName, toolArgs));
 const loadsSkill = (toolName) => /(?:^|[-_.])(?:load_)?skill$/.test(toolName ?? '');
 
 /** Returns the hook's JSON output, or null for no action. */

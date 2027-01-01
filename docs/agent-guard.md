@@ -19,7 +19,8 @@ rewrite `AGENTS.md`, add a skill, and hide it with an ignore rule.
 
 Fingerprints include executable bits. Protected tracked paths marked
 assume-unchanged or skip-worktree are reported at session start even when Git
-hides their modifications. Baselines made before executable bits were recorded
+hides their modifications. Staged protected changes are reported even when the
+working tree matches HEAD. Baselines made before executable bits were recorded
 cannot establish the previous mode and may report existing files as changed.
 
 ## When it runs
@@ -38,6 +39,9 @@ reported. Anything written through a shell command is reported.
 The pre-tool hook asks before any tool if checking fails; its wrapper denies a
 call if the guard process cannot start or exits with an error. Hooks after
 session start do not create a replacement baseline if one is missing.
+When drift is unapproved, recognizable `gh api` calls ask for approval, including
+reads, because request options and input can change the HTTP method. Command
+matching does not evaluate shell expansions.
 
 ## Commands
 
