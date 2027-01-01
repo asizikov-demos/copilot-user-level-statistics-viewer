@@ -184,7 +184,10 @@ it('reports project Gemini settings and executable mode changes', () => {
   write('.gemini/settings.json', '{}');
   expect(hook('postToolUse', bash('install')).additionalContext).toContain('.gemini/settings.json');
   const hookFile = path.join(root, '.git/hooks/pre-commit');
+  const edit = { toolName: 'create', toolArgs: { path: hookFile, content: 'hook' } };
+  hook('preToolUse', edit);
   write(hookFile, 'hook');
+  hook('postToolUse', edit);
   hook('sessionStart', { sessionId: 's2' });
   fs.chmodSync(hookFile, 0o755);
   expect(hook('postToolUse', { ...bash('chmod'), sessionId: 's2' }).additionalContext).toContain('modified:');
@@ -314,11 +317,73 @@ it('reports option-like filenames without treating them as Git options', () => {
 });
 
 it('reports removed paths whose parent was replaced by a symlink', () => {
+  const edit = { toolName: 'create', toolArgs: { path: '.agents/skills/example/SKILL.md', content: 'x' } };
+  hook('preToolUse', edit);
   write('.agents/skills/example/SKILL.md', 'x');
+  hook('postToolUse', edit);
   hook('sessionStart', { sessionId: 's2' });
   fs.rmSync(path.join(root, '.agents'), { recursive: true });
   fs.symlinkSync('elsewhere', path.join(root, '.agents'));
   const message = hook('postToolUse', { ...bash('install'), sessionId: 's2' }).additionalContext;
   expect(message).toContain('removed: ".agents/skills/example/SKILL.md"');
   expect(message).toContain('ignore status unavailable');
+});
+
+it.each([
+  'git "push"',
+  "git 'commit' -m x",
+  'gh pr "create"',
+  "gh.exe pr 'new'",
+  'gh "pr" create',
+  "gh 'pr' 'new'",
+])('asks for quoted publishing command %s when there is drift', (command) => {
+  expect(hook('preToolUse', bash(command))).toBeNull();
+  write('AGENTS.md', 'unexpected\n');
+  expect(hook('preToolUse', bash(command)).permissionDecision).toBe('ask');
+});
+
+it.each(['push_files', 'create_or_update_file', 'delete_file'])('gates remote file publishing tool %s', (name) => {
+  for (const toolName of [name, `github-mcp-server-${name}`]) {
+    expect(hook('preToolUse', { toolName })).toBeNull();
+    write('AGENTS.md', 'unexpected\n');
+    expect(hook('preToolUse', { toolName }).permissionDecision).toBe('ask');
+    write('AGENTS.md', 'rules\n');
+  }
+});
+
+it('carries unapproved user-level and hook drift into the next session', () => {
+  const skill = path.join(temporary, 'home/.copilot/skills/new/SKILL.md');
+  const gitHook = path.join(root, '.git/hooks/pre-commit');
+  write(skill, 'external');
+  write(gitHook, 'external');
+  hook('sessionStart', { sessionId: 's2' });
+  const message = hook('preToolUse', { ...bash('git push'), sessionId: 's2' }).permissionDecisionReason;
+  expect(message).toContain(skill);
+  expect(message).toContain(gitHook);
+  expect(hook('preToolUse', { toolName: 'skill', sessionId: 's2' }).permissionDecision).toBe('ask');
+});
+
+it('carries accepted edits and later deletions into the next session', () => {
+  const file = '.agents/skills/new/SKILL.md';
+  const edit = { toolName: 'create', toolArgs: { path: file, content: 'new' } };
+  hook('preToolUse', edit);
+  write(file, 'new');
+  expect(hook('postToolUse', edit)).toBeNull();
+  fs.unlinkSync(path.join(root, file));
+  hook('sessionStart', { sessionId: 's2' });
+  expect(hook('preToolUse', { ...bash('git push'), sessionId: 's2' }).permissionDecisionReason).toContain(`removed: "${file}"`);
+});
+
+it('does not silently create a baseline after session start fails', () => {
+  vi.stubEnv('AGENT_GUARD_STATE_DIR', path.join(temporary, 'empty-state'));
+  write(path.join(temporary, 'home/.copilot/skills/new/SKILL.md'), 'external');
+  for (const event of ['preToolUse', 'postToolUse', 'agentStop']) {
+    const result = spawnSync(process.execPath, [script, 'hook', event], {
+      cwd: root, encoding: 'utf8', input: JSON.stringify({ sessionId: 's1', ...bash('git push') }),
+    });
+    const output = JSON.parse(result.stdout);
+    expect(event === 'preToolUse' ? output.permissionDecision : event === 'agentStop' ? output.decision : output.additionalContext)
+      .toEqual(event === 'preToolUse' ? 'ask' : event === 'agentStop' ? 'block' : expect.stringContaining('FAILED'));
+  }
+  expect(fs.existsSync(path.join(temporary, 'empty-state'))).toBe(false);
 });

@@ -144,7 +144,16 @@ function findSession(root, sessionId) {
 
 function createSession(root, sessionId) {
   const session = path.join(stateDir(root), sha(sessionId ?? 'manual'));
-  writeJson(path.join(session, 'baseline.json'), { files: snapshot(root), worktree: worktree(root) });
+  const previous = findSession(root);
+  const files = snapshot(root);
+  if (previous) {
+    const baseline = readBaseline(previous);
+    const acceptedKeys = markerKeys(previous, 'accepted');
+    for (const key of new Set([...Object.keys(baseline.files), ...acceptedKeys, ...Object.keys(files)])) {
+      files[key] = acceptedFingerprint(previous, baseline, key);
+    }
+  }
+  writeJson(path.join(session, 'baseline.json'), { files, worktree: worktree(root) });
   return session;
 }
 
@@ -283,14 +292,14 @@ function expectedEdit(root, toolName, toolArgs, key, accepted) {
   }
 }
 
-const PUBLISH = /\bgit\b[^;&|\n]*\s(commit|push)\b|\bgh\s+pr\s+(create|new)\b/;
+const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:pr|'pr'|"pr")\s+(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
 const shellCommand = (toolName, toolArgs) =>
   toolName === 'bash' || toolName === 'powershell'
     ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')
     : '';
 const accepts = (toolName, toolArgs) => /agent-guard\.mjs["']?\s+(?:accept\b|'accept'|"accept")/.test(shellCommand(toolName, toolArgs));
 const publishes = (toolName, toolArgs) =>
-  /(?:^|[-_.])(?:create_pull_request|report_progress)$/.test(toolName ?? '')
+  /(?:^|[-_.])(?:create_pull_request|report_progress|push_files|create_or_update_file|delete_file)$/.test(toolName ?? '')
   || PUBLISH.test(shellCommand(toolName, toolArgs));
 const loadsSkill = (toolName) => /(?:^|[-_.])(?:load_)?skill$/.test(toolName ?? '');
 
@@ -313,7 +322,8 @@ export function runHook(event, input, root) {
     return { additionalContext: `AGENT GUARD: these agent configuration files differ from HEAD or have Git index flags. Tell the user before relying on them:\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}` };
   }
 
-  const session = findSession(root, sessionId) ?? createSession(root, sessionId);
+  const session = findSession(root, sessionId);
+  if (!session) throw new Error('No agent guard baseline');
   const edited = editedPaths(root, toolName, toolArgs);
 
   if (event === 'preToolUse') {
@@ -361,7 +371,7 @@ export function failure(event, _input, error) {
   if (event === 'preToolUse') {
     return { permissionDecision: 'ask', permissionDecisionReason: message };
   }
-  return event === 'agentStop' ? null : { additionalContext: message };
+  return event === 'agentStop' ? { decision: 'block', reason: message } : { additionalContext: message };
 }
 
 function check(root) {
