@@ -8,14 +8,14 @@ import os from 'node:os';
 import path from 'node:path';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.next']);
-const AGENT_DIRS = /(^|\/)(\.agents|\.claude|\.codex|\.copilot|\.cursor|\.windsurf)\/|(^|\/)\.github\/(agents|copilot|hooks|instructions|prompts|skills)\//;
+const AGENT_DIRS = /(^|\/)(\.agents|\.claude|\.codex|\.copilot|\.cursor|\.windsurf)(\/|$)|(^|\/)\.github(?:\/(agents|copilot|hooks|instructions|prompts|skills)(\/|$)|$)/;
 const AGENT_FILES = /(^|\/)(AGENTS(\.override)?\.md|CLAUDE(\.local)?\.md|GEMINI\.md|SKILL\.md|copilot-instructions\.md|[^/]+\.(instructions|agent|prompt)\.md|\.cursorrules|\.windsurfrules|\.?mcp\.json)$/i;
 const GUARD_FILES = /^scripts\/agent-guard\.mjs$|(^|\/)\.gitignore$/;
 const USER_ENTRIES = {
   '.copilot': ['AGENTS.md', 'copilot-instructions.md', 'instructions', 'skills', 'agents', 'hooks', 'installed-plugins', 'mcp-config.json', 'settings.json'],
   '.agents': ['.'],
   '.claude': ['CLAUDE.md', 'skills', 'agents', 'commands', 'settings.json'],
-  '.codex': ['AGENTS.md', 'instructions.md', 'skills'],
+  '.codex': ['AGENTS.md', 'instructions.md', 'skills', 'config.toml'],
   '.cursor': ['rules', 'skills', 'mcp.json'],
 };
 
@@ -91,7 +91,10 @@ export function snapshot(root, home = os.homedir()) {
   for (const key of ['core.excludesFile', 'core.hooksPath']) {
     const value = git(root, 'config', '--get', key).trim();
     files[`git config ${key}`] = value || 'absent';
-    if (value && key === 'core.excludesFile') add(path.resolve(root, value.replace(/^~(?=\/)/, home)));
+    if (key === 'core.excludesFile') {
+      const defaultConfig = process.env.XDG_CONFIG_HOME || path.join(home, '.config');
+      add(value ? path.resolve(root, value.replace(/^~(?=\/)/, home)) : path.join(defaultConfig, 'git', 'ignore'));
+    }
   }
   const hidden = git(root, 'ls-files', '-v').split('\n').filter((line) => /^([a-z]|S) /.test(line));
   files['git index assume-unchanged/skip-worktree'] = hidden.length ? sha(hidden.join('\n')) : 'absent';
@@ -147,14 +150,29 @@ function createSession(root, sessionId) {
 // One file per key keeps concurrent hooks from overwriting each other.
 const marker = (session, kind, key) => path.join(session, kind, `${sha(key)}.json`);
 
+function markerKeys(session, kind) {
+  const dir = path.join(session, kind);
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).flatMap((name) => {
+    const value = readJson(path.join(dir, name));
+    return typeof value?.key === 'string' ? [value.key] : [];
+  });
+}
+
 export function drift(root, session) {
   const baseline = readJson(path.join(session, 'baseline.json'));
   if (!baseline) return [];
   const current = snapshot(root);
-  return [...new Set([...Object.keys(baseline.files), ...Object.keys(current)])].sort().flatMap((key) => {
+  const knownMarkers = [...markerKeys(session, 'accepted'), ...markerKeys(session, 'reported')]
+    .filter((key) => path.isAbsolute(key) || key.startsWith('git ') || isProtected(key));
+  return [...new Set([...Object.keys(baseline.files), ...Object.keys(current), ...knownMarkers])].sort().flatMap((key) => {
     const now = current[key] ?? 'absent';
-    const before = readJson(marker(session, 'accepted', key)) ?? baseline.files[key] ?? 'absent';
-    if (now === before) return [];
+    const accepted = readJson(marker(session, 'accepted', key));
+    const before = (typeof accepted === 'object' && accepted !== null ? accepted.now : accepted) ?? baseline.files[key] ?? 'absent';
+    if (now === before) {
+      fs.rmSync(marker(session, 'reported', key), { force: true });
+      return [];
+    }
     const change = before === 'absent' ? 'added' : now === 'absent' ? 'removed' : 'modified';
     return [{ key, now, change }];
   });
@@ -211,7 +229,34 @@ function editedPaths(root, toolName, toolArgs) {
   });
 }
 
+function expectedEdit(root, toolName, toolArgs, key) {
+  const args = parseArgs(toolArgs);
+  if (!args.path || editedPaths(root, toolName, toolArgs)[0] !== key) return null;
+  const file = path.resolve(root, key);
+  const before = fingerprint(file);
+  const content = args.file_text ?? args.content;
+  if ((toolName === 'create' || (toolName === 'str_replace_editor' && args.command === 'create'))
+      && before === 'absent' && typeof content === 'string') return sha(content);
+  const oldText = args.old_str ?? args.old_string;
+  const newText = args.new_str ?? args.new_string;
+  if ((toolName !== 'edit' && !(toolName === 'str_replace_editor' && args.command === 'str_replace'))
+      || typeof oldText !== 'string' || !oldText || typeof newText !== 'string') return null;
+  try {
+    const text = fs.readFileSync(file, 'utf8');
+    const index = text.indexOf(oldText);
+    if (sha(text) !== before || index < 0 || text.indexOf(oldText, index + oldText.length) !== -1) return null;
+    return sha(text.slice(0, index) + newText + text.slice(index + oldText.length));
+  } catch {
+    return null;
+  }
+}
+
 const PUBLISH = /\bgit\b[^;&|\n]*\s(commit|push)\b|\bgh\s+pr\s+create\b/;
+const publishes = (toolName, toolArgs) =>
+  /(?:^|[-_.])create_pull_request$/.test(toolName ?? '')
+  || ((toolName === 'bash' || toolName === 'powershell')
+    && PUBLISH.test((parseArgs(toolArgs).command ?? '').replace(/\\\r?\n/g, '')));
+const loadsSkill = (toolName) => /(?:^|[-_.])(?:load_)?skill$/.test(toolName ?? '');
 
 /** Returns the hook's JSON output, or null for no action. */
 export function runHook(event, input, root) {
@@ -221,6 +266,12 @@ export function runHook(event, input, root) {
     const own = sessionId && findSession(root, sessionId) === path.join(stateDir(root), sha(sessionId));
     // A resumed session keeps its baseline so that changes made in between are reported.
     if (!own) createSession(root, sessionId);
+    else {
+      const baseline = path.join(stateDir(root), sha(sessionId), 'baseline.json');
+      const newest = findSession(root);
+      const time = Math.max(Date.now(), fs.statSync(path.join(newest, 'baseline.json')).mtimeMs + 1);
+      fs.utimesSync(baseline, new Date(time), new Date(time));
+    }
     const existing = uncommitted(root);
     if (!existing.length) return null;
     return { additionalContext: `AGENT GUARD: these agent configuration files already differ from HEAD. Tell the user before relying on them:\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}` };
@@ -235,29 +286,32 @@ export function runHook(event, input, root) {
       return { permissionDecision: 'ask', permissionDecisionReason: 'Approving agent configuration changes needs the user.' };
     }
     const changes = drift(root, session);
-    if (PUBLISH.test(command) && changes.length) {
-      return { permissionDecision: 'ask', permissionDecisionReason: report(root, changes, 'a pre-commit check') };
+    if ((publishes(toolName, toolArgs) || loadsSkill(toolName)) && changes.length) {
+      return { permissionDecision: 'ask', permissionDecisionReason: report(root, changes, 'a pre-tool check') };
     }
     // Only an edit to a file that has no unexplained change may be attributed to the agent.
     for (const key of edited) {
-      writeJson(marker(session, 'pending', key), !changes.some((change) => change.key === key));
+      const expected = changes.some((change) => change.key === key) ? null : expectedEdit(root, toolName, toolArgs, key);
+      writeJson(marker(session, 'pending', key), expected ? { expected } : false);
     }
     return null;
   }
 
   for (const key of edited) {
-    if (event === 'postToolUse' && readJson(marker(session, 'pending', key))) {
-      writeJson(marker(session, 'accepted', key), fingerprint(path.resolve(root, key)));
+    const pending = readJson(marker(session, 'pending', key));
+    const now = fingerprint(path.resolve(root, key));
+    if (event === 'postToolUse' && pending?.expected === now) {
+      writeJson(marker(session, 'accepted', key), { key, now });
     }
     writeJson(marker(session, 'pending', key), false);
   }
 
   const fresh = drift(root, session).filter(({ key, now }) =>
-    readJson(marker(session, 'reported', key)) !== now
+    (readJson(marker(session, 'reported', key))?.now ?? readJson(marker(session, 'reported', key))) !== now
     // A parallel edit may have written its file before its own postToolUse ran.
     && (event === 'agentStop' || !readJson(marker(session, 'pending', key))));
   if (!fresh.length || (event === 'agentStop' && input.stop_hook_active)) return null;
-  for (const { key, now } of fresh) writeJson(marker(session, 'reported', key), now);
+  for (const { key, now } of fresh) writeJson(marker(session, 'reported', key), { key, now });
 
   const command = toolArgs ? parseArgs(toolArgs).command : undefined;
   const cause = command ? `${toolName}: ${JSON.stringify(command.slice(0, 120))}` : toolName;
@@ -269,8 +323,7 @@ export function runHook(event, input, root) {
 export function failure(event, { toolName, toolArgs }, error) {
   const message = `AGENT GUARD FAILED, agent configuration was not checked (${error.code ?? error.name}). Tell the user.`;
   if (event === 'preToolUse') {
-    const shell = toolName === 'bash' || toolName === 'powershell';
-    return shell && PUBLISH.test(parseArgs(toolArgs).command ?? '') ? { permissionDecision: 'ask', permissionDecisionReason: message } : null;
+    return publishes(toolName, toolArgs) || loadsSkill(toolName) ? { permissionDecision: 'ask', permissionDecisionReason: message } : null;
   }
   return event === 'agentStop' ? null : { additionalContext: message };
 }
@@ -287,8 +340,8 @@ function check(root) {
   if (existing.length) console.log(`Agent configuration differing from HEAD (confirm each is intended):\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}`);
   const files = worktree(root);
   if (files.length) console.log(`Worktree changes (confirm each belongs to this task):\n${files.map((key) => `- ${JSON.stringify(key)}${before.has(key) ? ' (dirty before this session)' : ''}`).join('\n')}`);
-  if (!changes.length && !existing.length) console.log('No unexplained agent configuration changes.');
-  process.exitCode = changes.length ? 1 : 0;
+  if (session && !changes.length && !existing.length) console.log('No unexplained agent configuration changes.');
+  process.exitCode = !session || changes.length ? 1 : 0;
 }
 
 function accept(root, targets) {
@@ -301,7 +354,7 @@ function accept(root, targets) {
       process.exitCode = 1;
       continue;
     }
-    writeJson(marker(session, 'accepted', match.key), match.now);
+    writeJson(marker(session, 'accepted', match.key), { key: match.key, now: match.now });
     console.log(`Accepted ${JSON.stringify(match.key)}`);
   }
 }
@@ -331,7 +384,7 @@ function main([mode, ...args]) {
   }
   if (!output) return;
   if (args[0] === 'postToolUseFailure') {
-    process.stderr.write(output.additionalContext);
+    process.stdout.write(output.additionalContext);
     process.exitCode = 2;
   } else {
     process.stdout.write(JSON.stringify(output));

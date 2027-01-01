@@ -23,18 +23,19 @@ rewrite `AGENTS.md`, add a skill, and hide it with an ignore rule.
 | --- | --- |
 | `sessionStart` | Records a baseline and reports protected files that already differ from HEAD. |
 | `postToolUse`, `postToolUseFailure` | Reports new drift to the agent, naming the tool call after which it appeared. |
-| `preToolUse` | Asks the user before commit, push, or PR creation while drift is unapproved, and before any `accept`. Autopilot modes deny instead of asking. |
+| `preToolUse` | Asks the user before commit, push, PR creation, or skill loading while drift is unapproved, and before any `accept`. Autopilot modes deny instead of asking. |
 | `agentStop` | Forces one more turn to report drift not yet seen, such as from a background process. |
 
-Changes made with the agent's or a subagent's edit tools are attributed to the
-session. Editing a file that already has drift does not approve it. Anything
-written through a shell command is reported.
+Creates and single-text replacements with a verifiable expected result are
+attributed to the session. Other edit formats, edits that overlap external
+writes, and edits to a file that already has drift remain unapproved and are
+reported. Anything written through a shell command is reported.
 
 ## Commands
 
 ```bash
 node scripts/agent-guard.mjs start            # baseline, only where hooks do not run
-node scripts/agent-guard.mjs check            # exit 1 on unapproved drift
+node scripts/agent-guard.mjs check            # exit 1 on unapproved drift or a missing baseline
 node scripts/agent-guard.mjs accept <path>    # only with the user's approval
 ```
 

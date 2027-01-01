@@ -1,8 +1,11 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runHook } from '../agent-guard.mjs';
+import { fileURLToPath } from 'node:url';
+import { failure, runHook } from '../agent-guard.mjs';
+
+const script = fileURLToPath(new URL('../agent-guard.mjs', import.meta.url));
 
 let temporary;
 let root;
@@ -22,6 +25,7 @@ beforeEach(() => {
   vi.stubEnv('AGENT_GUARD_STATE_DIR', path.join(temporary, 'state'));
   vi.stubEnv('HOME', path.join(temporary, 'home'));
   vi.stubEnv('COPILOT_HOME', path.join(temporary, 'home', '.copilot'));
+  vi.stubEnv('XDG_CONFIG_HOME', path.join(temporary, 'config'));
   write('AGENTS.md', 'rules\n');
   execFileSync('git', ['init', '-q', root]);
   execFileSync('git', ['-C', root, 'add', '.']);
@@ -50,7 +54,7 @@ it('reports a gitignored skill and a user-level skill added by an install, once'
 });
 
 it('attributes edit-tool changes to the agent, including from a subagent session', () => {
-  const edit = { toolName: 'edit', toolArgs: { path: path.join(root, 'AGENTS.md') }, sessionId: 'subagent' };
+  const edit = { toolName: 'edit', toolArgs: { path: path.join(root, 'AGENTS.md'), old_str: 'rules\n', new_str: 'agent update\n' }, sessionId: 'subagent' };
   hook('preToolUse', edit);
   write('AGENTS.md', 'agent update\n');
 
@@ -79,4 +83,93 @@ it('flags changes that predate the session', () => {
   write('.git/info/exclude', '.claude/\n');
 
   expect(hook('sessionStart', { sessionId: 's2' }).additionalContext).toContain('.claude/skills/old/SKILL.md');
+});
+
+it.each(['.agents', '.github', '.github/skills'])('reports symlinks at protected directory endpoint %s', (target) => {
+  fs.mkdirSync(path.dirname(path.join(root, target)), { recursive: true });
+  fs.symlinkSync('elsewhere', path.join(root, target));
+  expect(hook('postToolUse', bash('install')).additionalContext).toContain(`added: "${target}"`);
+});
+
+it('reports user Codex configuration and creation of the default Git excludes file', () => {
+  const codex = path.join(temporary, 'home/.codex/config.toml');
+  const excludes = path.join(temporary, 'config/git/ignore');
+  write(codex, 'mcp_servers = {}\n');
+  write(excludes, '.agents/\n');
+  const message = hook('postToolUse', bash('install')).additionalContext;
+  expect(message).toContain(codex);
+  expect(message).toContain(excludes);
+});
+
+it('reports deletion of a newly attributed protected file', () => {
+  const edit = { toolName: 'create', toolArgs: { path: '.agents/skills/new/SKILL.md', content: 'new' } };
+  hook('preToolUse', edit);
+  write('.agents/skills/new/SKILL.md', 'new');
+  expect(hook('postToolUse', edit)).toBeNull();
+  fs.unlinkSync(path.join(root, '.agents/skills/new/SKILL.md'));
+  expect(hook('postToolUse', bash('install')).additionalContext).toContain('removed: ".agents/skills/new/SKILL.md"');
+});
+
+it('reports repeated drift after it has been resolved', () => {
+  write('.agents/skills/new/SKILL.md', 'new');
+  expect(hook('postToolUse', bash('install')).additionalContext).toContain('added:');
+  fs.unlinkSync(path.join(root, '.agents/skills/new/SKILL.md'));
+  expect(hook('postToolUse', bash('cleanup'))).toBeNull();
+  write('.agents/skills/new/SKILL.md', 'new');
+  expect(hook('postToolUse', bash('install')).additionalContext).toContain('added:');
+});
+
+it('does not attribute a concurrent external write to an edit', () => {
+  const edit = { toolName: 'edit', toolArgs: { path: 'AGENTS.md', old_str: 'rules\n', new_str: 'agent update\n' } };
+  hook('preToolUse', edit);
+  write('AGENTS.md', 'agent update\nexternal write\n');
+  expect(hook('postToolUse', edit).additionalContext).toContain('modified: "AGENTS.md"');
+  expect(hook('preToolUse', bash('git commit -m x')).permissionDecision).toBe('ask');
+});
+
+it('does not attribute edit formats whose expected result is unknown', () => {
+  const edit = { toolName: 'apply_patch', toolArgs: { patch: '*** Update File: AGENTS.md\n' } };
+  hook('preToolUse', edit);
+  write('AGENTS.md', 'unexpected\n');
+  expect(hook('postToolUse', edit).additionalContext).toContain('modified: "AGENTS.md"');
+});
+
+it('asks before native publishing, continued shell publishing, and skill loading', () => {
+  write('AGENTS.md', 'unexpected\n');
+  for (const input of [
+    { toolName: 'create_pull_request', toolArgs: {} },
+    { toolName: 'github-mcp-server-create_pull_request', toolArgs: {} },
+    { toolName: 'skill', toolArgs: { skill: 'example' } },
+    bash('git \\\n  commit -m x'),
+    bash('git \\\n  push'),
+  ]) {
+    expect(hook('preToolUse', input).permissionDecision).toBe('ask');
+    expect(failure('preToolUse', input, new Error()).permissionDecision).toBe('ask');
+  }
+});
+
+it('selects a resumed session for unmatched subagents without replacing its baseline', () => {
+  write('AGENTS.md', 'after first session\n');
+  hook('sessionStart', { sessionId: 's2' });
+  hook('sessionStart', { sessionId: 's1' });
+  expect(hook('postToolUse', { ...bash('ls'), sessionId: 'unmatched' }).additionalContext).toContain('modified: "AGENTS.md"');
+});
+
+it('fails check without a baseline and does not print a clean result', () => {
+  vi.stubEnv('AGENT_GUARD_STATE_DIR', path.join(temporary, 'empty-state'));
+  const result = spawnSync(process.execPath, [script, 'check'], { cwd: root, encoding: 'utf8' });
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain('INCOMPLETE');
+  expect(result.stdout).not.toContain('No unexplained agent configuration changes.');
+});
+
+it('writes failed-tool drift warnings to stdout with exit code 2', () => {
+  write('AGENTS.md', 'unexpected\n');
+  const result = spawnSync(process.execPath, [script, 'hook', 'postToolUseFailure'], {
+    cwd: root,
+    encoding: 'utf8',
+    input: JSON.stringify({ sessionId: 's1', ...bash('npm ci') }),
+  });
+  expect(result.status).toBe(2);
+  expect(result.stdout).toContain('modified: "AGENTS.md"');
 });
