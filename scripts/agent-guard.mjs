@@ -2,7 +2,7 @@
 // Detects changes to agent instructions, skills, and ignore rules that the session
 // did not make with its edit tools. See docs/agent-guard.md.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,6 +19,13 @@ const USER_ENTRIES = {
   '.cursor': ['rules', 'skills', 'mcp.json'],
 };
 
+function userRoots(home = os.homedir()) {
+  return Object.entries(USER_ENTRIES).flatMap(([base, entries]) => {
+    const dir = base === '.copilot' && process.env.COPILOT_HOME ? process.env.COPILOT_HOME : path.join(home, base);
+    return entries.map((entry) => path.resolve(dir, entry));
+  });
+}
+
 export const isProtected = (relative) =>
   AGENT_DIRS.test(relative) || AGENT_FILES.test(relative) || GUARD_FILES.test(relative);
 
@@ -26,7 +33,7 @@ function git(root, ...args) {
   try {
     return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024 });
   } catch (error) {
-    if (error.status === 1 && (args[0] === 'check-ignore' || (args[0] === 'config' && args[1] === '--get'))) return '';
+    if (error.status === 1 && (args[0] === 'check-ignore' || (args[0] === 'config' && args.includes('--get')))) return '';
     throw error;
   }
 }
@@ -68,6 +75,21 @@ function walk(target, visit) {
 
 const posix = (value) => value.split(path.sep).join('/');
 
+function sharedPaths(root, home = os.homedir()) {
+  const defaultIgnore = path.resolve(process.env.XDG_CONFIG_HOME || path.join(home, '.config'), 'git', 'ignore');
+  const configured = git(root, 'config', '--global', '--get', 'core.excludesFile').trim();
+  const ignores = [defaultIgnore];
+  if (configured) ignores.push(path.resolve(root, configured.replace(/^~(?=\/)/, home)));
+  return { roots: userRoots(home), ignores };
+}
+
+function sharedKey(key, paths) {
+  return path.isAbsolute(key) && (paths.ignores.includes(key) || paths.roots.some((root) => {
+    const relative = path.relative(root, key);
+    return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+  }));
+}
+
 /** Keys are repo-relative for project files and absolute for everything else. */
 export function snapshot(root, home = os.homedir()) {
   const files = {};
@@ -78,10 +100,8 @@ export function snapshot(root, home = os.homedir()) {
     if (isProtected(relative)) add(file, relative);
   });
 
-  for (const [base, entries] of Object.entries(USER_ENTRIES)) {
-    const dir = base === '.copilot' && process.env.COPILOT_HOME ? process.env.COPILOT_HOME : path.join(home, base);
-    for (const entry of entries) walk(path.join(dir, entry), (file) => add(file));
-  }
+  for (const entry of userRoots(home)) walk(entry, (file) => add(file));
+  for (const file of sharedPaths(root, home).ignores) add(file);
 
   for (let dir = path.dirname(root); dir !== path.dirname(dir); dir = path.dirname(dir)) {
     for (const name of ['AGENTS.md', 'CLAUDE.md']) {
@@ -113,10 +133,9 @@ const worktree = (root) =>
   git(root, 'status', '--porcelain', '--untracked-files=all', '--no-renames', '-z')
     .split('\0').filter(Boolean).map((line) => line.slice(3));
 
-const stateDir = (root) => path.join(
-  process.env.AGENT_GUARD_STATE_DIR ?? path.join(process.env.COPILOT_HOME ?? path.join(os.homedir(), '.copilot'), 'agent-guard'),
-  sha(root),
-);
+const stateRoot = () => process.env.AGENT_GUARD_STATE_DIR ?? path.join(process.env.COPILOT_HOME ?? path.join(os.homedir(), '.copilot'), 'agent-guard');
+const stateDir = (root) => path.join(stateRoot(), sha(root));
+const sharedDir = () => path.join(stateRoot(), 'shared-user');
 
 function readJson(file) {
   try {
@@ -149,6 +168,7 @@ function findSession(root, sessionId) {
 }
 
 function createSession(root, sessionId) {
+  sharedBaseline(root);
   const session = path.join(stateDir(root), sha(sessionId ?? 'manual'));
   const previous = findSession(root);
   const files = snapshot(root);
@@ -180,14 +200,85 @@ function acceptedFingerprint(session, baseline, key) {
   return (typeof accepted === 'object' && accepted !== null ? accepted.now : accepted) ?? baseline.files[key] ?? 'absent';
 }
 
+// Migrate conservatively: disagreeing old baselines require explicit approval.
+function sharedBaseline(root) {
+  const dir = sharedDir();
+  const file = path.join(dir, 'baseline.json');
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(dir, { recursive: true });
+    const lock = path.join(dir, 'initializing');
+    let locked = false;
+    for (let attempt = 0; attempt < 100 && !locked && !fs.existsSync(file); attempt++) {
+      try {
+        fs.mkdirSync(lock);
+        locked = true;
+      } catch (error) {
+        if (error.code !== 'EEXIST') throw error;
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+      }
+    }
+    if (locked) {
+      try {
+        if (!fs.existsSync(file)) {
+          const current = snapshot(root);
+          const paths = sharedPaths(root);
+          const sessions = [];
+          for (const worktree of fs.readdirSync(stateRoot())) {
+            const worktreeDir = path.join(stateRoot(), worktree);
+            if (worktreeDir === dir || !fs.statSync(worktreeDir).isDirectory()) continue;
+            for (const name of fs.readdirSync(worktreeDir)) {
+              const session = path.join(worktreeDir, name);
+              if (fs.existsSync(path.join(session, 'baseline.json'))) sessions.push([session, readBaseline(session)]);
+            }
+          }
+          const keys = new Set(Object.keys(current).filter((key) => sharedKey(key, paths)));
+          for (const [session, baseline] of sessions) {
+            for (const key of [...Object.keys(baseline.files), ...markerKeys(session, 'accepted')]) {
+              if (sharedKey(key, paths)) keys.add(key);
+            }
+          }
+          const files = {};
+          for (const key of keys) {
+            const values = sessions.length
+              ? [...new Set(sessions.map(([session, baseline]) => acceptedFingerprint(session, baseline, key)))]
+              : [current[key] ?? 'absent'];
+            files[key] = values.length === 1 ? values[0] : values;
+          }
+          const temporary = path.join(dir, `${process.pid}-${randomUUID()}.tmp`);
+          try {
+            fs.writeFileSync(temporary, JSON.stringify({ files }), { flag: 'wx' });
+            fs.linkSync(temporary, file);
+          } finally {
+            fs.rmSync(temporary, { force: true });
+          }
+        }
+      } finally {
+        fs.rmdirSync(lock);
+      }
+    }
+  }
+  const baseline = readJson(file);
+  if (!baseline || typeof baseline.files !== 'object' || !baseline.files || Array.isArray(baseline.files)
+      || !Object.values(baseline.files).every((value) => typeof value === 'string'
+        || (Array.isArray(value) && value.length > 1 && value.every((item) => typeof item === 'string')))) {
+    throw new Error('Invalid shared agent guard baseline');
+  }
+  return baseline;
+}
+
 export function drift(root, session) {
   const baseline = readBaseline(session);
   const current = snapshot(root);
+  const shared = sharedBaseline(root);
+  const paths = sharedPaths(root);
   const knownMarkers = [...markerKeys(session, 'accepted'), ...markerKeys(session, 'reported')]
     .filter((key) => path.isAbsolute(key) || key.startsWith('git ') || isProtected(key));
-  return [...new Set([...Object.keys(baseline.files), ...Object.keys(current), ...knownMarkers])].sort().flatMap((key) => {
+  const sharedKeys = [...Object.keys(shared.files), ...markerKeys(sharedDir(), 'accepted')].filter((key) => sharedKey(key, paths));
+  return [...new Set([...Object.keys(baseline.files), ...Object.keys(current), ...knownMarkers, ...sharedKeys])].sort().flatMap((key) => {
     const now = current[key] ?? 'absent';
-    const before = acceptedFingerprint(session, baseline, key);
+    const before = sharedKey(key, paths)
+      ? acceptedFingerprint(sharedDir(), shared, key)
+      : acceptedFingerprint(session, baseline, key);
     if (now === before) {
       fs.rmSync(marker(session, 'reported', key), { force: true });
       return [];
@@ -299,12 +390,15 @@ function expectedEdit(root, toolName, toolArgs, key, accepted) {
   }
 }
 
-const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:(?:-R|--repo)(?:\s+|=)(?:'[^']*'|"[^"]*"|[^\s;&|'"])+\s+)*(?:pr|'pr'|"pr")\s+(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
+const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:(?:-R|--repo)(?:\s+|=)(?:'[^']*'|"[^"]*"|[^\s;&|'"])+\s+)*(?:pr|'pr'|"pr")\s+(?:(?:-R|--repo)(?:\s+|=)(?:'[^']*'|"[^"]*"|[^\s;&|'"])+\s+)*(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
 const shellCommand = (toolName, toolArgs) =>
   toolName === 'bash' || toolName === 'powershell'
     ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')
     : '';
-const accepts = (toolName, toolArgs) => /agent-guard\.mjs["']?\s+(?:accept\b|'accept'|"accept")/.test(shellCommand(toolName, toolArgs));
+const accepts = (toolName, toolArgs) => {
+  const command = shellCommand(toolName, toolArgs).replace(/['"`\\]/g, '');
+  return /agent-guard\.mjs\b/.test(command) && /\baccept\b/.test(command);
+};
 const invokesGhApi = (command) => {
   const unquoted = command.replace(/['"`\\]/g, '');
   return /\bgh(?:\.exe)?\b/i.test(unquoted) && /\bapi\b/i.test(unquoted);
@@ -358,8 +452,11 @@ export function runHook(event, input, root) {
     }
     // Only an edit to a file that has no unexplained change may be attributed to the agent.
     const baseline = edited.length ? readBaseline(session) : null;
+    const shared = edited.length ? sharedBaseline(root) : null;
+    const paths = edited.length ? sharedPaths(root) : null;
     for (const key of edited) {
-      const expected = changes.some((change) => change.key === key) ? null : expectedEdit(root, toolName, toolArgs, key, acceptedFingerprint(session, baseline, key));
+      const accepted = sharedKey(key, paths) ? acceptedFingerprint(sharedDir(), shared, key) : acceptedFingerprint(session, baseline, key);
+      const expected = changes.some((change) => change.key === key) ? null : expectedEdit(root, toolName, toolArgs, key, accepted);
       writeJson(marker(session, 'pending', key), expected ? { expected } : false);
     }
     return null;
@@ -370,6 +467,7 @@ export function runHook(event, input, root) {
     const now = fingerprint(path.resolve(root, key));
     if (event === 'postToolUse' && pending?.expected === now && Object.hasOwn(snapshot(root), key)) {
       writeJson(marker(session, 'accepted', key), { key, now });
+      if (sharedKey(key, sharedPaths(root))) writeJson(marker(sharedDir(), 'accepted', key), { key, now });
     }
     writeJson(marker(session, 'pending', key), false);
   }
@@ -423,6 +521,7 @@ function accept(root, targets) {
       continue;
     }
     writeJson(marker(session, 'accepted', match.key), { key: match.key, now: match.now });
+    if (sharedKey(match.key, sharedPaths(root))) writeJson(marker(sharedDir(), 'accepted', match.key), { key: match.key, now: match.now });
     console.log(`Accepted ${JSON.stringify(match.key)}`);
   }
 }

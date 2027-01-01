@@ -19,6 +19,16 @@ const write = (file, content) => {
 const hook = (event, input = {}) => runHook(event, { sessionId: 's1', ...input }, root);
 const bash = (command) => ({ toolName: 'bash', toolArgs: { command } });
 
+function anotherRepo(name) {
+  const repo = path.join(temporary, name);
+  fs.mkdirSync(repo, { recursive: true });
+  fs.writeFileSync(path.join(repo, 'AGENTS.md'), 'rules\n');
+  execFileSync('git', ['init', '-q', repo]);
+  execFileSync('git', ['-C', repo, 'add', '.']);
+  execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'init']);
+  return repo;
+}
+
 beforeEach(() => {
   temporary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-guard-')));
   root = path.join(temporary, 'repo');
@@ -314,6 +324,8 @@ it('does not track an edit to an unwatched external file', () => {
 it.each([
   'node scripts/agent-guard.mjs "accept" AGENTS.md',
   "node 'scripts/agent-guard.mjs' 'accept' AGENTS.md",
+  'node scripts/agent-guard.mjs 2>/dev/null accept AGENTS.md',
+  'node scripts/agent-guard.mjs > /dev/null "accept" AGENTS.md',
 ])('asks before quoted acceptance: %s', (command) => {
   expect(hook('preToolUse', bash(command)).permissionDecision).toBe('ask');
 });
@@ -417,7 +429,8 @@ it('carries unapproved user-level and hook drift into the next session', () => {
   expect(hook('preToolUse', { toolName: 'skill', sessionId: 's2' }).permissionDecision).toBe('ask');
 });
 
-it.each(['gh -R owner/repo pr create', 'gh --repo owner/repo pr create', 'gh --repo=owner/repo pr new'])(
+it.each(['gh -R owner/repo pr create', 'gh --repo owner/repo pr create', 'gh --repo=owner/repo pr new',
+  'gh pr -R owner/repo create', 'gh pr --repo=owner/repo new', 'gh -R owner/repo pr --repo "owner/repo" create'])(
   'gates PR creation with repository options: %s',
   (command) => {
     expect(hook('preToolUse', bash(command))).toBeNull();
@@ -509,4 +522,73 @@ it('does not silently create a baseline after session start fails', () => {
       .toEqual(event === 'preToolUse' ? 'ask' : event === 'agentStop' ? 'block' : expect.stringContaining('FAILED'));
   }
   expect(fs.existsSync(path.join(temporary, 'empty-state'))).toBe(false);
+});
+
+it('carries unapproved shared additions across active and newly started worktrees', () => {
+  const second = anotherRepo('second');
+  runHook('sessionStart', { sessionId: 's2' }, second);
+  const skill = path.join(temporary, 'home/.copilot/skills/shared/SKILL.md');
+  write(skill, 'external');
+  expect(runHook('preToolUse', { sessionId: 's2', ...bash('git push') }, second).permissionDecisionReason).toContain(skill);
+  const third = anotherRepo('third');
+  expect(runHook('sessionStart', { sessionId: 's3' }, third).additionalContext).toContain(skill);
+
+  const result = spawnSync(process.execPath, [script, 'accept', skill], { cwd: second, encoding: 'utf8' });
+  expect(result.status).toBe(0);
+  expect(runHook('preToolUse', { sessionId: 's2', ...bash('git push') }, second)).toBeNull();
+  expect(hook('preToolUse', bash('git push'))).toBeNull();
+  expect(runHook('preToolUse', { sessionId: 's3', ...bash('git push') }, third)).toBeNull();
+  const fourth = anotherRepo('fourth');
+  expect(runHook('sessionStart', { sessionId: 's4' }, fourth)).toBeNull();
+});
+
+it('carries approved shared edits and subsequent deletions across worktrees', () => {
+  const skill = path.join(temporary, 'home/.copilot/skills/shared/SKILL.md');
+  const second = anotherRepo('second');
+  runHook('sessionStart', { sessionId: 's2' }, second);
+  const edit = { toolName: 'create', toolArgs: { path: skill, content: 'new' } };
+  hook('preToolUse', edit);
+  write(skill, 'new');
+  expect(hook('postToolUse', edit)).toBeNull();
+  expect(runHook('preToolUse', { sessionId: 's2', ...bash('git push') }, second)).toBeNull();
+  fs.unlinkSync(skill);
+  const third = anotherRepo('third');
+  expect(runHook('sessionStart', { sessionId: 's3' }, third).additionalContext).toContain(`removed: "${skill}"`);
+  expect(runHook('preToolUse', { sessionId: 's2', ...bash('git push') }, second).permissionDecisionReason).toContain(skill);
+});
+
+it('keeps project-local baselines independent across worktrees', () => {
+  write('AGENTS.md', 'external\n');
+  const second = anotherRepo('second');
+  expect(runHook('sessionStart', { sessionId: 's2' }, second)).toBeNull();
+  expect(hook('preToolUse', bash('git push')).permissionDecisionReason).toContain('AGENTS.md');
+});
+
+it('requires approval when migrated worktree baselines disagree about shared configuration', () => {
+  const skill = path.join(temporary, 'home/.copilot/skills/shared/SKILL.md');
+  write(skill, 'external');
+  const second = anotherRepo('second');
+  // Simulate pre-shared-baseline sessions that saw different values.
+  fs.rmSync(path.join(temporary, 'state/shared-user'), { recursive: true });
+  const firstDir = fs.readdirSync(path.join(temporary, 'state'))[0];
+  const saved = path.join(temporary, 'state', firstDir);
+  const moved = path.join(temporary, 'saved-state');
+  fs.renameSync(saved, moved);
+  runHook('sessionStart', { sessionId: 's2' }, second);
+  fs.rmSync(path.join(temporary, 'state/shared-user'), { recursive: true });
+  fs.renameSync(moved, saved);
+  const third = anotherRepo('third');
+  expect(runHook('sessionStart', { sessionId: 's3' }, third).additionalContext).toContain(skill);
+  const result = spawnSync(process.execPath, [script, 'accept', skill], { cwd: third, encoding: 'utf8' });
+  expect(result.status).toBe(0);
+  expect(runHook('preToolUse', { sessionId: 's3', ...bash('git push') }, third)).toBeNull();
+});
+
+it('preserves the shared default Git ignore baseline despite worktree-local overrides', () => {
+  const excludes = path.join(temporary, 'config/git/ignore');
+  write(excludes, '*.secret\n');
+  const second = anotherRepo('second');
+  execFileSync('git', ['-C', second, 'config', 'core.excludesFile', path.join(second, 'local-ignore')]);
+  expect(runHook('sessionStart', { sessionId: 's2' }, second).additionalContext).toContain(excludes);
+  expect(runHook('preToolUse', { sessionId: 's2', ...bash('git push') }, second).permissionDecisionReason).toContain(excludes);
 });

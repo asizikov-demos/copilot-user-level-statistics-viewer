@@ -58,6 +58,15 @@ each one belongs to the task.
 Without a matching session ID, as in manual commands and some subagents, the
 newest baseline for the worktree is used, so run one session per worktree.
 
+User-level files and the default and globally configured Git excludes files
+share a baseline across worktrees using the same guard state directory. A
+verified edit or explicit `accept` of a shared file applies to those worktrees;
+project files and worktree-specific Git settings retain local baselines.
+On migration, conflicting earlier baselines remain unapproved until explicitly
+accepted. Initialization is serialized; an interrupted initialization may
+leave a lock and cause checks to fail closed rather than replace a baseline.
+Worktrees running older guard versions cannot enforce the shared baseline.
+
 ## Limits
 
 This is a tripwire, not a sandbox. Code running as your user can alter the
