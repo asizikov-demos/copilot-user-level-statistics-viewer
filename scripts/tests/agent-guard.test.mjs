@@ -257,3 +257,68 @@ it('does not track an edit to an unwatched external file', () => {
   expect(hook('postToolUse', edit)).toBeNull();
   expect(hook('preToolUse', bash('git push'))).toBeNull();
 });
+
+it.each([
+  'node scripts/agent-guard.mjs "accept" AGENTS.md',
+  "node 'scripts/agent-guard.mjs' 'accept' AGENTS.md",
+])('asks before quoted acceptance: %s', (command) => {
+  expect(hook('preToolUse', bash(command)).permissionDecision).toBe('ask');
+});
+
+it('gates progress publishing on drift and guard failure', () => {
+  const input = { toolName: 'report_progress', toolArgs: {} };
+  expect(hook('preToolUse', input)).toBeNull();
+  write('AGENTS.md', 'unexpected\n');
+  for (const toolName of ['report_progress', 'engine-tools-report_progress']) {
+    expect(hook('preToolUse', { ...input, toolName }).permissionDecision).toBe('ask');
+    expect(failure('preToolUse', { ...input, toolName }, new Error()).permissionDecision).toBe('ask');
+  }
+});
+
+it('does not attribute a write that occurs after drift is checked', () => {
+  const file = path.join(root, 'AGENTS.md');
+  const originalRead = fs.readFileSync;
+  let reads = 0;
+  const spy = vi.spyOn(fs, 'readFileSync').mockImplementation((target, ...args) => {
+    if (target === file && ++reads === 3) write('AGENTS.md', 'rules\nexternal\n');
+    return originalRead(target, ...args);
+  });
+  const edit = { toolName: 'edit', toolArgs: { path: file, old_str: 'rules\n', new_str: 'updated\n' } };
+  try {
+    hook('preToolUse', edit);
+  } finally {
+    spy.mockRestore();
+  }
+  expect(reads).toBeGreaterThanOrEqual(3);
+  write('AGENTS.md', 'updated\nexternal\n');
+  expect(hook('postToolUse', edit).additionalContext).toContain('modified: "AGENTS.md"');
+  expect(hook('preToolUse', bash('git push')).permissionDecision).toBe('ask');
+});
+
+it('asks before ordinary tools when the pre-tool guard fails', () => {
+  for (const input of [bash('npm ci'), { toolName: 'view', toolArgs: {} }]) {
+    expect(failure('preToolUse', input, new Error()).permissionDecision).toBe('ask');
+  }
+  const worktreeDir = path.join(temporary, 'state', fs.readdirSync(path.join(temporary, 'state'))[0]);
+  const session = path.join(worktreeDir, fs.readdirSync(worktreeDir)[0]);
+  fs.writeFileSync(path.join(session, 'baseline.json'), '{}');
+  const result = spawnSync(process.execPath, [script, 'hook', 'preToolUse'], {
+    cwd: root, encoding: 'utf8', input: JSON.stringify({ sessionId: 's1', ...bash('npm ci') }),
+  });
+  expect(JSON.parse(result.stdout).permissionDecision).toBe('ask');
+});
+
+it('reports option-like filenames without treating them as Git options', () => {
+  write('--evil.prompt.md', 'x');
+  expect(hook('postToolUse', bash('install')).additionalContext).toContain('added: "--evil.prompt.md"');
+});
+
+it('reports removed paths whose parent was replaced by a symlink', () => {
+  write('.agents/skills/example/SKILL.md', 'x');
+  hook('sessionStart', { sessionId: 's2' });
+  fs.rmSync(path.join(root, '.agents'), { recursive: true });
+  fs.symlinkSync('elsewhere', path.join(root, '.agents'));
+  const message = hook('postToolUse', { ...bash('install'), sessionId: 's2' }).additionalContext;
+  expect(message).toContain('removed: ".agents/skills/example/SKILL.md"');
+  expect(message).toContain('ignore status unavailable');
+});

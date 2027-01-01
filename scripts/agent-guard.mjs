@@ -160,6 +160,11 @@ function markerKeys(session, kind) {
   });
 }
 
+function acceptedFingerprint(session, baseline, key) {
+  const accepted = readJson(marker(session, 'accepted', key));
+  return (typeof accepted === 'object' && accepted !== null ? accepted.now : accepted) ?? baseline.files[key] ?? 'absent';
+}
+
 export function drift(root, session) {
   const baseline = readBaseline(session);
   const current = snapshot(root);
@@ -167,8 +172,7 @@ export function drift(root, session) {
     .filter((key) => path.isAbsolute(key) || key.startsWith('git ') || isProtected(key));
   return [...new Set([...Object.keys(baseline.files), ...Object.keys(current), ...knownMarkers])].sort().flatMap((key) => {
     const now = current[key] ?? 'absent';
-    const accepted = readJson(marker(session, 'accepted', key));
-    const before = (typeof accepted === 'object' && accepted !== null ? accepted.now : accepted) ?? baseline.files[key] ?? 'absent';
+    const before = acceptedFingerprint(session, baseline, key);
     if (now === before) {
       fs.rmSync(marker(session, 'reported', key), { force: true });
       return [];
@@ -201,12 +205,21 @@ export function uncommitted(root) {
 }
 
 function describe(root, key) {
-  const rule = path.isAbsolute(key) || key.startsWith('git ') ? '' : git(root, 'check-ignore', '-v', '--no-index', key).split('\t')[0];
+  let rule = '';
+  let ignoreUnavailable = false;
+  if (!path.isAbsolute(key) && !key.startsWith('git ')) {
+    try {
+      rule = git(root, 'check-ignore', '-v', '--no-index', '--', key).split('\t')[0];
+    } catch {
+      ignoreUnavailable = true;
+    }
+  }
   const file = path.resolve(root, key);
   const relative = path.relative(root, file);
   const link = key.startsWith('git ') ? '' : fingerprint(file);
   const notes = [
     rule && !rule.includes(':!') && `HIDDEN by ignore rule ${JSON.stringify(rule)}`,
+    ignoreUnavailable && 'ignore status unavailable',
     (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) && 'OUTSIDE the project',
     link.startsWith('link:') && `symlink to ${JSON.stringify(link.slice(5))}`,
   ].filter(Boolean);
@@ -246,11 +259,12 @@ function editedPaths(root, toolName, toolArgs) {
   });
 }
 
-function expectedEdit(root, toolName, toolArgs, key) {
+function expectedEdit(root, toolName, toolArgs, key, accepted) {
   const args = parseArgs(toolArgs);
   if (!args.path || editedPaths(root, toolName, toolArgs)[0] !== key) return null;
   const file = path.resolve(root, key);
   const before = fingerprint(file);
+  if (before !== accepted) return null;
   const content = args.file_text ?? args.content;
   if ((toolName === 'create' || (toolName === 'str_replace_editor' && args.command === 'create'))
       && before === 'absent' && typeof content === 'string') return `file:0:${sha(content)}`;
@@ -274,9 +288,9 @@ const shellCommand = (toolName, toolArgs) =>
   toolName === 'bash' || toolName === 'powershell'
     ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')
     : '';
-const accepts = (toolName, toolArgs) => /agent-guard\.mjs["']?\s+accept\b/.test(shellCommand(toolName, toolArgs));
+const accepts = (toolName, toolArgs) => /agent-guard\.mjs["']?\s+(?:accept\b|'accept'|"accept")/.test(shellCommand(toolName, toolArgs));
 const publishes = (toolName, toolArgs) =>
-  /(?:^|[-_.])create_pull_request$/.test(toolName ?? '')
+  /(?:^|[-_.])(?:create_pull_request|report_progress)$/.test(toolName ?? '')
   || PUBLISH.test(shellCommand(toolName, toolArgs));
 const loadsSkill = (toolName) => /(?:^|[-_.])(?:load_)?skill$/.test(toolName ?? '');
 
@@ -311,8 +325,9 @@ export function runHook(event, input, root) {
       return { permissionDecision: 'ask', permissionDecisionReason: report(root, changes, 'a pre-tool check') };
     }
     // Only an edit to a file that has no unexplained change may be attributed to the agent.
+    const baseline = edited.length ? readBaseline(session) : null;
     for (const key of edited) {
-      const expected = changes.some((change) => change.key === key) ? null : expectedEdit(root, toolName, toolArgs, key);
+      const expected = changes.some((change) => change.key === key) ? null : expectedEdit(root, toolName, toolArgs, key, acceptedFingerprint(session, baseline, key));
       writeJson(marker(session, 'pending', key), expected ? { expected } : false);
     }
     return null;
@@ -341,10 +356,10 @@ export function runHook(event, input, root) {
 }
 
 /** A broken guard must not pass for a clean check. */
-export function failure(event, { toolName, toolArgs }, error) {
+export function failure(event, _input, error) {
   const message = `AGENT GUARD FAILED, agent configuration was not checked (${error.code ?? error.name}). Tell the user.`;
   if (event === 'preToolUse') {
-    return publishes(toolName, toolArgs) || loadsSkill(toolName) || accepts(toolName, toolArgs) ? { permissionDecision: 'ask', permissionDecisionReason: message } : null;
+    return { permissionDecision: 'ask', permissionDecisionReason: message };
   }
   return event === 'agentStop' ? null : { additionalContext: message };
 }

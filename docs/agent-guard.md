@@ -28,15 +28,15 @@ cannot establish the previous mode and may report existing files as changed.
 | --- | --- |
 | `sessionStart` | Records a baseline and reports protected files that already differ from HEAD. |
 | `postToolUse`, `postToolUseFailure` | Reports new drift to the agent, naming the tool call after which it appeared. |
-| `preToolUse` | Asks the user before commit, push, PR creation, or skill loading while drift is unapproved, and before any `accept`. Autopilot modes deny instead of asking. |
+| `preToolUse` | Asks the user before commit, push, PR creation, progress publishing, or skill loading while drift is unapproved, and before any `accept`. Autopilot modes deny instead of asking. |
 | `agentStop` | Forces one more turn to report drift not yet seen, such as from a background process. |
 
 Creates and single-text replacements with a verifiable expected result are
 attributed to the session. Other edit formats, edits that overlap external
 writes, and edits to a file that already has drift remain unapproved and are
 reported. Anything written through a shell command is reported.
-The pre-tool wrapper denies a call if the guard process cannot start or exits
-with an error.
+The pre-tool hook asks before any tool if checking fails; its wrapper denies a
+call if the guard process cannot start or exits with an error.
 
 ## Commands
 
