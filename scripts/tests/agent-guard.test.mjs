@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { failure, runHook } from '../agent-guard.mjs';
+import { drift, failure, runHook } from '../agent-guard.mjs';
 
 const script = fileURLToPath(new URL('../agent-guard.mjs', import.meta.url));
 
@@ -172,4 +172,88 @@ it('writes failed-tool drift warnings to stdout with exit code 2', () => {
   });
   expect(result.status).toBe(2);
   expect(result.stdout).toContain('modified: "AGENTS.md"');
+});
+
+it.each(['--assume-unchanged', '--skip-worktree'])('warns about protected tracked paths with %s', (flag) => {
+  execFileSync('git', ['-C', root, 'update-index', flag, 'AGENTS.md']);
+  write('AGENTS.md', 'hidden change\n');
+  expect(hook('sessionStart', { sessionId: 's2' }).additionalContext).toContain('"AGENTS.md"');
+});
+
+it('reports project Gemini settings and executable mode changes', () => {
+  write('.gemini/settings.json', '{}');
+  expect(hook('postToolUse', bash('install')).additionalContext).toContain('.gemini/settings.json');
+  const hookFile = path.join(root, '.git/hooks/pre-commit');
+  write(hookFile, 'hook');
+  hook('sessionStart', { sessionId: 's2' });
+  fs.chmodSync(hookFile, 0o755);
+  expect(hook('postToolUse', { ...bash('chmod'), sessionId: 's2' }).additionalContext).toContain('modified:');
+  expect(hook('preToolUse', { ...bash('git push'), sessionId: 's2' }).permissionDecision).toBe('ask');
+});
+
+it.each(['not json', '{}', '{"files":{},"worktree":{}}'])('rejects invalid baseline %s', (contents) => {
+  const stateRoot = path.join(temporary, 'state');
+  const worktreeDir = path.join(stateRoot, fs.readdirSync(stateRoot)[0]);
+  const session = path.join(worktreeDir, fs.readdirSync(worktreeDir)[0]);
+  fs.writeFileSync(path.join(session, 'baseline.json'), contents);
+  expect(() => drift(root, session)).toThrow('Invalid agent guard baseline');
+  const result = spawnSync(process.execPath, [script, 'check'], { cwd: root, encoding: 'utf8' });
+  expect(result.status).not.toBe(0);
+  expect(result.stdout).not.toContain('No unexplained agent configuration changes.');
+  const hookResult = spawnSync(process.execPath, [script, 'hook', 'preToolUse'], {
+    cwd: root, encoding: 'utf8', input: JSON.stringify({ sessionId: 's1', ...bash('git push') }),
+  });
+  expect(JSON.parse(hookResult.stdout).permissionDecision).toBe('ask');
+});
+
+it('fails rather than reporting clean when Git is unavailable', () => {
+  const result = spawnSync(process.execPath, [script, 'check'], {
+    cwd: root, encoding: 'utf8', env: { ...process.env, PATH: '' },
+  });
+  expect(result.status).not.toBe(0);
+  expect(result.stdout).not.toContain('No unexplained agent configuration changes.');
+});
+
+it('denies a tool when the pre-tool guard process fails to start', () => {
+  const config = JSON.parse(fs.readFileSync(new URL('../../.github/hooks/agent-guard.json', import.meta.url), 'utf8'));
+  const result = spawnSync('/bin/sh', ['-c', config.hooks.preToolUse[0].bash], { cwd: root, encoding: 'utf8' });
+  expect(JSON.parse(result.stdout).permissionDecision).toBe('deny');
+});
+
+it('normalizes shell continuations for publishing and acceptance gates', () => {
+  write('AGENTS.md', 'unexpected\n');
+  for (const input of [
+    bash('gh pr new'),
+    bash('node scripts/agent-guard.mjs \\\n accept AGENTS.md'),
+    { toolName: 'powershell', toolArgs: { command: 'git `\r\n push' } },
+    { toolName: 'powershell', toolArgs: { command: 'node scripts/agent-guard.mjs `\n accept AGENTS.md' } },
+  ]) {
+    expect(hook('preToolUse', input).permissionDecision).toBe('ask');
+    expect(failure('preToolUse', input, new Error()).permissionDecision).toBe('ask');
+  }
+});
+
+it.each(['.git/info/exclude', '.git/hooks/pre-commit'])('attributes verifiable Git metadata edits: %s', (file) => {
+  const content = 'new content\n';
+  const target = path.join(root, file);
+  const exists = fs.existsSync(target);
+  const old = exists ? fs.readFileSync(target, 'utf8') : null;
+  const edit = exists
+    ? { toolName: 'edit', toolArgs: { path: target, old_str: old, new_str: content } }
+    : { toolName: 'create', toolArgs: { path: target, content } };
+  hook('preToolUse', edit);
+  write(target, content);
+  expect(hook('postToolUse', edit)).toBeNull();
+  expect(hook('preToolUse', bash('git push'))).toBeNull();
+  fs.unlinkSync(target);
+  expect(hook('postToolUse', bash('rm')).additionalContext).toContain('removed:');
+});
+
+it('does not track an edit to an unwatched external file', () => {
+  const target = path.join(temporary, 'notes.txt');
+  const edit = { toolName: 'create', toolArgs: { path: target, content: 'notes' } };
+  hook('preToolUse', edit);
+  write(target, 'notes');
+  expect(hook('postToolUse', edit)).toBeNull();
+  expect(hook('preToolUse', bash('git push'))).toBeNull();
 });

@@ -17,6 +17,11 @@ rewrite `AGENTS.md`, add a skill, and hide it with an ignore rule.
   file, git hooks, `core.hooksPath`, and `assume-unchanged`/`skip-worktree`.
 - The guard script itself.
 
+Fingerprints include executable bits. Protected tracked paths marked
+assume-unchanged or skip-worktree are reported at session start even when Git
+hides their modifications. Baselines made before executable bits were recorded
+cannot establish the previous mode and may report existing files as changed.
+
 ## When it runs
 
 | Hook | Behavior |
@@ -30,6 +35,8 @@ Creates and single-text replacements with a verifiable expected result are
 attributed to the session. Other edit formats, edits that overlap external
 writes, and edits to a file that already has drift remain unapproved and are
 reported. Anything written through a shell command is reported.
+The pre-tool wrapper denies a call if the guard process cannot start or exits
+with an error.
 
 ## Commands
 

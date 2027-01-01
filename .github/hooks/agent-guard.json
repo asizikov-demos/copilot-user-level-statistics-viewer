@@ -11,8 +11,8 @@
     "preToolUse": [
       {
         "type": "command",
-        "bash": "node scripts/agent-guard.mjs hook preToolUse || true",
-        "powershell": "node scripts/agent-guard.mjs hook preToolUse; exit 0"
+        "bash": "output=$(node scripts/agent-guard.mjs hook preToolUse) && printf '%s' \"$output\" || printf '%s' '{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Agent guard failed to start or check configuration.\"}'",
+        "powershell": "$output = node scripts/agent-guard.mjs hook preToolUse; if ($LASTEXITCODE -eq 0) { Write-Output $output } else { Write-Output '{\"permissionDecision\":\"deny\",\"permissionDecisionReason\":\"Agent guard failed to start or check configuration.\"}' }; exit 0"
       }
     ],
     "postToolUse": [

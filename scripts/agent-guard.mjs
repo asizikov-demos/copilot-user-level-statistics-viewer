@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.next']);
-const AGENT_DIRS = /(^|\/)(\.agents|\.claude|\.codex|\.copilot|\.cursor|\.windsurf)(\/|$)|(^|\/)\.github(?:\/(agents|copilot|hooks|instructions|prompts|skills)(\/|$)|$)/;
+const AGENT_DIRS = /(^|\/)(\.agents|\.claude|\.codex|\.copilot|\.cursor|\.gemini|\.windsurf)(\/|$)|(^|\/)\.github(?:\/(agents|copilot|hooks|instructions|prompts|skills)(\/|$)|$)/;
 const AGENT_FILES = /(^|\/)(AGENTS(\.override)?\.md|CLAUDE(\.local)?\.md|GEMINI\.md|SKILL\.md|copilot-instructions\.md|[^/]+\.(instructions|agent|prompt)\.md|\.cursorrules|\.windsurfrules|\.?mcp\.json)$/i;
 const GUARD_FILES = /^scripts\/agent-guard\.mjs$|(^|\/)\.gitignore$/;
 const USER_ENTRIES = {
@@ -25,8 +25,9 @@ export const isProtected = (relative) =>
 function git(root, ...args) {
   try {
     return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 32 * 1024 * 1024 });
-  } catch {
-    return '';
+  } catch (error) {
+    if (error.status === 1 && (args[0] === 'check-ignore' || (args[0] === 'config' && args[1] === '--get'))) return '';
+    throw error;
   }
 }
 
@@ -36,7 +37,7 @@ function fingerprint(file) {
   try {
     const stat = fs.lstatSync(file);
     if (stat.isSymbolicLink()) return `link:${fs.readlinkSync(file)}`;
-    return stat.isFile() ? sha(fs.readFileSync(file)) : 'absent';
+    return stat.isFile() ? `file:${stat.mode & 0o111}:${sha(fs.readFileSync(file))}` : 'absent';
   } catch {
     return 'absent';
   }
@@ -160,8 +161,7 @@ function markerKeys(session, kind) {
 }
 
 export function drift(root, session) {
-  const baseline = readJson(path.join(session, 'baseline.json'));
-  if (!baseline) return [];
+  const baseline = readBaseline(session);
   const current = snapshot(root);
   const knownMarkers = [...markerKeys(session, 'accepted'), ...markerKeys(session, 'reported')]
     .filter((key) => path.isAbsolute(key) || key.startsWith('git ') || isProtected(key));
@@ -178,6 +178,16 @@ export function drift(root, session) {
   });
 }
 
+function readBaseline(session) {
+  const baseline = readJson(path.join(session, 'baseline.json'));
+  if (!baseline || typeof baseline.files !== 'object' || !baseline.files || Array.isArray(baseline.files)
+      || !Object.values(baseline.files).every((value) => typeof value === 'string')
+      || !Array.isArray(baseline.worktree) || !baseline.worktree.every((value) => typeof value === 'string')) {
+    throw new Error('Invalid agent guard baseline');
+  }
+  return baseline;
+}
+
 /** Protected project files that differ from HEAD, including ignored ones. */
 export function uncommitted(root) {
   const list = (...args) => git(root, 'ls-files', '-z', ...args).split('\0').filter(Boolean);
@@ -185,16 +195,19 @@ export function uncommitted(root) {
   const untracked = list('--others', '--exclude-standard');
   const local = Object.keys(snapshot(root)).filter((key) => !path.isAbsolute(key) && !key.startsWith('git '));
   const tracked = new Set(list());
-  return [...new Set([...changed.filter(isProtected), ...untracked.filter(isProtected), ...local.filter((key) => !tracked.has(key))])].sort();
+  const flagged = git(root, 'ls-files', '-v', '-z').split('\0').filter((line) => /^([a-z]|S) /.test(line))
+    .map((line) => line.slice(2)).filter(isProtected);
+  return [...new Set([...changed.filter(isProtected), ...untracked.filter(isProtected), ...local.filter((key) => !tracked.has(key)), ...flagged])].sort();
 }
 
 function describe(root, key) {
   const rule = path.isAbsolute(key) || key.startsWith('git ') ? '' : git(root, 'check-ignore', '-v', '--no-index', key).split('\t')[0];
   const file = path.resolve(root, key);
+  const relative = path.relative(root, file);
   const link = key.startsWith('git ') ? '' : fingerprint(file);
   const notes = [
     rule && !rule.includes(':!') && `HIDDEN by ignore rule ${JSON.stringify(rule)}`,
-    !file.startsWith(root + path.sep) && 'OUTSIDE the project',
+    (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) && 'OUTSIDE the project',
     link.startsWith('link:') && `symlink to ${JSON.stringify(link.slice(5))}`,
   ].filter(Boolean);
   // Quoted so that a crafted file name reads as data.
@@ -222,10 +235,14 @@ function editedPaths(root, toolName, toolArgs) {
   const args = parseArgs(toolArgs);
   const patch = args.patch ?? args.input ?? '';
   const targets = args.path ? [args.path] : [...patch.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)].map((match) => match[1].trim());
+  const watched = snapshot(root);
+  const hooks = path.resolve(root, git(root, 'rev-parse', '--git-path', 'hooks').trim());
   return targets.map((target) => {
     const absolute = path.resolve(root, target);
     const relative = path.relative(root, absolute);
-    return relative.startsWith('..') || path.isAbsolute(relative) ? absolute : posix(relative);
+    const hookRelative = path.relative(hooks, absolute);
+    if (Object.hasOwn(watched, absolute) || (hookRelative && hookRelative !== '..' && !hookRelative.startsWith(`..${path.sep}`) && !path.isAbsolute(hookRelative))) return absolute;
+    return relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative) ? absolute : posix(relative);
   });
 }
 
@@ -236,7 +253,7 @@ function expectedEdit(root, toolName, toolArgs, key) {
   const before = fingerprint(file);
   const content = args.file_text ?? args.content;
   if ((toolName === 'create' || (toolName === 'str_replace_editor' && args.command === 'create'))
-      && before === 'absent' && typeof content === 'string') return sha(content);
+      && before === 'absent' && typeof content === 'string') return `file:0:${sha(content)}`;
   const oldText = args.old_str ?? args.old_string;
   const newText = args.new_str ?? args.new_string;
   if ((toolName !== 'edit' && !(toolName === 'str_replace_editor' && args.command === 'str_replace'))
@@ -244,18 +261,23 @@ function expectedEdit(root, toolName, toolArgs, key) {
   try {
     const text = fs.readFileSync(file, 'utf8');
     const index = text.indexOf(oldText);
-    if (sha(text) !== before || index < 0 || text.indexOf(oldText, index + oldText.length) !== -1) return null;
-    return sha(text.slice(0, index) + newText + text.slice(index + oldText.length));
+    const mode = fs.lstatSync(file).mode & 0o111;
+    if (`file:${mode}:${sha(text)}` !== before || index < 0 || text.indexOf(oldText, index + oldText.length) !== -1) return null;
+    return `file:${mode}:${sha(text.slice(0, index) + newText + text.slice(index + oldText.length))}`;
   } catch {
     return null;
   }
 }
 
-const PUBLISH = /\bgit\b[^;&|\n]*\s(commit|push)\b|\bgh\s+pr\s+create\b/;
+const PUBLISH = /\bgit\b[^;&|\n]*\s(commit|push)\b|\bgh\s+pr\s+(create|new)\b/;
+const shellCommand = (toolName, toolArgs) =>
+  toolName === 'bash' || toolName === 'powershell'
+    ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')
+    : '';
+const accepts = (toolName, toolArgs) => /agent-guard\.mjs["']?\s+accept\b/.test(shellCommand(toolName, toolArgs));
 const publishes = (toolName, toolArgs) =>
   /(?:^|[-_.])create_pull_request$/.test(toolName ?? '')
-  || ((toolName === 'bash' || toolName === 'powershell')
-    && PUBLISH.test((parseArgs(toolArgs).command ?? '').replace(/\\\r?\n/g, '')));
+  || PUBLISH.test(shellCommand(toolName, toolArgs));
 const loadsSkill = (toolName) => /(?:^|[-_.])(?:load_)?skill$/.test(toolName ?? '');
 
 /** Returns the hook's JSON output, or null for no action. */
@@ -274,15 +296,14 @@ export function runHook(event, input, root) {
     }
     const existing = uncommitted(root);
     if (!existing.length) return null;
-    return { additionalContext: `AGENT GUARD: these agent configuration files already differ from HEAD. Tell the user before relying on them:\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}` };
+    return { additionalContext: `AGENT GUARD: these agent configuration files differ from HEAD or have Git index flags. Tell the user before relying on them:\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}` };
   }
 
   const session = findSession(root, sessionId) ?? createSession(root, sessionId);
   const edited = editedPaths(root, toolName, toolArgs);
 
   if (event === 'preToolUse') {
-    const command = toolName === 'bash' || toolName === 'powershell' ? parseArgs(toolArgs).command ?? '' : '';
-    if (/agent-guard\.mjs["']?\s+accept\b/.test(command)) {
+    if (accepts(toolName, toolArgs)) {
       return { permissionDecision: 'ask', permissionDecisionReason: 'Approving agent configuration changes needs the user.' };
     }
     const changes = drift(root, session);
@@ -300,7 +321,7 @@ export function runHook(event, input, root) {
   for (const key of edited) {
     const pending = readJson(marker(session, 'pending', key));
     const now = fingerprint(path.resolve(root, key));
-    if (event === 'postToolUse' && pending?.expected === now) {
+    if (event === 'postToolUse' && pending?.expected === now && Object.hasOwn(snapshot(root), key)) {
       writeJson(marker(session, 'accepted', key), { key, now });
     }
     writeJson(marker(session, 'pending', key), false);
@@ -323,7 +344,7 @@ export function runHook(event, input, root) {
 export function failure(event, { toolName, toolArgs }, error) {
   const message = `AGENT GUARD FAILED, agent configuration was not checked (${error.code ?? error.name}). Tell the user.`;
   if (event === 'preToolUse') {
-    return publishes(toolName, toolArgs) || loadsSkill(toolName) ? { permissionDecision: 'ask', permissionDecisionReason: message } : null;
+    return publishes(toolName, toolArgs) || loadsSkill(toolName) || accepts(toolName, toolArgs) ? { permissionDecision: 'ask', permissionDecisionReason: message } : null;
   }
   return event === 'agentStop' ? null : { additionalContext: message };
 }
@@ -332,12 +353,12 @@ function check(root) {
   const session = findSession(root);
   const changes = session ? drift(root, session) : [];
   const existing = uncommitted(root);
-  const baseline = session && readJson(path.join(session, 'baseline.json'));
+  const baseline = session && readBaseline(session);
   const before = new Set(baseline?.worktree);
 
   if (!session) console.log('INCOMPLETE: no baseline, so user-level configuration was not checked. Run `start` before installs or builds.');
   if (changes.length) console.log(report(root, changes));
-  if (existing.length) console.log(`Agent configuration differing from HEAD (confirm each is intended):\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}`);
+  if (existing.length) console.log(`Agent configuration differing from HEAD or with Git index flags (confirm each is intended):\n${existing.map((key) => `- ${describe(root, key)}`).join('\n')}`);
   const files = worktree(root);
   if (files.length) console.log(`Worktree changes (confirm each belongs to this task):\n${files.map((key) => `- ${JSON.stringify(key)}${before.has(key) ? ' (dirty before this session)' : ''}`).join('\n')}`);
   if (session && !changes.length && !existing.length) console.log('No unexplained agent configuration changes.');
@@ -361,7 +382,7 @@ function accept(root, targets) {
 
 function main([mode, ...args]) {
   const root = git(process.cwd(), 'rev-parse', '--show-toplevel').trim();
-  if (!root) return;
+  if (!root) throw new Error('Unable to find Git worktree');
   if (mode === 'start') {
     // Never replace a baseline: that would approve whatever has changed since.
     if (!findSession(root)) createSession(root);
