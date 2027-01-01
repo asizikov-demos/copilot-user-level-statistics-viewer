@@ -292,7 +292,7 @@ function expectedEdit(root, toolName, toolArgs, key, accepted) {
   }
 }
 
-const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:(?:-R|--repo)(?:\s+|=)(?:'[^']+'|"[^"]+"|[^\s;&|]+)\s+)*(?:pr|'pr'|"pr")\s+(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
+const PUBLISH = /\bgit(?:\.exe)?\b[^;&|\n]*\s(?:commit\b|push\b|'(?:commit|push)'|"(?:commit|push)")|\bgh(?:\.exe)?\s+(?:(?:-R|--repo)(?:\s+|=)(?:'[^']*'|"[^"]*"|[^\s;&|'"])+\s+)*(?:pr|'pr'|"pr")\s+(?:create\b|new\b|'(?:create|new)'|"(?:create|new)")/i;
 const shellCommand = (toolName, toolArgs) =>
   toolName === 'bash' || toolName === 'powershell'
     ? (parseArgs(toolArgs).command ?? '').replace(toolName === 'powershell' ? /`\r?\n/g : /\\\r?\n/g, '')

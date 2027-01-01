@@ -376,6 +376,35 @@ it.each(['gh -R owner/repo pr create', 'gh --repo owner/repo pr create', 'gh --r
   },
 );
 
+it('handles long repetitive repository options without backtracking', () => {
+  write('AGENTS.md', 'unexpected\n');
+  const prefix = `gh -r ${'"!" -r '.repeat(10000)}`;
+  const result = spawnSync(process.execPath, [script, 'hook', 'preToolUse'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 5000,
+    input: JSON.stringify({ sessionId: 's1', ...bash(`${prefix}not-a-subcommand`) }),
+  });
+  expect(result.error).toBeUndefined();
+  expect(result.status).toBe(0);
+  expect(result.stdout).toBe('');
+  const options = `gh ${'-R "owner/repo" '.repeat(10000)}pr create`;
+  expect(hook('preToolUse', bash(options)).permissionDecision).toBe('ask');
+});
+
+it.each([
+  'gh --repo "owner/repo" pr create',
+  'gh -R "$OWNER"/repo pr create',
+  "gh --repo owner/'repo' pr create",
+  "gh -R 'owner/repo' pr 'new'",
+  'git -C "some directory" "push"',
+  'gh pr create>/dev/null',
+  "bash -c 'gh -R owner/repo pr create'",
+])('preserves publishing gates with quoted arguments: %s', (command) => {
+  write('AGENTS.md', 'unexpected\n');
+  expect(hook('preToolUse', bash(command)).permissionDecision).toBe('ask');
+});
+
 it.each(['write_bash', 'write_powershell'])('asks for interactive shell input: %s', (toolName) => {
   expect(hook('preToolUse', { toolName }).permissionDecision).toBe('ask');
 });
